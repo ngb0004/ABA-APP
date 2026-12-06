@@ -25,6 +25,7 @@
     "recover:account": "tsx scripts/recover-account.ts"
   },
   "dependencies": {
+    "@anthropic-ai/bedrock-sdk": "1.1.3",
     "@anthropic-ai/sdk": "^1.3.0",
     "@fontsource/poppins": "5.1.0",
     "@prisma/client": "6.19.3",

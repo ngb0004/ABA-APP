@@ -1,16 +1,78 @@
-import type { LlmProvider, LlmResponse } from "./provider";
+import { AnthropicBedrockMantle } from "@anthropic-ai/bedrock-sdk";
+import type { LlmProvider, LlmRequest, LlmResponse } from "./provider";
+
+/** The Bedrock model used when LLM_MODEL is not set. Bedrock model IDs carry an "anthropic." prefix. */
+export const BEDROCK_DEFAULT_MODEL = "anthropic.claude-opus-5-5";
+
+/** A first-party model name ("claude-opus-5-5") becomes its Bedrock ID; a prefixed ID is kept. */
+export function bedrockModelId(model: string | undefined): string {
+  const m = model?.trim();
+  if (!m) return BEDROCK_DEFAULT_MODEL;
+  return /(^|\.)anthropic\./.test(m) ? m : `anthropic.${m}`;
+}
+
+/** The subset of the Mantle client this provider uses (tests pass a fake). */
+export type BedrockMessagesClient = Pick<AnthropicBedrockMantle, "messages">;
+
+export type BedrockProviderOptions = {
+  /** AWS region of the Bedrock endpoint (BEDROCK_REGION, else AWS_REGION). Required. */
+  region: string | undefined;
+  /** Injected client, for tests. */
+  client?: BedrockMessagesClient;
+};
+
+/** A refusal or cut-off answer is a failure of the call, never text to show or store. */
+export class BedrockStopError extends Error {
+  name = "BedrockStopError";
+  constructor(
+    message: string,
+    public stopReason: "refusal" | "max_tokens",
+  ) {
+    super(message);
+  }
+}
 
 /**
- * Amazon Bedrock provider. A stub until AWS and a BAA are in place; see
- * docs/HIPAA_DEPLOYMENT.md. It will use the Bedrock Mantle client
- * (@anthropic-ai/bedrock-sdk) with the "anthropic."-prefixed model ID.
+ * Claude on Amazon Bedrock (the Mantle Messages endpoint), for deployments that hold PHI under the
+ * AWS BAA. Credentials come only from the default AWS credential chain (the ECS task's IAM role in
+ * production): no API key is passed, and the Bedrock bearer-token environment variable is ignored.
+ *
+ * This class only sends a payload that src/lib/ai/index.ts has already pseudonymized, filtered
+ * and checked; nothing else may import it (tests/unit/ai-imports.test.ts).
+ *
+ * Request settings match AnthropicProvider: same max_tokens and effort, no sampling parameters, no
+ * thinking budget (thinking is adaptive by default). Server-side refusal fallbacks are not offered
+ * on Bedrock, so a refusal is an error the BCBA sees, like a numeric-firewall rejection.
  */
 export class BedrockProvider implements LlmProvider {
   readonly name = "bedrock";
-  constructor(readonly model: string) {}
-  async complete(): Promise<LlmResponse> {
-    throw new Error(
-      "BedrockProvider is not configured. It requires an AWS account with a signed BAA (docs/HIPAA_DEPLOYMENT.md).",
-    );
+  readonly model: string;
+  private client: BedrockMessagesClient;
+
+  constructor(model: string | undefined, opts: BedrockProviderOptions) {
+    const region = opts.region?.trim();
+    if (!region) throw new Error("BedrockProvider needs BEDROCK_REGION or AWS_REGION");
+    this.model = bedrockModelId(model);
+    // apiKey: null skips AWS_BEARER_TOKEN_BEDROCK, so requests are SigV4-signed with the role's credentials.
+    this.client = opts.client ?? new AnthropicBedrockMantle({ awsRegion: region, apiKey: null });
+  }
+
+  async complete(req: LlmRequest): Promise<LlmResponse> {
+    const response = await this.client.messages.create({
+      model: this.model,
+      max_tokens: req.maxTokens ?? 16000,
+      system: req.system,
+      messages: [{ role: "user", content: req.user }],
+      output_config: { effort: "medium" },
+    });
+    if (response.stop_reason === "refusal")
+      throw new BedrockStopError("The model declined this request", "refusal");
+    if (response.stop_reason === "max_tokens")
+      throw new BedrockStopError("The model response was cut off", "max_tokens");
+    const text = response.content
+      .filter((b) => b.type === "text")
+      .map((b) => (b as { text: string }).text)
+      .join("");
+    return { text, model: response.model };
   }
 }

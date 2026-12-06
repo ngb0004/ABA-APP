@@ -3,8 +3,18 @@ import { z } from "zod";
 const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1),
   LLM_PROVIDER: z.enum(["anthropic", "bedrock", "mock"]).default("mock"),
-  LLM_MODEL: z.string().default("claude-opus-5-5"),
+  /** Unset: claude-opus-5-5 (direct API) or anthropic.claude-opus-5-5 (Bedrock). */
+  LLM_MODEL: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
+  /** Region of the Bedrock endpoint; BEDROCK_REGION wins over AWS_REGION. Required for LLM_PROVIDER=bedrock. */
+  BEDROCK_REGION: z.string().optional(),
+  AWS_REGION: z.string().optional(),
+  /**
+   * Read only to refuse them in production: Bedrock credentials come from the task's IAM role
+   * (default AWS credential chain), never from static keys or a bearer token in the environment.
+   */
+  AWS_BEARER_TOKEN_BEDROCK: z.string().optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().optional(),
   SESSION_SECRET: z.string().min(8).default("change-me-local-dev-only"),
   /** Absolute session lifetime. HIPAA_DEPLOYMENT.md: 12 hours or less. */
   SESSION_HOURS: z.coerce.number().positive().max(12).default(12),
@@ -84,12 +94,23 @@ export function configProblems(e: z.infer<typeof EnvSchema>): string[] {
       problems.push(
         "A production deployment sends AI calls through Bedrock under the BAA, not the direct API",
       );
+    if (e.AWS_BEARER_TOKEN_BEDROCK || e.AWS_SECRET_ACCESS_KEY)
+      problems.push(
+        "AWS credentials must come from the task's IAM role, not AWS_SECRET_ACCESS_KEY or AWS_BEARER_TOKEN_BEDROCK in the environment",
+      );
     if (!e.APP_URL?.startsWith("https://"))
       problems.push("APP_URL must be set to the app's https address (invite and recovery links use it)");
     const tls = databaseTlsProblem(e.DATABASE_URL);
     if (tls) problems.push(tls);
   }
+  if (e.LLM_PROVIDER === "bedrock" && !bedrockRegion(e))
+    problems.push("LLM_PROVIDER=bedrock needs BEDROCK_REGION or AWS_REGION");
   return problems;
+}
+
+/** The Bedrock endpoint's region: BEDROCK_REGION, else AWS_REGION. */
+export function bedrockRegion(e: { BEDROCK_REGION?: string; AWS_REGION?: string }): string | undefined {
+  return e.BEDROCK_REGION?.trim() || e.AWS_REGION?.trim() || undefined;
 }
 
 export type Env = z.infer<typeof EnvSchema>;

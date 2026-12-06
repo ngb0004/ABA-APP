@@ -8,7 +8,7 @@
  */
 import { audit, sha256 } from "../audit";
 import { currentCtx, withOrg, type OrgCtx, type Tx } from "../db";
-import { env } from "../env";
+import { bedrockRegion, env } from "../env";
 import { SourcedContext, validateAiText, type FirewallError } from "../firewall";
 import { INTAKE_FIELDS } from "../intake/schema";
 import { findDate } from "../privacy/dates";
@@ -31,8 +31,8 @@ export function llmProvider(): LlmProvider {
   if (override) return override;
   const e = env();
   if (e.LLM_PROVIDER === "anthropic")
-    return new AnthropicProvider(e.LLM_MODEL, e.ANTHROPIC_API_KEY || undefined);
-  if (e.LLM_PROVIDER === "bedrock") return new BedrockProvider(e.LLM_MODEL);
+    return new AnthropicProvider(e.LLM_MODEL || "claude-opus-5-5", e.ANTHROPIC_API_KEY || undefined);
+  if (e.LLM_PROVIDER === "bedrock") return new BedrockProvider(e.LLM_MODEL, { region: bedrockRegion(e) });
   return new MockProvider();
 }
 
