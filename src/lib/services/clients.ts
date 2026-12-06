@@ -12,8 +12,9 @@ import { ageYears, toDay, type Day } from "../dates";
 import { availabilityFit, priorEvaluationChecklist, safetyFlags, allowedSigners } from "../intake/derive";
 import { FIELD_BY_ID, type IntakeAnswers } from "../intake/schema";
 import { registerClientNames } from "../log";
-import { requirePermission } from "../permissions";
-import { redactRestricted } from "../sensitivity";
+import { can, requirePermission } from "../permissions";
+import { assertClientIdAccess, visibleClientsWhere } from "../access/clients";
+import { fieldAccess, redactClient, redactMemberIds, redactRestricted } from "../sensitivity";
 import { supervisionByMonth } from "../supervision";
 import { DEFAULT_TIME_ZONE, isTimeZone } from "../time-format";
 import { computeUtilization, type UnitBasis } from "../utilization";
@@ -61,21 +62,29 @@ export const displayName = (c: { preferredName: string | null; firstName: string
  */
 export async function listClients(ctx: OrgCtx, status: ClientStatus = "active") {
   requirePermission(ctx.role, "client:read");
+  const see = fieldAccess(ctx.role);
+  const visible = visibleClientsWhere(ctx);
   return withOrg(ctx, async (tx) => {
-    const clients = await tx.client.findMany({
-      where: { status },
+    const rows = await tx.client.findMany({
+      where: { status, ...visible },
       include: {
         payors: { include: { payor: true } },
         authorizations: { orderBy: { endDate: "desc" }, take: 1 },
       },
       orderBy: status === "inactive" ? [{ inactiveSince: "desc" }, { lastName: "asc" }] : { lastName: "asc" },
     });
-    for (const c of clients) {
+    for (const c of rows) {
       registerClientNames(c);
     }
-    const grouped = await tx.client.groupBy({ by: ["status"], _count: { _all: true } });
+    // Without the payor group (RBTs) the list carries no insurance or authorization numbers.
+    const clients = rows.map((c) => ({
+      ...c,
+      payors: see.payor ? c.payors : [],
+      authorizations: see.payor ? c.authorizations : [],
+    }));
+    const grouped = await tx.client.groupBy({ by: ["status"], where: visible, _count: { _all: true } });
     const count = (s: ClientStatus) => grouped.find((g) => g.status === s)?._count._all ?? 0;
-    return { clients, counts: { active: count("active"), inactive: count("inactive") } };
+    return { clients, see, counts: { active: count("active"), inactive: count("inactive") } };
   });
 }
 
@@ -83,8 +92,10 @@ export type ClientAlert = { level: "info" | "warn" | "danger"; message: string; 
 
 export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
   requirePermission(ctx.role, "client:read");
+  const see = fieldAccess(ctx.role);
   return withOrg(ctx, async (tx) => {
-    const client = await tx.client.findUniqueOrThrow({
+    await assertClientIdAccess(tx, ctx, clientId);
+    const full = await tx.client.findUniqueOrThrow({
       where: { id: clientId },
       include: {
         diagnoses: { orderBy: [{ isPrimary: "desc" }, { icd10Code: "asc" }] },
@@ -96,7 +107,17 @@ export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
         plans: { orderBy: { createdAt: "desc" } },
       },
     });
-    registerClientNames(client);
+    registerClientNames(full);
+    // Fields this role may not see never leave the service (src/lib/sensitivity.ts).
+    const client = {
+      ...redactClient(ctx.role, full),
+      payors: see.payor ? redactMemberIds(ctx.role, full.payors) : [],
+      authorizations: see.payor
+        ? full.authorizations
+        : full.authorizations.map((a) => ({ ...a, authNumber: "", payor: { ...a.payor, name: "" } })),
+      intakes: see.intake ? full.intakes : [],
+      plans: can(ctx.role, "plan:read") ? full.plans : [],
+    };
     const org = await tx.org.findUniqueOrThrow({ where: { id: client.orgId } });
     const settings = orgSettings(org.settings);
     const auth = client.authorizations[0] ?? null;
@@ -104,9 +125,9 @@ export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
       ? await tx.serviceSession.findMany({ where: { authorizationId: auth.id }, orderBy: { date: "asc" } })
       : [];
     const intake = client.intakes[0] ?? null;
-    const rawAnswers = (intake?.answers ?? {}) as IntakeAnswers;
+    const rawAnswers = (full.intakes[0]?.answers ?? {}) as IntakeAnswers;
     const answers = redactRestricted(
-      rawAnswers,
+      see.intake ? rawAnswers : {},
       (k) => FIELD_BY_ID.get(k)?.sensitivity ?? "normal",
       ctx.role,
     ) as IntakeAnswers;
@@ -161,7 +182,8 @@ export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
           level: "warn",
           message: `${u.cptCode}: ${u.flag === "under" ? "under-delivery" : "over-delivery"} (${Math.round((u.pctToDate ?? 0) * 100)}% of approved to date)`,
         });
-    for (const r of inactive ? [] : ruleResults) {
+    // Payor rules and their alerts need the payor group (not RBTs).
+    for (const r of inactive || !see.payor ? [] : ruleResults) {
       if (r.rawStatus !== "fail") continue;
       if (
         [
@@ -184,7 +206,8 @@ export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
         });
       }
     }
-    if (!inactive) for (const f of payorScope) alerts.push({ level: "warn", message: f.message });
+    if (!inactive && see.payor)
+      for (const f of payorScope) alerts.push({ level: "warn", message: f.message });
     const fit = availabilityFit(rawAnswers, auth?.recommendedHoursPerWeek);
     if (fit.fits === false && !inactive)
       alerts.push({
@@ -192,7 +215,7 @@ export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
         message: `Availability (${fit.available} h/week) does not fit recommended hours (${fit.recommended} h/week)`,
       });
 
-    const primaryPayor = client.payors.find((p) => p.priority === "primary");
+    const primaryPayor = full.payors.find((p) => p.priority === "primary");
     const rules = primaryPayor ? await loadApplicableRules(tx, primaryPayor) : [];
     const events =
       auth && !inactive
@@ -216,18 +239,19 @@ export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
     return {
       client,
       inactive,
-      age: ageYears(toDay(client.dob), asOf),
+      age: ageYears(toDay(full.dob), asOf),
+      see,
       auth,
       sessions,
       intake,
       answers,
       utilization,
       supervision,
-      ruleResults,
-      payorScope,
+      ruleResults: see.payor ? ruleResults : [],
+      payorScope: see.payor ? payorScope : [],
       alerts,
-      events,
-      safety: safetyFlags(rawAnswers),
+      events: see.payor ? events : [],
+      safety: see.intake ? safetyFlags(rawAnswers) : [],
       uploads: priorEvaluationChecklist(rawAnswers, client.attachments),
       signers: canSeeRestricted(ctx.role) ? allowedSigners(rawAnswers, client.guardians as never) : null,
       availability: fit,
@@ -240,16 +264,20 @@ const canSeeRestricted = (role: Role | null) => role === "BCBA";
 /** The caseload dashboard: active clients' due dates (and, via clientDetail, their alerts). */
 export async function caseload(ctx: OrgCtx, asOf: Day, days = 60) {
   requirePermission(ctx.role, "client:read");
+  const see = fieldAccess(ctx.role);
+  // BCaBAs and RBTs see their own caseload: the clients assigned to them.
+  const visible = visibleClientsWhere(ctx);
   return withOrg(ctx, async (tx) => {
     const org = await tx.org.findUniqueOrThrow({ where: { id: ctx.orgId } });
     const settings = orgSettings(org.settings);
     // Active clients only: an inactive (discontinued) client has nothing due and raises no alerts.
-    const clients = await tx.client.findMany({
-      where: { status: "active" },
+    const rows = await tx.client.findMany({
+      where: { status: "active", ...visible },
       include: { payors: true, authorizations: { orderBy: { endDate: "desc" }, take: 1 } },
     });
     const auths = [];
-    for (const c of clients) {
+    // Due dates come from authorizations and payor rules: the payor group (not RBTs).
+    for (const c of see.payor ? rows : []) {
       const a = c.authorizations[0];
       const p = c.payors.find((x) => x.priority === "primary");
       if (!a) continue;
@@ -262,14 +290,20 @@ export async function caseload(ctx: OrgCtx, asOf: Day, days = 60) {
         rules: p ? await loadApplicableRules(tx, p) : [],
       });
     }
-    const names = new Map(clients.map((c) => [c.id, displayName(c)]));
+    const names = new Map(rows.map((c) => [c.id, displayName(c)]));
+    const clients = rows.map((c) => ({
+      id: c.id,
+      firstName: c.firstName,
+      lastName: c.lastName,
+      preferredName: c.preferredName,
+    }));
     return {
       events: caseloadCalendar(auths, asOf, days, settings).map((e) => ({
         ...e,
         clientName: names.get(e.clientId) ?? "",
       })),
       clients,
-      inactiveCount: await tx.client.count({ where: { status: "inactive" } }),
+      inactiveCount: await tx.client.count({ where: { status: "inactive", ...visible } }),
     };
   });
 }

@@ -235,6 +235,8 @@ export async function removeMember(ctx: OrgCtx, membershipId: string) {
     if (!m) throw new HttpError(404, "Not found");
     if (m.userId === ctx.userId) throw new HttpError(409, "You cannot remove yourself");
     await assertKeepsABcba(tx, ctx.orgId, m.id);
+    // Their care-team places go with the membership (deleted here, so the audit hook records them).
+    await tx.clientAssignment.deleteMany({ where: { membershipId: m.id } });
     await tx.membership.delete({ where: { id: m.id } });
     await tx.authSession.deleteMany({ where: { userId: m.userId, orgId: ctx.orgId } });
     // A recovery link this practice issued stops working with the membership.

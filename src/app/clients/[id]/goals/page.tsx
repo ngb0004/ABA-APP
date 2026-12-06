@@ -7,7 +7,8 @@ import { Status } from "@/components/status";
 import { toDay } from "@/lib/dates";
 import { measureUnit } from "@/lib/plan/context";
 import { can } from "@/lib/permissions";
-import { goalsView } from "@/lib/services/goals";
+import { goalNamesView, goalsView } from "@/lib/services/goals";
+import { canSeeGroup } from "@/lib/sensitivity";
 import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { InactiveBanner } from "@/components/inactive-banner";
 import { clientStatusSummary } from "@/lib/services/client-status";
@@ -18,6 +19,54 @@ export default async function GoalsPage({ params }: { params: Promise<{ id: stri
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
   const asOf = asOfToday();
+  if (!canSeeGroup(ctx.role, "clinical")) {
+    // Roles without clinical access (auth coordinators) see goal names and status only.
+    const [n, st] = await orNotFound(() =>
+      Promise.all([goalNamesView(ctx, id), clientStatusSummary(ctx, id)]),
+    );
+    return (
+      <>
+        <p>
+          <Link href={`/clients/${id}`}>
+            ← {n.client.firstName} {n.client.lastName}
+          </Link>
+        </p>
+        <h1>Goals</h1>
+        <InactiveBanner client={st} />
+        <div className="panel table-wrap">
+          <table data-testid="goal-names">
+            <thead>
+              <tr>
+                <th>Goal</th>
+                <th>Category</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {n.goals.map((g) => (
+                <tr key={g.id}>
+                  <td>{g.name}</td>
+                  <td>{g.category.replace("_", " ")}</td>
+                  <td>
+                    <Status s={g.status} />
+                    {g.progressStatus === "discontinued" && <span className="badge na">discontinued</span>}
+                  </td>
+                </tr>
+              ))}
+              {!n.goals.length && (
+                <tr>
+                  <td colSpan={3} className="muted">
+                    No goals yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted">Goal text, data and graphs are visible to the clinical team.</p>
+      </>
+    );
+  }
   const [v, status] = await orNotFound(() =>
     Promise.all([goalsView(ctx, id, asOf), clientStatusSummary(ctx, id)]),
   );

@@ -2,7 +2,8 @@
  * Treatment plan builder. Section workflow: draft → edited → approved, one
  * section at a time, BCBA only. There is intentionally no "approve all".
  */
-import type { Prisma } from "@prisma/client";
+import { assertClientAccess, assertClientIdAccess } from "../access/clients";
+import type { Prisma, Role } from "@prisma/client";
 import { draftWithFirewall } from "../ai";
 import { assessmentCatalog } from "../assessments/catalog";
 import {
@@ -33,9 +34,10 @@ import {
 import { goalNames } from "../goals/names";
 import { REMOVED_GOAL_PLACEHOLDER, goalTokenOrdinals, renumberGoalTokens } from "../goals/renumber";
 import { pseudonymNames } from "../intake/derive";
-import { INTAKE_FIELDS, isNa, type IntakeAnswers } from "../intake/schema";
+import { FIELD_BY_ID, INTAKE_FIELDS, isNa, type IntakeAnswers } from "../intake/schema";
 import { HttpError } from "../log";
 import { requirePermission } from "../permissions";
+import { canSeeGroup, redactRestricted, requireGroup } from "../sensitivity";
 import { buildSourcedContext, loadPlanBundle, type PlanBundle } from "../plan/context";
 import { baseline, BASELINE_POINTS } from "../plan/progress";
 import { lineDiff } from "../plan/diff";
@@ -62,6 +64,8 @@ export type RequiredItem = {
   status: "answered" | "none" | null;
   auto: boolean;
   note?: string;
+  /** The restricted-history statement item: its note is shown to the BCBA only. */
+  restricted?: boolean;
 };
 
 export function requiredItemsFor(
@@ -145,6 +149,7 @@ export async function assertPlanEditable(tx: Tx, planId: string) {
 export async function createPlan(ctx: OrgCtx, clientId: string, type: "initial" | "reauth") {
   requirePermission(ctx.role, "plan:create");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     const client = await tx.client.findUniqueOrThrow({
       where: { id: clientId },
@@ -206,8 +211,9 @@ export async function createPlan(ctx: OrgCtx, clientId: string, type: "initial" 
 // ---------------------------------------------------------------- read
 
 export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx.role, "plan:read");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     const b = await loadPlanBundle(tx, planId);
     const sourced = buildSourcedContext(b, asOf);
     const rules = await primaryRules(tx, b);
@@ -221,9 +227,9 @@ export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
         return `<span class="render-error">${(e as Error).message.replace(/[<>&]/g, "")}</span>`;
       }
     };
+    const restricted = canSeeGroup(ctx.role, "restricted");
     const sections = b.plan.sections.map((s) => ({
       ...s,
-      html: render(s.content),
       items: requiredItemsFor(
         s.key,
         b.plan.type,
@@ -231,7 +237,13 @@ export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
         rules,
         (s.items ?? {}) as Record<string, ItemState>,
         b.plan.sections.map((x) => x.key),
+      ).map((i) =>
+        // The BCBA's restricted-history statement: its text for the BCBA only.
+        i.key === RESTRICTED_STATEMENT_ITEM
+          ? { ...i, note: restricted ? i.note : undefined, restricted: true }
+          : i,
       ),
+      html: render(s.content),
       bcbaOnly: SECTION_BY_KEY.get(s.key)?.bcbaOnly ?? false,
       conditional: !!SECTION_BY_KEY.get(s.key)?.condition,
       notApplicableReason: ((s.items ?? {}) as Record<string, ItemState>)[NOT_APPLICABLE_ITEM]?.note ?? null,
@@ -293,7 +305,7 @@ export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
       byDefault: i.source === "vbmapp_import" || byDefault.has(i.id),
     }));
     return {
-      bundle: b,
+      bundle: redactBundle(ctx.role, b),
       assessmentOptions,
       assessmentWindow: {
         ...window,
@@ -334,6 +346,7 @@ export async function draftSection(ctx: OrgCtx, planId: string, key: string, asO
   // Read everything in a short transaction; the model call (which can take most of a minute) runs
   // outside any transaction, and the result is written in a second one.
   const prep = await withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanEditable(tx, planId);
     const b = await loadPlanBundle(tx, planId);
     const section = b.plan.sections.find((s) => s.key === key);
@@ -438,6 +451,7 @@ function assertOpen(state: string, doing: string) {
 export async function editSection(ctx: OrgCtx, planId: string, key: string, content: string, asOf: Day) {
   requirePermission(ctx.role, "section:edit");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanEditable(tx, planId);
     const b = await loadPlanBundle(tx, planId);
     const section = b.plan.sections.find((s) => s.key === key);
@@ -480,7 +494,10 @@ export async function setSectionItem(
   // Keys starting with "_" are the app's own marks (not applicable, needs redraft): they change
   // only through their own actions, never through the checklist.
   if (itemKey.startsWith("_")) throw new HttpError(422, "That item cannot be changed here");
+  // The restricted-history statement is written by roles that may read it (the BCBA) only.
+  if (itemKey === RESTRICTED_STATEMENT_ITEM) requireGroup(ctx.role, "restricted");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanEditable(tx, planId);
     const section = await tx.planSection.findUniqueOrThrow({ where: { planId_key: { planId, key } } });
     assertOpen(section.state, "changing items");
@@ -497,6 +514,7 @@ export async function setSectionItem(
 export async function approveSection(ctx: OrgCtx, planId: string, key: string, asOf: Day) {
   requirePermission(ctx.role, "section:approve");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanEditable(tx, planId);
     const b = await loadPlanBundle(tx, planId);
     const section = b.plan.sections.find((s) => s.key === key);
@@ -550,6 +568,51 @@ export async function approveSection(ctx: OrgCtx, planId: string, key: string, a
 
 /** Where the BCBA's reason for "not applicable" is kept on the section. */
 export const NOT_APPLICABLE_ITEM = "_not_applicable";
+/**
+ * The checklist item whose note holds the BCBA's restricted-history statement (abuse, substance use,
+ * custody...). Only roles with the restricted group (the BCBA) see or write it (src/lib/sensitivity.ts);
+ * the AI only learns that one exists. The exported packet carries it to the payor.
+ */
+export const RESTRICTED_STATEMENT_ITEM = "restricted_statement";
+
+/** The statement in a section's stored items, if the BCBA wrote one. */
+export function restrictedStatementOf(items: unknown): string | null {
+  const note = (items as Record<string, ItemState> | null)?.[RESTRICTED_STATEMENT_ITEM]?.note;
+  return note?.trim() ? note : null;
+}
+
+/** Stored items without the restricted statement's text (its status stays: "addressed" or "none"). */
+function withoutRestrictedNote<T>(items: T): T {
+  const all = (items ?? {}) as Record<string, ItemState>;
+  const it = all[RESTRICTED_STATEMENT_ITEM];
+  if (!it?.note) return items;
+  return { ...all, [RESTRICTED_STATEMENT_ITEM]: { status: it.status } } as T;
+}
+
+/**
+ * A plan bundle as a role may see it: without the restricted statement and restricted intake
+ * answers unless the role has the restricted group.
+ */
+export function redactBundle(role: Role | null | undefined, b: PlanBundle): PlanBundle {
+  if (canSeeGroup(role, "restricted")) return b;
+  return {
+    ...b,
+    plan: {
+      ...b.plan,
+      sections: b.plan.sections.map((s) => ({ ...s, items: withoutRestrictedNote(s.items) })),
+    },
+    intake: b.intake
+      ? {
+          ...b.intake,
+          answers: redactRestricted(
+            (b.intake.answers ?? {}) as Record<string, unknown>,
+            (k) => FIELD_BY_ID.get(k)?.sensitivity ?? "normal",
+            role,
+          ) as Prisma.JsonObject,
+        }
+      : b.intake,
+  };
+}
 
 /** A conditional section (group, school, telehealth) that does not apply to this request. BCBA only. */
 export async function markSectionNotApplicable(ctx: OrgCtx, planId: string, key: string, reason: string) {
@@ -559,6 +622,7 @@ export async function markSectionNotApplicable(ctx: OrgCtx, planId: string, key:
   const why = reason.trim();
   if (!why) throw new HttpError(422, "Say why this section does not apply");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanEditable(tx, planId);
     const section = await tx.planSection.findUniqueOrThrow({ where: { planId_key: { planId, key } } });
     if (section.state === "not_applicable") return section;
@@ -598,6 +662,7 @@ export async function markSectionNotApplicable(ctx: OrgCtx, planId: string, key:
 export async function reopenSection(ctx: OrgCtx, planId: string, key: string) {
   requirePermission(ctx.role, "section:approve");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanEditable(tx, planId);
     const section = await tx.planSection.findUniqueOrThrow({ where: { planId_key: { planId, key } } });
     const items = { ...((section.items ?? {}) as Record<string, ItemState>) };
@@ -638,6 +703,7 @@ export async function reopenSection(ctx: OrgCtx, planId: string, key: string) {
 export async function setPlanAssessments(ctx: OrgCtx, planId: string, ids: string[]) {
   requirePermission(ctx.role, "section:edit");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     const plan = await editablePlanForAssessments(tx, planId);
     return applyPlanAssessments(tx, ctx, plan, ids, "plan:assessments", {});
   });
@@ -661,6 +727,7 @@ async function editablePlanForAssessments(tx: Tx, planId: string) {
 export async function resetPlanAssessments(ctx: OrgCtx, planId: string) {
   requirePermission(ctx.role, "section:edit");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     const plan = await editablePlanForAssessments(tx, planId);
     const client = await tx.client.findUniqueOrThrow({
       where: { id: plan.clientId },
@@ -824,6 +891,7 @@ const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON
 export async function approveGoal(ctx: OrgCtx, goalId: string, opts: { expected?: ApprovedGoalValues } = {}) {
   requirePermission(ctx.role, "goal:approve");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
     await lockGoalRow(tx, goalId);
     const g = await tx.goal.findUniqueOrThrow({ where: { id: goalId } });
@@ -861,6 +929,7 @@ export async function updateGoal(
   if (data.progressStatus === "discontinued")
     throw new HttpError(422, "Use Discontinue in the goal's menu: it records the date and your reason.");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
     await lockGoalRow(tx, goalId);
     const cur = await tx.goal.findUniqueOrThrow({ where: { id: goalId } });
@@ -953,6 +1022,7 @@ export async function updateGoal(
 export async function lockGoalBaseline(ctx: OrgCtx, goalId: string) {
   requirePermission(ctx.role, "goal:approve");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
     const g = await tx.goal.findUniqueOrThrow({
       where: { id: goalId },
@@ -1079,6 +1149,7 @@ export function goalRemovalBlocker(goal: RemovableGoal, rc: GoalRemovalContext):
 export async function removeGoal(ctx: OrgCtx, goalId: string) {
   requirePermission(ctx.role, "goal:approve");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
     const { clientId } = await tx.goal.findUniqueOrThrow({
       where: { id: goalId },
@@ -1258,6 +1329,7 @@ export async function discontinueGoal(
   if (!isRealDay(input.date)) throw new HttpError(422, "Use a real date (YYYY-MM-DD)");
   if (input.date > asOf) throw new HttpError(422, "The date discontinued cannot be after today");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
     const g = await tx.goal.findUniqueOrThrow({ where: { id: goalId } });
     if (g.progressStatus === "discontinued") throw new HttpError(409, "This goal is already discontinued");
@@ -1286,6 +1358,7 @@ export async function discontinueGoal(
 export async function resumeGoal(ctx: OrgCtx, goalId: string) {
   requirePermission(ctx.role, "goal:write");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
     const g = await tx.goal.findUniqueOrThrow({ where: { id: goalId } });
     const r = await tx.goal.updateMany({

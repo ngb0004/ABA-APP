@@ -1,3 +1,4 @@
+import { assertClientIdAccess } from "../access/clients";
 import { goalNames } from "../goals/names";
 import { withOrg, type OrgCtx } from "../db";
 import { toDay, type Day } from "../dates";
@@ -12,6 +13,8 @@ import { assessmentCatalog } from "../assessments/catalog";
 import { assessmentItem } from "../assessments/view";
 import { suggestFromAreas, suggestGoals } from "../goals/suggest";
 import { requirePermission } from "../permissions";
+import { ForbiddenError } from "../log";
+import { canSeeGroup } from "../sensitivity";
 import { buildSourcedContext, loadClientData } from "../plan/context";
 import { goalGraphSvg } from "../plan/graphs";
 import { flatProgress } from "../plan/progress";
@@ -19,7 +22,10 @@ import { goalRemovalBlocker, loadGoalRemovalContext } from "./plans";
 
 export async function goalsView(ctx: OrgCtx, clientId: string, asOf: Day) {
   requirePermission(ctx.role, "client:read");
+  // Goal text, data and graphs are clinical (src/lib/sensitivity.ts); others use goalNamesView.
+  if (!canSeeGroup(ctx.role, "clinical")) throw new ForbiddenError("goal:read_clinical");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     const data = await loadClientData(tx, clientId);
     const sourced = buildSourcedContext(data, asOf);
     const render = (t: string) => {
@@ -102,6 +108,38 @@ export async function goalsView(ctx: OrgCtx, clientId: string, asOf: Day) {
         .values()
         .filter((v) => v.key.startsWith("goal."))
         .map((v) => ({ key: v.key, label: v.label })),
+    };
+  });
+}
+
+/**
+ * Goals for roles without the clinical group (auth coordinators): name, category and status only,
+ * never the objective, rationale, data or graph.
+ */
+export async function goalNamesView(ctx: OrgCtx, clientId: string) {
+  requirePermission(ctx.role, "client:read");
+  return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
+    const client = await tx.client.findUniqueOrThrow({
+      where: { id: clientId },
+      select: { id: true, firstName: true, lastName: true },
+    });
+    const goals = await tx.goal.findMany({
+      where: { clientId },
+      orderBy: { ordinal: "asc" },
+      // The objective is read only to name the goal (names can take a few of its words); it is not returned.
+      select: { id: true, domain: true, category: true, objective: true, status: true, progressStatus: true },
+    });
+    const names = goalNames(goals);
+    return {
+      client,
+      goals: goals.map((g) => ({
+        id: g.id,
+        name: names.get(g.id)!,
+        category: g.category,
+        status: g.status,
+        progressStatus: g.progressStatus,
+      })),
     };
   });
 }

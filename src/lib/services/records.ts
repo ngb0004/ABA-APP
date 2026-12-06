@@ -8,11 +8,13 @@
  * synthetic dataset uses, and attachments record metadata only (no file
  * contents). Every write goes through withOrg (RLS + audit).
  */
+import { assertClientAccess, assertClientIdAccess } from "../access/clients";
 import type { Prisma, Role } from "@prisma/client";
 import { z } from "zod";
 import { audit } from "../audit";
 import { noteRawRead, withOrg, type OrgCtx, type Tx } from "../db";
-import { dayToDate, toDay } from "../dates";
+import { ageYears, dayToDate, toDay } from "../dates";
+import { asOfToday } from "../server/as-of";
 import { HttpError, registerClientNames } from "../log";
 import { RECORDED_EVENTS } from "../payors/evaluate";
 import { looksLikePhiInNote } from "../rules-watch/text";
@@ -28,6 +30,7 @@ import { PLAN_TYPES, US_STATES, type PlanType } from "../payors/types";
 import { isDemo } from "../demo";
 import { isPracticeTimeZone } from "../time-format";
 import { requirePermission } from "../permissions";
+import { fieldAccess, redactClient, redactMemberIds } from "../sensitivity";
 import { assertClientActive, assertGoalClientActive } from "./client-status";
 import { teamList } from "./members";
 
@@ -462,6 +465,7 @@ export async function updateClient(ctx: OrgCtx, clientId: string, input: unknown
     : ClientUpdateSchema.parse(input);
   registerClientNames(v);
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await clientOf(tx, clientId);
     const { dob, ...rest } = v;
     await tx.client.update({
@@ -478,6 +482,7 @@ export async function saveClientPayor(ctx: OrgCtx, clientId: string, id: string 
   requirePermission(ctx.role, "insurance:manage");
   const v = ClientPayorSchema.parse(input);
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await clientOf(tx, clientId);
     await assertOrgPayor(tx, v.payorId);
     const existing = await tx.clientPayor.findMany({ where: { clientId } });
@@ -499,6 +504,7 @@ export async function saveClientPayor(ctx: OrgCtx, clientId: string, id: string 
 export async function deleteClientPayor(ctx: OrgCtx, clientId: string, id: string) {
   requirePermission(ctx.role, "insurance:manage");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     const row = await tx.clientPayor.findFirst({ where: { id, clientId } });
     if (!row) throw new HttpError(404, "Not found");
     if (row.priority === "primary" && (await tx.clientPayor.count({ where: { clientId, id: { not: id } } })))
@@ -532,6 +538,7 @@ export async function saveBenefitsCheck(
   if (!ctx.userId) throw new HttpError(403, "Sign in to record a benefits check");
   const userId = ctx.userId;
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     const cp = await tx.clientPayor.findFirst({
       where: { id: clientPayorId, clientId },
       include: { payor: { select: { lineOfBusiness: true } } },
@@ -580,6 +587,7 @@ export async function saveDiagnosis(
   const v = DiagnosisSchema.parse(input);
   assertNotFuture(v.evaluationDate, asOf, "The evaluation date");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await clientOf(tx, clientId);
     if (id && !(await tx.diagnosis.findFirst({ where: { id, clientId } })))
       throw new HttpError(404, "Not found");
@@ -613,6 +621,7 @@ export async function saveDiagnosis(
 export async function deleteDiagnosis(ctx: OrgCtx, clientId: string, id: string) {
   requirePermission(ctx.role, "client:write");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     if (!(await tx.diagnosis.findFirst({ where: { id, clientId } }))) throw new HttpError(404, "Not found");
     if (await tx.goal.count({ where: { diagnosisId: id } }))
       throw new HttpError(409, "Goals are linked to this diagnosis. Relink or remove them first.");
@@ -632,6 +641,7 @@ export async function saveAuthorization(ctx: OrgCtx, clientId: string, id: strin
   requirePermission(ctx.role, "insurance:manage");
   const v = AuthorizationSchema.parse(input);
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await clientOf(tx, clientId);
     await assertOrgPayor(tx, v.payorId);
     // A new authorization (or a changed payor) must come from one of the client's insurers;
@@ -696,6 +706,7 @@ export async function saveAuthorization(ctx: OrgCtx, clientId: string, id: strin
 export async function deleteAuthorization(ctx: OrgCtx, clientId: string, id: string) {
   requirePermission(ctx.role, "insurance:manage");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     if (!(await tx.authorization.findFirst({ where: { id, clientId } })))
       throw new HttpError(404, "Not found");
     if (
@@ -722,6 +733,7 @@ export async function saveAttachment(
   const v = AttachmentSchema.parse(input);
   assertNotFuture(v.documentDate, asOf, "The document date");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await clientOf(tx, clientId);
     if (id && !(await tx.attachment.findFirst({ where: { id, clientId } })))
       throw new HttpError(404, "Not found");
@@ -737,6 +749,7 @@ export async function saveAttachment(
 export async function deleteAttachment(ctx: OrgCtx, clientId: string, id: string) {
   requirePermission(ctx.role, "document:manage");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     if (!(await tx.attachment.findFirst({ where: { id, clientId } }))) throw new HttpError(404, "Not found");
     await tx.attachment.delete({ where: { id } });
     await note(tx, "attachment:delete", "Attachment", id);
@@ -762,6 +775,7 @@ export async function addSession(
     );
   assertStaffCodeMatchesRole(v.providerId, v.providerRole);
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     const auth = await tx.authorization.findFirst({
       where: { id: v.authorizationId, clientId },
@@ -786,6 +800,7 @@ export async function addSession(
 export async function deleteSession(ctx: OrgCtx, clientId: string, id: string) {
   requirePermission(ctx.role, "data:enter");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     if (!(await tx.serviceSession.findFirst({ where: { id, clientId } })))
       throw new HttpError(404, "Not found");
@@ -804,6 +819,7 @@ export async function addDataPoint(
   const v = DataPointSchema.parse(input);
   assertNotFuture(v.date, asOf, "The data point date");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
     const g = await tx.goal.findUnique({ where: { id: goalId } });
     if (!g) throw new HttpError(404, "Not found");
@@ -827,6 +843,7 @@ export async function addDataPoint(
 export async function deleteDataPoint(ctx: OrgCtx, goalId: string, id: string) {
   requirePermission(ctx.role, "data:enter");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
     const p = await tx.goalDataPoint.findFirst({ where: { id, goalId } });
     if (!p) throw new HttpError(404, "Not found");
@@ -879,8 +896,10 @@ export async function updateSettings(ctx: OrgCtx, input: unknown) {
 
 export async function clientRecords(ctx: OrgCtx, clientId: string, opts: { month?: unknown } = {}) {
   requirePermission(ctx.role, "client:read");
+  const see = fieldAccess(ctx.role);
   return withOrg(ctx, async (tx) => {
-    const client = await tx.client.findUnique({
+    await assertClientIdAccess(tx, ctx, clientId);
+    const full = await tx.client.findUnique({
       where: { id: clientId },
       include: {
         payors: {
@@ -896,10 +915,20 @@ export async function clientRecords(ctx: OrgCtx, clientId: string, opts: { month
         attachments: { orderBy: { uploadedAt: "desc" } },
       },
     });
-    if (!client) throw new HttpError(404, "Not found");
-    registerClientNames(client);
+    if (!full) throw new HttpError(404, "Not found");
+    registerClientNames(full);
     // The latest check for the payor each row has now (a row's payor can be changed).
-    for (const p of client.payors) p.benefitsChecks = checksForInsurance(p.benefitsChecks, p).slice(0, 1);
+    for (const p of full.payors) p.benefitsChecks = checksForInsurance(p.benefitsChecks, p).slice(0, 1);
+    // Fields this role may not see never leave the service (src/lib/sensitivity.ts). Without the
+    // payor group (RBTs) authorizations keep their dates and units (sessions are recorded against
+    // them) but not their number or payor.
+    const client = {
+      ...redactClient(ctx.role, full),
+      payors: see.payor ? redactMemberIds(ctx.role, full.payors) : [],
+      authorizations: see.payor
+        ? full.authorizations
+        : full.authorizations.map((a) => ({ ...a, authNumber: "", payor: { ...a.payor, name: "" } })),
+    };
     // Sessions are browsed a month at a time: every month that has sessions, then the chosen one.
     const months = (
       await tx.$queryRaw<{ month: string; sessions: number; units: number }[]>`
@@ -920,10 +949,12 @@ export async function clientRecords(ctx: OrgCtx, clientId: string, opts: { month
           orderBy: [{ date: "desc" }, { startMinute: "desc" }],
         })
       : [];
-    const payors = await tx.payor.findMany({
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, states: true },
-    });
-    return { client, sessions, months, month, payors };
+    const payors = see.payor
+      ? await tx.payor.findMany({
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, states: true },
+        })
+      : [];
+    return { client, sessions, months, month, payors, see, age: ageYears(toDay(full.dob), asOfToday()) };
   });
 }

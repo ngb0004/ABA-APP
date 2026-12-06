@@ -1,3 +1,4 @@
+import { assertClientIdAccess } from "../access/clients";
 import type { Prisma } from "@prisma/client";
 import { audit } from "../audit";
 import { withOrg, type OrgCtx } from "../db";
@@ -17,6 +18,7 @@ export async function saveIntake(
 ) {
   requirePermission(ctx.role, "intake:write");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     const client = await tx.client.findUniqueOrThrow({ where: { id: clientId }, include: { intakes: true } });
     const existing = client.intakes[0];
     const draft = validateDraft(answers);
@@ -58,6 +60,7 @@ const DEFICIT_FOR: Record<string, string> = {
 export async function addGoalFromTemplate(ctx: OrgCtx, clientId: string, templateId: string) {
   requirePermission(ctx.role, "goal:write");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     const t = await tx.goalTemplate.findUniqueOrThrow({ where: { id: templateId } });
     const client = await tx.client.findUniqueOrThrow({

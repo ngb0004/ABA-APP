@@ -3,12 +3,14 @@
  * screen with flags → BCBA confirms (reviewer and time recorded) → stored
  * administrations with carry-forward of previously mastered milestones.
  */
+import { assertClientAccess, assertClientIdAccess } from "../access/clients";
 import type { Prisma } from "@prisma/client";
 import { audit, sha256 } from "../audit";
 import { withOrg, type OrgCtx, type Tx } from "../db";
 import { assertDemoUploadAllowed } from "../demo";
 import { HttpError } from "../log";
 import { requirePermission } from "../permissions";
+import { requireGroup } from "../sensitivity";
 import { neutralUploadName } from "../upload-names";
 import { carryForward, totalsFromScores, type GridScore } from "../vbmapp/carry-forward";
 import { parseVbmappWorkbook, type ParsedWorkbook } from "../vbmapp/parse";
@@ -27,6 +29,7 @@ export async function uploadVbmapp(ctx: OrgCtx, clientId: string, filename: stri
     throw new HttpError(400, (e as Error).message);
   }
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     await tx.client.findUniqueOrThrow({ where: { id: clientId } });
     const imp = await tx.vbmappImport.create({
@@ -47,7 +50,10 @@ export async function uploadVbmapp(ctx: OrgCtx, clientId: string, filename: stri
 
 export async function importReview(ctx: OrgCtx, importId: string) {
   requirePermission(ctx.role, "client:read");
+  // Parsed scores are clinical (src/lib/sensitivity.ts).
+  requireGroup(ctx.role, "clinical");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "VbmappImport", importId);
     const imp = await tx.vbmappImport.findUniqueOrThrow({ where: { id: importId } });
     const prior = await tx.vbmappAdministration.findMany({
       where: { clientId: imp.clientId, verified: true },
@@ -105,6 +111,7 @@ async function assertAdministrationReplaceable(tx: Tx, clientId: string, adminNu
 export async function confirmImport(ctx: OrgCtx, importId: string, opts: { stripPhi: boolean }) {
   requirePermission(ctx.role, "vbmapp:confirm");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "VbmappImport", importId);
     const imp = await tx.vbmappImport.findUniqueOrThrow({ where: { id: importId } });
     if (imp.status !== "pending") throw new HttpError(409, "Import already reviewed");
     await assertClientActive(tx, imp.clientId);
@@ -187,6 +194,7 @@ export async function confirmImport(ctx: OrgCtx, importId: string, opts: { strip
 export async function discardImport(ctx: OrgCtx, importId: string) {
   requirePermission(ctx.role, "vbmapp:import");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "VbmappImport", importId);
     // Only a pending import can be discarded: a confirmed one's administrations are in use.
     const claimed = await tx.vbmappImport.updateMany({
       where: { id: importId, status: "pending" },

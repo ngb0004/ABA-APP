@@ -1,4 +1,5 @@
 /** Reauth packet: checklist (payor rules + letter requirements), export to one ordered PDF, hand-off status. */
+import { assertClientAccess } from "../access/clients";
 import { goalNames } from "../goals/names";
 import type { Prisma } from "@prisma/client";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -18,7 +19,7 @@ import { orgSettings } from "./clients";
 import { evaluateClientRules } from "./payors";
 import { GOAL_STATUS_LABEL, measureUnit, type GoalStatus } from "../plan/context";
 import { isLegacyPlan, sectionDone } from "../plan/sections";
-import { assertExportable, NOT_APPLICABLE_ITEM } from "./plans";
+import { assertExportable, NOT_APPLICABLE_ITEM, redactBundle, restrictedStatementOf } from "./plans";
 import { loadPlanBundle } from "../plan/context";
 import { assertPlanClientActive } from "./client-status";
 import { historicalAsOf, historicalRuleResults } from "../inactive-view";
@@ -130,8 +131,10 @@ export function buildChecklist(
 }
 
 export async function packetView(ctx: OrgCtx, planId: string, asOf: Day) {
-  requirePermission(ctx.role, "client:read");
+  // The packet is the payor submission: the roles that manage it (not BCaBAs or RBTs).
+  requirePermission(ctx.role, "packet:manage");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     const b = await loadPlanBundle(tx, planId);
     // An inactive client's checklist is history: evaluated as of the inactive date, nothing due.
     const inactive = b.client.status === "inactive";
@@ -146,7 +149,8 @@ export async function packetView(ctx: OrgCtx, planId: string, asOf: Day) {
     const done = ((b.plan.packet?.checklist as { done?: Record<string, boolean> } | null)?.done ??
       {}) as Record<string, boolean>;
     return {
-      bundle: b,
+      // The restricted-history statement stays BCBA only here too (src/lib/sensitivity.ts).
+      bundle: redactBundle(ctx.role, b),
       inactive,
       checklist: buildChecklist(b, results, done, evaluated.scope),
       packet: b.plan.packet,
@@ -157,6 +161,7 @@ export async function packetView(ctx: OrgCtx, planId: string, asOf: Day) {
 export async function setChecklistDone(ctx: OrgCtx, planId: string, key: string, value: boolean) {
   requirePermission(ctx.role, "packet:manage");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanClientActive(tx, planId);
     const p = await tx.packet.upsert({ where: { planId }, create: { orgId: ctx.orgId, planId }, update: {} });
     const done = {
@@ -165,6 +170,17 @@ export async function setChecklistDone(ctx: OrgCtx, planId: string, key: string,
     };
     await tx.packet.update({ where: { id: p.id }, data: { checklist: { done } as Prisma.InputJsonValue } });
   });
+}
+
+/**
+ * The BCBA's restricted-history statement, in the exported packet only (the payor receives the
+ * whole plan); in the app it is shown to the BCBA alone. Written by the BCBA, never by the AI.
+ */
+function restrictedStatementHtml(items: unknown): string {
+  const t = restrictedStatementOf(items);
+  return t
+    ? `<p class="bcba-statement"><em>Additional history (written by the BCBA):</em> ${esc(t).replace(/\n/g, "<br>")}</p>`
+    : "";
 }
 
 function notApplicableReason(items: unknown): string | null {
@@ -220,7 +236,7 @@ export function packetHtml(b: PlanBundle, results: RuleResult[], asOf: Day): str
             .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`)
             .join(
               "",
-            )}<p class="meta">Approved by BCBA ${s.approvedAt ? dayInZone(s.approvedAt, timeZone) : ""}</p></section>`,
+            )}${restrictedStatementHtml(s.items)}<p class="meta">Approved by BCBA ${s.approvedAt ? dayInZone(s.approvedAt, timeZone) : ""}</p></section>`,
     )
     .join("");
   // Plans written with the eleven-section structure export exactly as before.
@@ -313,6 +329,7 @@ export async function exportPacketPdf(
 ): Promise<{ pdf: Buffer; sha256: string }> {
   requirePermission(ctx.role, "export:pdf");
   const out = await withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanClientActive(tx, planId);
     const existing = await tx.packet.findUnique({ where: { planId }, select: { status: true } });
     if (existing?.status === "submitted") throw new HttpError(409, SUBMITTED_EXPORT_LOCKED);
@@ -366,7 +383,10 @@ export async function exportPacketPdf(
  */
 export async function downloadPacketPdf(ctx: OrgCtx, planId: string): Promise<Buffer | null> {
   requirePermission(ctx.role, "export:pdf");
-  const packet = await withOrg(ctx, async (tx) => tx.packet.findUnique({ where: { planId } }));
+  const packet = await withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
+    return tx.packet.findUnique({ where: { planId } });
+  });
   if (!packet?.exportedAt || !packet.pdfSha256) throw new HttpError(404, "Not exported yet");
   let pdf: Buffer;
   try {
@@ -399,6 +419,7 @@ export async function downloadPacketPdf(ctx: OrgCtx, planId: string): Promise<Bu
 export async function markSubmitted(ctx: OrgCtx, planId: string) {
   requirePermission(ctx.role, "packet:manage");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanClientActive(tx, planId);
     const p = await tx.packet.findUnique({ where: { planId } });
     if (!p || p.status !== "ready") throw new HttpError(409, "Export the packet before marking it submitted");

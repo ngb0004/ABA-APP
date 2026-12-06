@@ -5,8 +5,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
  * Tenant-scoped database access.
  *
  * All client data is read and written through withOrg(), which opens a
- * transaction, sets app.current_org / app.current_user (consumed by the RLS
- * policies), and records an audit row for every operation on a client-data
+ * transaction, sets app.current_org / app.current_user / app.current_role (consumed by
+ * the RLS policies), and records an audit row for every operation on a client-data
  * model. Outside withOrg() the RLS policies return no org-scoped rows at all.
  */
 
@@ -47,6 +47,8 @@ export const AUDITED_MODELS = new Set([
   "PlanSectionRevision",
   "PayorLetter",
   "Packet",
+  // Who is on which client's care team (it decides who may see the client).
+  "ClientAssignment",
   // Free text from the practice about a rule; audited like client data in case a note slips through.
   "RuleReport",
 ]);
@@ -165,8 +167,18 @@ export async function withOrg<T>(ctx: OrgCtx, fn: (tx: Tx) => Promise<T>): Promi
   }
 }
 
+/**
+ * The role the RLS policies see (app.current_role): the session's role, or SYSTEM for work with no
+ * user and no role (the seed, scheduled jobs), which sees every client of the org. A user without a
+ * role sees no client (the client_access policies in the client_assignments migration).
+ */
+export function scopeRole(ctx: OrgCtx): string {
+  if (ctx.role) return ctx.role;
+  return ctx.userId ? "" : "SYSTEM";
+}
+
 async function setScope(tx: Tx, ctx: OrgCtx) {
-  await tx.$queryRaw`SELECT set_config('app.current_org', ${ctx.orgId}, true), set_config('app.current_user', ${ctx.userId ?? ""}, true)`;
+  await tx.$queryRaw`SELECT set_config('app.current_org', ${ctx.orgId}, true), set_config('app.current_user', ${ctx.userId ?? ""}, true), set_config('app.current_role', ${scopeRole(ctx)}, true)`;
 }
 
 /** Identity-only scope (no org yet), used at login to list a user's memberships. */

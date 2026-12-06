@@ -45,3 +45,66 @@ test("a wrong TOTP code does not sign in", async ({ page }) => {
   );
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("an RBT sees only assigned clients, and an unassigned client's URL is not found", async ({
+  page,
+  browser,
+}) => {
+  const bcba = await browser.newPage();
+  await login(bcba, "bcba@sample-practice.test");
+  const bravo = await openClient(bcba, "Bravo Testchild");
+
+  await login(page, "rbt@sample-practice.test");
+  await page.goto("/clients");
+  const table = page.getByTestId("clients-table");
+  await expect(table.getByRole("link", { name: "Alpha Testchild" })).toBeVisible();
+  await expect(table.getByRole("link", { name: "Charlie Testchild" })).toBeVisible();
+  await expect(table.getByRole("link", { name: "Bravo Testchild" })).toHaveCount(0);
+  // No payor columns for an RBT.
+  await expect(table.getByRole("columnheader", { name: "Payor" })).toHaveCount(0);
+
+  // Typing the unassigned client's address: the normal not-found page, nothing about the client.
+  const res = await page.goto(`/clients/${bravo}`);
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByText("Bravo")).toHaveCount(0);
+  // Every page of that client, and its API, the same.
+  expect((await page.goto(`/clients/${bravo}/goals`))?.status()).toBe(404);
+  expect((await page.goto(`/clients/${bravo}/records`))?.status()).toBe(404);
+  expect(
+    (
+      await page.request.post(`/api/clients/${bravo}/attachments`, { data: { kind: "other", title: "x" } })
+    ).status(),
+  ).not.toBe(200);
+
+  // An assigned client: age instead of the date of birth, no insurance, a read-only care team.
+  await openClient(page, "Alpha Testchild");
+  await expect(page.getByTestId("client-dob")).not.toContainText("-");
+  await expect(page.getByText("Member ID")).toHaveCount(0);
+  await expect(page.getByTestId("requirements-link")).toHaveCount(0);
+  const team = page.getByTestId("care-team");
+  await expect(team).toContainText("Riley Sample, RBT");
+  await expect(team.getByTestId("assign-staff")).toHaveCount(0);
+  await expect(team.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
+  await bcba.close();
+});
+
+test("a BCBA assigns and removes care-team staff from the client page, at phone width", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 900 });
+  await login(page, "bcba@sample-practice.test");
+  await openClient(page, "Alpha Testchild");
+  const team = page.getByTestId("care-team");
+  await expect(team.getByTestId("care-team-member")).toHaveCount(2);
+  await team.getByTestId("assign-staff").selectOption({ label: "Jordan Sample, BCaBA (BCaBA)" });
+  const member = team.getByTestId("care-team-member").filter({ hasText: "Jordan Sample, BCaBA" });
+  await expect(member).toBeVisible();
+  const { scroll, inner } = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    inner: window.innerWidth,
+  }));
+  expect(scroll).toBeLessThanOrEqual(inner);
+  page.once("dialog", (d) => void d.accept());
+  await member.getByRole("button", { name: "Actions for Jordan Sample, BCaBA" }).click();
+  await member.getByRole("menuitem", { name: "Remove from care team" }).click();
+  await expect(member).toHaveCount(0);
+});

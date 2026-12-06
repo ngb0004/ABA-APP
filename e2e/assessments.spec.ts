@@ -132,7 +132,8 @@ test("assessments: a draft can be edited and deleted from its ⋯ menu", async (
 
 test("assessments: an RBT sees the list but no add control or menus", async ({ page }) => {
   await login(page, "rbt@sample-practice.test");
-  const c2 = await openClient(page, "Bravo Testchild");
+  // Alpha is on the RBT's care team (seed).
+  const c2 = await openClient(page, "Alpha Testchild");
   await page.goto(`/clients/${c2}/assessments`);
   await expect(page.getByTestId("assessment-row").first()).toBeVisible();
   await expect(page.getByTestId("add-assessment")).toHaveCount(0);

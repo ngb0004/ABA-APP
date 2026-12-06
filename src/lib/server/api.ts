@@ -29,7 +29,9 @@ export function api<P = Record<string, string>>(fn: Handler<P>) {
       return out instanceof Response ? out : NextResponse.json(out ?? { ok: true });
     } catch (e) {
       const res = errorResponse(e);
-      if (DENIED_STATUSES.has(res.status))
+      // A refused client (src/lib/access/clients.ts) wrote its own access:denied row already.
+      const audited = !!(e as { audited?: unknown } | null)?.audited;
+      if (DENIED_STATUSES.has(res.status) && !audited)
         await recordAccessDenied(ctx, {
           status: res.status,
           method: req.method,

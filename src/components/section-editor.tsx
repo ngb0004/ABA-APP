@@ -5,7 +5,15 @@ import { useState } from "react";
 import { Html, send } from "./actions";
 import { requestDraft } from "./draft-request";
 
-type Item = { key: string; label: string; status: "answered" | "none" | null; auto: boolean };
+type Item = {
+  key: string;
+  label: string;
+  status: "answered" | "none" | null;
+  auto: boolean;
+  note?: string;
+  /** The BCBA's restricted-history statement: its text reaches the page for the BCBA only. */
+  restricted?: boolean;
+};
 
 export function SectionCard(props: {
   planId: string;
@@ -180,6 +188,21 @@ export function SectionCard(props: {
                   <td>
                     {i.label}
                     {i.auto && <span className="muted"> (from intake)</span>}
+                    {i.restricted &&
+                      (props.canEdit ? (
+                        <RestrictedStatement
+                          url={`${base}/items`}
+                          itemKey={i.key}
+                          initial={i.note ?? ""}
+                          disabled={approved}
+                        />
+                      ) : (
+                        i.status === "answered" && (
+                          <div className="muted" data-testid="restricted-statement-hidden">
+                            Written by the BCBA; visible to the BCBA only.
+                          </div>
+                        )
+                      ))}
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     {(["answered", "none"] as const).map((st) => (
@@ -236,6 +259,52 @@ export function SectionCard(props: {
       {note && <div className="alert warn">{note}</div>}
       {error && (
         <div className="error" role="alert" data-testid={`error-${s.key}`}>
+          {error}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The BCBA's restricted-history statement (BCBA only; the AI only learns that one exists). */
+function RestrictedStatement(props: { url: string; itemKey: string; initial: string; disabled: boolean }) {
+  const router = useRouter();
+  const [text, setText] = useState(props.initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div style={{ marginTop: 6 }} data-testid="restricted-statement">
+      <textarea
+        aria-label="Restricted history statement (BCBA only)"
+        placeholder="Statement for restricted history, shown to the BCBA only (and in the exported packet)"
+        value={text}
+        disabled={props.disabled || busy}
+        onChange={(e) => setText(e.target.value)}
+        rows={3}
+      />
+      {!props.disabled && text !== props.initial && (
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            const r = await send(props.url, "POST", {
+              itemKey: props.itemKey,
+              status: text.trim() ? "answered" : null,
+              ...(text.trim() ? { note: text.trim() } : {}),
+            });
+            setBusy(false);
+            if (!r.ok) return setError(String(r.data.error ?? "Could not save the statement"));
+            router.refresh();
+          }}
+        >
+          Save statement
+        </button>
+      )}
+      {error && (
+        <div className="error" role="alert">
           {error}
         </div>
       )}

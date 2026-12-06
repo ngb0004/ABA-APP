@@ -42,7 +42,7 @@ export default async function AssessmentsPage({ params }: { params: Promise<{ id
   const ctx = await requirePageCtx();
   requirePermission(ctx.role, "client:read");
   const catalog = assessmentCatalog();
-  const [{ client, groups, pendingImports }, status] = await orNotFound(() =>
+  const [{ client, groups, pendingImports, scores }, status] = await orNotFound(() =>
     Promise.all([listAssessments(ctx, id, catalog), clientStatusSummary(ctx, id)]),
   );
   // An inactive client takes no new or changed assessments until it is reactivated.
@@ -123,7 +123,9 @@ export default async function AssessmentsPage({ params }: { params: Promise<{ id
                     )}
                     <Meta i={i} />
                     <div data-testid="assessment-summary">
-                      {i.summary.length ? (
+                      {!scores ? (
+                        <span className="muted">Scores are visible to the clinical team</span>
+                      ) : i.summary.length ? (
                         i.summary.map((s) => `${s.name} ${score(s)}`).join(" · ")
                       ) : (
                         <span className="muted">No scores entered</span>

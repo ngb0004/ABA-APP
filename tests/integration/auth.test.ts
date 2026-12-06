@@ -55,7 +55,7 @@ describe("permission matrix", () => {
     }
   });
   it("RBT enters data only; coordinator handles documents and packets; parent signs only", () => {
-    expect(PERMISSIONS.RBT).toEqual(["client:read", "data:enter"]);
+    expect(PERMISSIONS.RBT).toEqual(["client:read", "intake:read", "data:enter"]);
     expect(can("AUTH_COORDINATOR", "packet:manage")).toBe(true);
     expect(can("AUTH_COORDINATOR", "section:edit")).toBe(false);
     expect(PERMISSIONS.PARENT).toEqual(["document:sign_assigned"]);

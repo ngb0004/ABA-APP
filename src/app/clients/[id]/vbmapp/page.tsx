@@ -13,6 +13,7 @@ import { requirePermission } from "@/lib/permissions";
 import { renderMilestonesGridSvg } from "@/lib/vbmapp/grid-svg";
 import type { Flag } from "@/lib/vbmapp/parse";
 import { orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
+import { requireGroup } from "@/lib/sensitivity";
 import { InactiveBanner } from "@/components/inactive-banner";
 import { clientStatusSummary } from "@/lib/services/client-status";
 
@@ -23,8 +24,10 @@ export default async function VbmappPage({ params }: { params: Promise<{ id: str
   const ctx = await requirePageCtx();
   requirePermission(ctx.role, "client:read");
   const status = await orNotFound(() => clientStatusSummary(ctx, id));
-  const { client, admins, pending, timeZone } = await orNotFound(() =>
-    withOrg(ctx, async (tx) => ({
+  const { client, admins, pending, timeZone } = await orNotFound(() => {
+    // The milestone grid is scores: the clinical group (src/lib/sensitivity.ts).
+    requireGroup(ctx.role, "clinical");
+    return withOrg(ctx, async (tx) => ({
       client: await tx.client.findUniqueOrThrow({ where: { id } }),
       admins: await tx.vbmappAdministration.findMany({
         where: { clientId: id },
@@ -38,8 +41,8 @@ export default async function VbmappPage({ params }: { params: Promise<{ id: str
       timeZone: orgSettings(
         (await tx.org.findUnique({ where: { id: ctx.orgId }, select: { settings: true } }))?.settings,
       ).timeZone,
-    })),
-  );
+    }));
+  });
   const legend = admins.map((a) => ({
     adminNumber: a.adminNumber,
     label: `Admin ${a.adminNumber}${a.testDate ? ` (${toDay(a.testDate)})` : ""}`,

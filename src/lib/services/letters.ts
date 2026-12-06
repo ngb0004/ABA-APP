@@ -3,6 +3,7 @@
  * verbatim quotes. The code (not the model) verifies each quote appears in the
  * letter and parses dates/units from it, so no figure comes from the AI.
  */
+import { assertClientAccess, assertClientIdAccess } from "../access/clients";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { completeJson } from "../ai";
@@ -137,6 +138,7 @@ export async function uploadLetter(ctx: OrgCtx, clientId: string, filename: stri
   await precheckClientActive(ctx, clientId);
   const text = await extractLetterText(filename, data);
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     const client = await tx.client.findUniqueOrThrow({
       where: { id: clientId },
@@ -198,6 +200,7 @@ export async function confirmLetter(
 ) {
   requirePermission(ctx.role, "letter:confirm");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "PayorLetter", letterId);
     const l = await tx.payorLetter.findUniqueOrThrow({ where: { id: letterId } });
     await assertClientActive(tx, l.clientId);
     const extracted = {

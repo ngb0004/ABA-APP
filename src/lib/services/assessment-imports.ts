@@ -8,6 +8,7 @@
  * Permissions mirror the manual entry: upload and discard as `assessment:write`, confirm as
  * `assessment:confirm`, review as `client:read`.
  */
+import { assertClientAccess, assertClientIdAccess } from "../access/clients";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { audit, sha256 } from "../audit";
@@ -25,6 +26,7 @@ import { dayToDate, toDay } from "../dates";
 import { assertDemoUploadAllowed } from "../demo";
 import { HttpError } from "../log";
 import { requirePermission } from "../permissions";
+import { requireGroup } from "../sensitivity";
 import { afterAssessmentConfirmed } from "./plans";
 import { assertClientActive, precheckClientActive } from "./client-status";
 
@@ -85,6 +87,7 @@ export async function uploadAssessmentImport(
     asOf,
   });
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     if (!(await tx.client.findUnique({ where: { id: clientId }, select: { id: true } })))
       throw new HttpError(404, "Not found");
@@ -126,7 +129,10 @@ export async function uploadAssessmentImport(
 /** The import and its proposal, for the review screen. */
 export async function assessmentImportReview(ctx: OrgCtx, importId: string) {
   requirePermission(ctx.role, "client:read");
+  // Parsed scores are clinical (src/lib/sensitivity.ts).
+  requireGroup(ctx.role, "clinical");
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "AssessmentImport", importId);
     const imp = await tx.assessmentImport.findUnique({
       where: { id: importId },
       include: {
@@ -190,6 +196,7 @@ export async function confirmAssessmentImport(
   const userId = ctx.userId;
   const body = ConfirmImportSchema.parse(input);
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "AssessmentImport", importId);
     const imp = await tx.assessmentImport.findUnique({ where: { id: importId } });
     if (!imp) throw new HttpError(404, "Not found");
     if (imp.status !== "pending") throw new HttpError(409, "This import was already reviewed");
@@ -307,6 +314,7 @@ export async function discardAssessmentImport(ctx: OrgCtx, importId: string) {
   if (!ctx.userId) throw new HttpError(403, "Sign in to discard an import");
   const userId = ctx.userId;
   return withOrg(ctx, async (tx) => {
+    await assertClientAccess(tx, ctx, "AssessmentImport", importId);
     const imp = await tx.assessmentImport.findUnique({
       where: { id: importId },
       select: { status: true, clientId: true },

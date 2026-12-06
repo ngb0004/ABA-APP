@@ -6,6 +6,7 @@
  * `vbmapp:confirm`, reading as `client:read`. Every write goes through withOrg (RLS + audit)
  * and records a semantic audit event with ids and catalog keys only.
  */
+import { assertClientIdAccess } from "../access/clients";
 import { audit } from "../audit";
 import { assessmentCatalog, type Catalog } from "../assessments/catalog";
 import { validateAssessment, type NormalizedAssessment } from "../assessments/validate";
@@ -20,6 +21,7 @@ import { withOrg, type OrgCtx, type Tx } from "../db";
 import { dayToDate, toDay } from "../dates";
 import { HttpError } from "../log";
 import { requirePermission } from "../permissions";
+import { canSeeGroup } from "../sensitivity";
 import { afterAssessmentConfirmed, dropFromPlanSelections } from "./plans";
 import { assertClientActive } from "./client-status";
 
@@ -68,6 +70,7 @@ export async function createAssessment(
   requirePermission(ctx.role, "assessment:write");
   const v = validateAssessment(catalog, input, asOf);
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     await clientOf(tx, clientId);
     const row = await tx.assessment.create({
@@ -102,6 +105,7 @@ export async function updateAssessment(
   requirePermission(ctx.role, "assessment:write");
   const v = validateAssessment(catalog, input, asOf);
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     const a = await draftOf(tx, clientId, id);
     if (a.typeKey !== v.typeKey || a.module !== v.module)
@@ -125,6 +129,7 @@ export async function confirmAssessment(ctx: OrgCtx, clientId: string, id: strin
   if (!ctx.userId) throw new HttpError(403, "Sign in to confirm an assessment");
   const userId = ctx.userId;
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     await draftOf(tx, clientId, id);
     if (!(await tx.assessmentScore.count({ where: { assessmentId: id } })))
@@ -142,6 +147,7 @@ export async function confirmAssessment(ctx: OrgCtx, clientId: string, id: strin
 export async function deleteAssessment(ctx: OrgCtx, clientId: string, id: string) {
   requirePermission(ctx.role, "assessment:write");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
     const a = await draftOf(tx, clientId, id);
     await dropFromPlanSelections(tx, clientId, id);
@@ -160,6 +166,7 @@ export async function deleteAssessment(ctx: OrgCtx, clientId: string, id: string
 export async function listAssessments(ctx: OrgCtx, clientId: string, catalog: Catalog = assessmentCatalog()) {
   requirePermission(ctx.role, "client:read");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     const client = await tx.client.findUnique({
       where: { id: clientId },
       select: { id: true, firstName: true, lastName: true },
@@ -185,10 +192,15 @@ export async function listAssessments(ctx: OrgCtx, clientId: string, catalog: Ca
         orderBy: { createdAt: "desc" },
       }),
     ]);
-    const items: AssessmentItem[] = newestFirst([
+    const all: AssessmentItem[] = newestFirst([
       ...rows.map((r) => assessmentItem(catalog, clientId, r)),
       ...admins.map((a) => vbmappItem(catalog, clientId, a)),
     ]);
-    return { client, items, groups: groupAssessments(items, catalog), pendingImports };
+    // Scores and notes are clinical (src/lib/sensitivity.ts): auth coordinators see which
+    // assessments were given and when (payor schedules need that), not their results.
+    const scores = canSeeGroup(ctx.role, "clinical");
+    const items = scores ? all : all.map((i) => ({ ...i, scores: [], summary: [], notes: null, href: null }));
+    const groups = groupAssessments(items, catalog).map((g) => (scores ? g : { ...g, progress: null }));
+    return { client, items, groups, pendingImports, scores };
   });
 }

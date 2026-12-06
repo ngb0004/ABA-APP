@@ -20,6 +20,7 @@ const d = (day: Day) => new Date(`${day}T00:00:00Z`);
 
 /** Org-scoped tables in delete order (children first). */
 const ORG_TABLES = [
+  "client_assignment",
   "packet",
   "payor_letter",
   "plan_section_revision",
@@ -152,6 +153,17 @@ export async function seedOrg(fullOrg: SynOrg, asOf: Day) {
     const { payorIds } = await syncPayorLibrary(tx, org.id);
     await seedGoalTemplates(tx, org.id);
     for (const c of org.clients) await seedClient(tx, org.id, c, payorIds, asOf);
+    await tx.clientAssignment.createMany({
+      data: (org.assignments ?? [])
+        .filter((a) => org.users.some((u) => u.id === a.userId))
+        .map((a) => ({
+          id: sid(`assignment:${a.clientId}:${a.userId}`),
+          orgId: org.id,
+          clientId: a.clientId,
+          membershipId: sid(`membership:${org.id}:${a.userId}`),
+          caseRole: a.caseRole ?? null,
+        })),
+    });
   });
 }
 

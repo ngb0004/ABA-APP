@@ -22,7 +22,8 @@ import {
 import { clientDetail, orgSettings, practiceTimeZone } from "@/lib/services/clients";
 import { evaluateClientRules } from "@/lib/services/payors";
 import { AS_OF, dataset } from "../helpers/synthetic-eval";
-import { clientId, ctxAs, org } from "../helpers/ctx";
+import { clientId, ctxAs, membershipOf, org } from "../helpers/ctx";
+import { assignStaff } from "@/lib/services/assignments";
 import { JOIN_PASSWORD, joinedMember, joinedSecrets, ORIGIN } from "../helpers/members";
 import { freshCode } from "../helpers/totp";
 import { startFromLink } from "@/lib/auth/link-signin";
@@ -212,6 +213,9 @@ describe("insurance, diagnoses, authorizations", () => {
     };
     await expect(addSession(bcba, cid, { ...session, date: "2026-08-02" })).rejects.toThrow(/outside/);
     await expect(addSession(bcba, cid, { ...session, providerId: "Jane Smith" })).rejects.toThrow(/no names/);
+    // A new client is on no RBT's caseload until the BCBA assigns one.
+    await expect(addSession(ctxAs("RBT"), cid, session)).rejects.toMatchObject({ status: 404 });
+    await assignStaff(bcba, cid, { membershipId: membershipOf("RBT") });
     await addSession(ctxAs("RBT"), cid, session);
     await expect(deleteAuthorization(bcba, cid, id)).rejects.toMatchObject({ status: 409 });
     await expect(

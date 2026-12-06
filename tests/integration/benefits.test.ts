@@ -495,10 +495,13 @@ describe("per-client payor requirements", () => {
     }
   });
 
-  it("follows the plan and packet viewing permission", async () => {
-    await expect(clientRequirements(ctxAs("RBT"), clientId("client1"), AS_OF)).resolves.toHaveProperty(
+  it("is for the roles that see payor details (not RBTs or parents)", async () => {
+    await expect(clientRequirements(ctxAs("BCaBA"), clientId("client2"), AS_OF)).resolves.toHaveProperty(
       "insurances",
     );
+    await expect(clientRequirements(ctxAs("RBT"), clientId("client1"), AS_OF)).rejects.toMatchObject({
+      status: 403,
+    });
     await expect(clientRequirements(ctxAs("PARENT"), clientId("client1"), AS_OF)).rejects.toMatchObject({
       status: 403,
     });

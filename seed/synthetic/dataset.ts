@@ -176,6 +176,8 @@ export type SynOrg = {
   settings: Record<string, unknown>;
   users: SynUser[];
   clients: SynClient[];
+  /** Care teams: BCaBAs and RBTs see only the clients they are assigned to. */
+  assignments?: { userId: string; clientId: string; caseRole?: "supervising" | "direct" | "backup" }[];
 };
 export type SynDataset = { asOf: Day; orgs: SynOrg[] };
 
@@ -357,8 +359,9 @@ export const DEMO_PASSWORD = "synthetic-demo-only";
  * 5: stored assessment token numbers.
  * 6: an inactive (discontinued) client, Golf Testchild.
  * 7: the assessmentDueDays practice setting (30) replaces reassessmentLeadDays (45).
+ * 8: care teams (client assignments) and a synthetic BCaBA.
  */
-export const SEED_VERSION = 7;
+export const SEED_VERSION = 8;
 
 export function buildDataset(asOf: Day): SynDataset {
   const orgId = sid("org:sample-practice");
@@ -380,6 +383,14 @@ export function buildDataset(asOf: Day): SynDataset {
       password: DEMO_PASSWORD,
       totpSecret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
       role: "RBT",
+    },
+    {
+      id: sid("user:bcaba"),
+      email: "bcaba@sample-practice.test",
+      name: "Jordan Sample, BCaBA",
+      password: DEMO_PASSWORD,
+      totpSecret: "ON4W45DIMV2GSYZNMJRWCYTBFVXW43DZ",
+      role: "BCaBA",
     },
     {
       id: sid("user:coord"),
@@ -1763,6 +1774,19 @@ export function buildDataset(asOf: Day): SynDataset {
         },
         users,
         clients: [c1, c2, c3, c4],
+        // The RBT works with Alpha and Charlie, the BCaBA with Bravo and Charlie; nobody but the
+        // BCBA and the coordinator sees Golf (inactive). The BCBA supervises the three active clients.
+        assignments: [
+          ...[c1, c2, c3].map((c) => ({
+            userId: sid("user:bcba"),
+            clientId: c.id,
+            caseRole: "supervising" as const,
+          })),
+          { userId: sid("user:rbt"), clientId: c1.id, caseRole: "direct" },
+          { userId: sid("user:rbt"), clientId: c3.id, caseRole: "direct" },
+          { userId: sid("user:bcaba"), clientId: c2.id },
+          { userId: sid("user:bcaba"), clientId: c3.id },
+        ],
       },
       {
         id: otherOrgId,

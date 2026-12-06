@@ -1,4 +1,5 @@
 import type { Role } from "@prisma/client";
+import { sid } from "../../seed/synthetic/dataset";
 import { dataset } from "./synthetic-eval";
 
 export const org = dataset.orgs[0]!;
@@ -8,3 +9,5 @@ export const clientId = (k: "client1" | "client2" | "client3") => org.clients.fi
 /** The synthetic platform curator: a BCBA member of the sample practice with the curator flag. */
 export const curatorUser = org.users.find((u) => u.platformCurator)!;
 export const curatorCtx = { orgId: org.id, userId: curatorUser.id, role: "BCBA" as const };
+/** The seeded membership id of a role's synthetic user in the sample practice. */
+export const membershipOf = (role: Role) => sid(`membership:${org.id}:${userOf(role).id}`);

@@ -45,7 +45,7 @@ export default async function RecordsPage({
   const id = await uuidParam(params);
   const { month: requestedMonth } = await searchParams;
   const ctx = await requirePageCtx();
-  const [{ client: c, sessions, months, month, payors }, status] = await orNotFound(() =>
+  const [{ client: c, sessions, months, month, payors, see, age }, status] = await orNotFound(() =>
     Promise.all([clientRecords(ctx, id, { month: requestedMonth }), clientStatusSummary(ctx, id)]),
   );
   const canClient = can(ctx.role, "client:write");
@@ -162,7 +162,9 @@ export default async function RecordsPage({
       type: "select",
       options: c.authorizations.map((a) => ({
         value: a.id,
-        label: `${a.authNumber} (${toDay(a.startDate)} to ${toDay(a.endDate)})`,
+        label: see.payor
+          ? `${a.authNumber} (${toDay(a.startDate)} to ${toDay(a.endDate)})`
+          : `${toDay(a.startDate)} to ${toDay(a.endDate)}`,
       })),
     },
     { name: "cptCode", label: "CPT code", type: "select", options: CPT_CODES },
@@ -192,8 +194,8 @@ export default async function RecordsPage({
         <h2 style={{ marginTop: 0 }}>Client details</h2>
         <p>
           {c.firstName} {c.lastName}
-          {c.preferredName ? ` ("${c.preferredName}")` : ""} · born {toDay(c.dob)} · {addr.line1}, {addr.city}
-          , {addr.state} {addr.zip} · IEP {yesNo(c.hasIep)}
+          {c.preferredName ? ` ("${c.preferredName}")` : ""} · {c.dob ? `born ${toDay(c.dob)}` : `age ${age}`}{" "}
+          · {addr.line1}, {addr.city}, {addr.state} {addr.zip} · IEP {yesNo(c.hasIep)}
         </p>
         {canClient && (
           <FormToggle label="Edit details" testId="edit-client" secondary>
@@ -212,7 +214,7 @@ export default async function RecordsPage({
                       firstName: c.firstName,
                       lastName: c.lastName,
                       preferredName: c.preferredName ?? "",
-                      dob: toDay(c.dob),
+                      dob: c.dob ? toDay(c.dob) : "",
                       sex: c.sex ?? "",
                       serviceAddress: { line1: "", city: "", state: "", zip: "", ...addr },
                       hasIep: c.hasIep,
@@ -225,96 +227,99 @@ export default async function RecordsPage({
         )}
       </div>
 
-      <div className="panel" data-testid="records-insurance">
-        <h2 style={{ marginTop: 0 }}>Insurance</h2>
-        {c.payors.length > 0 && (
-          <p className="muted">
-            <Link href={`/clients/${id}/requirements`} data-testid="requirements-link-records">
-              What each payor requires for this client
-            </Link>
-          </p>
-        )}
-        <table>
-          <tbody>
-            {c.payors.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  {p.payor.name} ({label(p.priority).toLowerCase()}) · {p.memberId}
-                  {p.planName ? ` · ${p.planName}` : ""}
-                  <div className="muted" data-testid="plan-type">
-                    {planTypeLine(p.planType, p.planState)}
-                  </div>
-                  <div className="muted" data-testid="benefits-checked">
-                    {p.benefitsChecks[0]
-                      ? `Benefits last checked ${toDay(p.benefitsChecks[0].checkedOn)} (${
-                          METHOD_LABELS[p.benefitsChecks[0].method as BenefitsCheckMethod] ??
-                          p.benefitsChecks[0].method
-                        })`
-                      : "Benefits not checked yet"}
-                  </div>
-                </td>
-                <td>
-                  {canIns && (
-                    <RowMenu
-                      name="insurance"
-                      actions={[
-                        {
-                          label: "Record benefits check",
-                          form: {
-                            url: `${base}/payors/${p.id}/benefits-checks`,
-                            fields: checkFields,
-                            submitLabel: "Save benefits check",
-                            testId: "benefits-check-form",
-                            initial: {
-                              checkedOn: today,
-                              method: "phone",
-                              abaCovered: "unknown",
-                              priorAuthRequired: "unknown",
-                              planFunding: "unknown",
+      {/* Insurance, member IDs and benefits checks: the payor group (not RBTs). */}
+      {see.payor && (
+        <div className="panel" data-testid="records-insurance">
+          <h2 style={{ marginTop: 0 }}>Insurance</h2>
+          {c.payors.length > 0 && (
+            <p className="muted">
+              <Link href={`/clients/${id}/requirements`} data-testid="requirements-link-records">
+                What each payor requires for this client
+              </Link>
+            </p>
+          )}
+          <table>
+            <tbody>
+              {c.payors.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    {p.payor.name} ({label(p.priority).toLowerCase()}){p.memberId && ` · ${p.memberId}`}
+                    {p.planName ? ` · ${p.planName}` : ""}
+                    <div className="muted" data-testid="plan-type">
+                      {planTypeLine(p.planType, p.planState)}
+                    </div>
+                    <div className="muted" data-testid="benefits-checked">
+                      {p.benefitsChecks[0]
+                        ? `Benefits last checked ${toDay(p.benefitsChecks[0].checkedOn)} (${
+                            METHOD_LABELS[p.benefitsChecks[0].method as BenefitsCheckMethod] ??
+                            p.benefitsChecks[0].method
+                          })`
+                        : "Benefits not checked yet"}
+                    </div>
+                  </td>
+                  <td>
+                    {canIns && (
+                      <RowMenu
+                        name="insurance"
+                        actions={[
+                          {
+                            label: "Record benefits check",
+                            form: {
+                              url: `${base}/payors/${p.id}/benefits-checks`,
+                              fields: checkFields,
+                              submitLabel: "Save benefits check",
+                              testId: "benefits-check-form",
+                              initial: {
+                                checkedOn: today,
+                                method: "phone",
+                                abaCovered: "unknown",
+                                priorAuthRequired: "unknown",
+                                planFunding: "unknown",
+                              },
                             },
                           },
-                        },
-                      ]}
-                      edit={{
-                        url: `${base}/payors/${p.id}`,
-                        method: "PUT",
-                        fields: payorFields,
-                        submitLabel: "Save",
-                        initial: {
-                          payorId: p.payorId,
-                          priority: p.priority,
-                          memberId: p.memberId,
-                          planName: p.planName ?? "",
-                          planType: p.planType === "unknown" ? "" : p.planType,
-                          planState: p.planState ?? "",
-                          secondaryDocsSigned: p.secondaryDocsSigned,
-                        },
-                      }}
-                      remove={{
-                        url: `${base}/payors/${p.id}`,
-                        confirm: "Remove this insurance?",
-                        label: "Remove",
-                      }}
-                    />
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!c.payors.length && <p className="muted">No insurance on file.</p>}
-        {canIns && (
-          <FormToggle label="Add insurance" testId="add-insurance">
-            <RecordForm
-              url={`${base}/payors`}
-              fields={payorFields}
-              submitLabel="Add insurance"
-              testId="insurance-form"
-              initial={{ priority: c.payors.length ? "secondary" : "primary" }}
-            />
-          </FormToggle>
-        )}
-      </div>
+                        ]}
+                        edit={{
+                          url: `${base}/payors/${p.id}`,
+                          method: "PUT",
+                          fields: payorFields,
+                          submitLabel: "Save",
+                          initial: {
+                            payorId: p.payorId,
+                            priority: p.priority,
+                            memberId: p.memberId ?? "",
+                            planName: p.planName ?? "",
+                            planType: p.planType === "unknown" ? "" : p.planType,
+                            planState: p.planState ?? "",
+                            secondaryDocsSigned: p.secondaryDocsSigned,
+                          },
+                        }}
+                        remove={{
+                          url: `${base}/payors/${p.id}`,
+                          confirm: "Remove this insurance?",
+                          label: "Remove",
+                        }}
+                      />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!c.payors.length && <p className="muted">No insurance on file.</p>}
+          {canIns && (
+            <FormToggle label="Add insurance" testId="add-insurance">
+              <RecordForm
+                url={`${base}/payors`}
+                fields={payorFields}
+                submitLabel="Add insurance"
+                testId="insurance-form"
+                initial={{ priority: c.payors.length ? "secondary" : "primary" }}
+              />
+            </FormToggle>
+          )}
+        </div>
+      )}
 
       <div className="panel" data-testid="records-diagnoses">
         <h2 style={{ marginTop: 0 }}>Diagnoses</h2>
@@ -378,8 +383,12 @@ export default async function RecordsPage({
         {c.authorizations.map((a) => (
           <div key={a.id} className="list-row">
             <div>
-              <strong>{a.authNumber}</strong> · {a.payor.name} · {label(a.kind)} · {toDay(a.startDate)} to{" "}
-              {toDay(a.endDate)}
+              {see.payor && (
+                <>
+                  <strong>{a.authNumber}</strong> · {a.payor.name} ·{" "}
+                </>
+              )}
+              {label(a.kind)} · {toDay(a.startDate)} to {toDay(a.endDate)}
               <div className="muted">
                 {a.units.map((u) => `${u.cptCode}: ${u.approvedUnits} per ${u.unitBasis}`).join(" · ") ||
                   "No units"}

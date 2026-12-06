@@ -4,6 +4,7 @@
  * checks on record, and the requirements read from the client's confirmed payor letters.
  * Read-only.
  */
+import { assertClientIdAccess } from "../access/clients";
 import { withOrg, type OrgCtx } from "../db";
 import { toDay, type Day } from "../dates";
 import { HttpError, registerClientNames } from "../log";
@@ -78,8 +79,10 @@ const GROUP_LABEL = (key: string) =>
 
 /** The data behind /clients/[id]/requirements. Same permission as viewing plans and packets. */
 export async function clientRequirements(ctx: OrgCtx, clientId: string, asOf: Day) {
-  requirePermission(ctx.role, "client:read");
+  // Payor requirements, insurances and letters: the payor group (not RBTs; src/lib/sensitivity.ts).
+  requirePermission(ctx.role, "payor:read");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     const client = await tx.client.findUnique({
       where: { id: clientId },
       include: {

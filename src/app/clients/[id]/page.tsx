@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/actions";
+import { CareTeamPanel } from "@/components/care-team-panel";
 import { ClientStatusMenu } from "@/components/client-status-menu";
 import { InactiveBanner } from "@/components/inactive-banner";
 import { label } from "@/components/labels";
@@ -39,9 +40,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       </div>
       <InactiveBanner client={c} />
       <div className="row" style={{ marginBottom: 12 }}>
-        <Link className="btn secondary" href={`/clients/${id}/intake`}>
-          Intake
-        </Link>
+        {can(ctx.role, "intake:read") && (
+          <Link className="btn secondary" href={`/clients/${id}/intake`}>
+            Intake
+          </Link>
+        )}
         <Link className="btn secondary" href={`/clients/${id}/assessments`} data-testid="assessments-link">
           Assessments
         </Link>
@@ -51,9 +54,15 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <Link className="btn secondary" href={`/clients/${id}/records`} data-testid="records-link">
           Records
         </Link>
-        <Link className="btn secondary" href={`/clients/${id}/requirements`} data-testid="requirements-link">
-          Payor requirements
-        </Link>
+        {can(ctx.role, "payor:read") && (
+          <Link
+            className="btn secondary"
+            href={`/clients/${id}/requirements`}
+            data-testid="requirements-link"
+          >
+            Payor requirements
+          </Link>
+        )}
       </div>
 
       {d.alerts.length > 0 && (
@@ -74,10 +83,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <table>
             <tbody>
               <tr>
-                <th>Date of birth</th>
-                <td>
-                  {toDay(c.dob)} (age {d.age})
-                </td>
+                <th>{c.dob ? "Date of birth" : "Age"}</th>
+                <td data-testid="client-dob">{c.dob ? `${toDay(c.dob)} (age ${d.age})` : d.age}</td>
               </tr>
               <tr>
                 <th>Service location</th>
@@ -99,29 +106,29 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                   ))}
                 </td>
               </tr>
-              <tr>
-                <th>Payors</th>
-                <td>
-                  {!c.payors.length && <span className="muted">None yet (add on Records)</span>}
-                  {c.payors.map((p) => (
-                    <div key={p.id}>
-                      {p.payor.name} ({p.priority}) · Member ID {p.memberId}
-                    </div>
-                  ))}
-                </td>
-              </tr>
+              {d.see.payor && (
+                <tr>
+                  <th>Payors</th>
+                  <td>
+                    {!c.payors.length && <span className="muted">None yet (add on Records)</span>}
+                    {c.payors.map((p) => (
+                      <div key={p.id}>
+                        {p.payor.name} ({p.priority}){p.memberId && ` · Member ID ${p.memberId}`}
+                      </div>
+                    ))}
+                  </td>
+                </tr>
+              )}
               <tr>
                 <th>Guardians</th>
                 <td>
-                  {!(c.guardians as unknown[]).length && <span className="muted">None recorded</span>}
-                  {(c.guardians as { name: string; relationship: string; legalCustody: boolean }[]).map(
-                    (g, i) => (
-                      <div key={i}>
-                        {g.name}, {g.relationship}
-                        {g.legalCustody ? " (legal custody)" : ""}
-                      </div>
-                    ),
-                  )}
+                  {!c.guardians.length && <span className="muted">None recorded</span>}
+                  {c.guardians.map((g, i) => (
+                    <div key={i}>
+                      {g.name}, {g.relationship}
+                      {g.legalCustody ? " (legal custody)" : ""}
+                    </div>
+                  ))}
                 </td>
               </tr>
               {d.signers && (
@@ -141,7 +148,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </div>
         <div className="panel">
           <h2 style={{ marginTop: 0 }}>Staff safety summary</h2>
-          {d.safety.length === 0 ? (
+          {!d.see.intake ? (
+            <p className="muted">Safety flags come from intake and are visible to the clinical team.</p>
+          ) : d.safety.length === 0 ? (
             <p className="muted">No safety flags from intake.</p>
           ) : (
             d.safety.map((s) => (
@@ -189,7 +198,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <div className="panel" id="authorization">
           <h2 style={{ marginTop: 0 }}>Authorization {d.auth.authNumber}</h2>
           <p>
-            {d.auth.payor.name} · {toDay(d.auth.startDate)} to {toDay(d.auth.endDate)} · {label(d.auth.kind)}
+            {d.see.payor && `${d.auth.payor.name} · `}
+            {toDay(d.auth.startDate)} to {toDay(d.auth.endDate)} · {label(d.auth.kind)}
           </p>
           <h3>Utilization (delivered vs approved)</h3>
           {d.inactive && (
@@ -306,67 +316,69 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </div>
       )}
 
-      <details className="panel collapsible" data-testid="client-payor-rules">
-        <summary>
-          <h2>Payor rules</h2>
-          <span className="row" style={{ gap: 6 }}>
-            {(["fail", "warn", "pass", "n/a"] as const).map((st) => {
-              const n = d.ruleResults.filter((r) => r.status === st).length;
-              return n ? (
-                <span key={st} className={`badge ${st === "n/a" ? "na" : st}`}>
-                  {n} {st}
-                </span>
-              ) : null;
-            })}
-            {!d.ruleResults.length && <span className="muted">none yet</span>}
-          </span>
-        </summary>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Status</th>
-                <th>Rule</th>
-                <th>Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.ruleResults.map((r) => (
-                <tr key={r.rule.id}>
-                  <td>
-                    <Status s={r.status} />
-                    {r.rawStatus !== r.status && <div className="muted">would {r.rawStatus}</div>}
-                  </td>
-                  <td>{r.rule.type.replace(/_/g, " ")}</td>
-                  <td>
-                    {r.message}
-                    {r.evidence.length > 0 && (
-                      <details>
-                        <summary className="muted">Evidence</summary>
-                        <ul>
-                          {r.evidence.map((e, i) => (
-                            <li key={i}>{e}</li>
-                          ))}
-                        </ul>
-                      </details>
-                    )}
-                    <div>
-                      <RuleSource r={r.rule} />
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {!d.ruleResults.length && (
+      {d.see.payor && (
+        <details className="panel collapsible" data-testid="client-payor-rules">
+          <summary>
+            <h2>Payor rules</h2>
+            <span className="row" style={{ gap: 6 }}>
+              {(["fail", "warn", "pass", "n/a"] as const).map((st) => {
+                const n = d.ruleResults.filter((r) => r.status === st).length;
+                return n ? (
+                  <span key={st} className={`badge ${st === "n/a" ? "na" : st}`}>
+                    {n} {st}
+                  </span>
+                ) : null;
+              })}
+              {!d.ruleResults.length && <span className="muted">none yet</span>}
+            </span>
+          </summary>
+          <div className="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td colSpan={3} className="muted">
-                    No payor rules apply yet. Add the client&apos;s insurance on Records.
-                  </td>
+                  <th>Status</th>
+                  <th>Rule</th>
+                  <th>Result</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </details>
+              </thead>
+              <tbody>
+                {d.ruleResults.map((r) => (
+                  <tr key={r.rule.id}>
+                    <td>
+                      <Status s={r.status} />
+                      {r.rawStatus !== r.status && <div className="muted">would {r.rawStatus}</div>}
+                    </td>
+                    <td>{r.rule.type.replace(/_/g, " ")}</td>
+                    <td>
+                      {r.message}
+                      {r.evidence.length > 0 && (
+                        <details>
+                          <summary className="muted">Evidence</summary>
+                          <ul>
+                            {r.evidence.map((e, i) => (
+                              <li key={i}>{e}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                      <div>
+                        <RuleSource r={r.rule} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {!d.ruleResults.length && (
+                  <tr>
+                    <td colSpan={3} className="muted">
+                      No payor rules apply yet. Add the client&apos;s insurance on Records.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
 
       <div className="grid2">
         <div className="panel">
@@ -375,9 +387,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             <p className="muted">
               {d.inactive
                 ? "Nothing is due: the client is inactive."
-                : d.auth
-                  ? "Nothing due in the next 60 days."
-                  : "Add an authorization on Records to see due dates."}
+                : !d.see.payor
+                  ? "Authorization and payor due dates are shown to the BCBA and the auth coordinator."
+                  : d.auth
+                    ? "Nothing due in the next 60 days."
+                    : "Add an authorization on Records to see due dates."}
             </p>
           )}
           <ul>
@@ -406,45 +420,51 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </div>
       </div>
 
-      <div className="panel">
-        <h2 style={{ marginTop: 0 }}>Treatment plans</h2>
-        {!c.plans.length && <p className="muted">No plans yet.</p>}
-        <ul>
-          {c.plans.map((p) => (
-            <li key={p.id}>
-              <Link href={`/plans/${p.id}`}>{p.type === "reauth" ? "Reauthorization" : "Initial"} plan</Link>{" "}
-              <span className="muted">
-                created {dayInZone(p.createdAt, timeZone)} · {p.status}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {d.inactive && <p className="muted">Reactivate the client to start a new plan.</p>}
-        {can(ctx.role, "plan:create") && !d.inactive && (
-          <div className="row">
-            <ActionButton
-              url={`/api/clients/${id}/plans`}
-              body={{ type: "initial" }}
-              redirectKey="planId"
-              redirectPrefix="/plans/"
-              secondary={!initialFirst}
-              testId="new-initial-plan"
-            >
-              New initial plan
-            </ActionButton>
-            <ActionButton
-              url={`/api/clients/${id}/plans`}
-              body={{ type: "reauth" }}
-              redirectKey="planId"
-              redirectPrefix="/plans/"
-              secondary={initialFirst}
-              testId="new-reauth-plan"
-            >
-              New reauth plan
-            </ActionButton>
-          </div>
-        )}
-      </div>
+      <CareTeamPanel ctx={ctx} clientId={id} />
+
+      {can(ctx.role, "plan:read") && (
+        <div className="panel">
+          <h2 style={{ marginTop: 0 }}>Treatment plans</h2>
+          {!c.plans.length && <p className="muted">No plans yet.</p>}
+          <ul>
+            {c.plans.map((p) => (
+              <li key={p.id}>
+                <Link href={`/plans/${p.id}`}>
+                  {p.type === "reauth" ? "Reauthorization" : "Initial"} plan
+                </Link>{" "}
+                <span className="muted">
+                  created {dayInZone(p.createdAt, timeZone)} · {p.status}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {d.inactive && <p className="muted">Reactivate the client to start a new plan.</p>}
+          {can(ctx.role, "plan:create") && !d.inactive && (
+            <div className="row">
+              <ActionButton
+                url={`/api/clients/${id}/plans`}
+                body={{ type: "initial" }}
+                redirectKey="planId"
+                redirectPrefix="/plans/"
+                secondary={!initialFirst}
+                testId="new-initial-plan"
+              >
+                New initial plan
+              </ActionButton>
+              <ActionButton
+                url={`/api/clients/${id}/plans`}
+                body={{ type: "reauth" }}
+                redirectKey="planId"
+                redirectPrefix="/plans/"
+                secondary={initialFirst}
+                testId="new-reauth-plan"
+              >
+                New reauth plan
+              </ActionButton>
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { IntakeForm } from "@/components/intake-form";
-import { ageYears, toDay } from "@/lib/dates";
 import { applicableFields } from "@/lib/intake/schema";
 import { can } from "@/lib/permissions";
 import { clientDetail } from "@/lib/services/clients";
@@ -15,7 +14,8 @@ export default async function IntakePage({ params }: { params: Promise<{ id: str
   const ctx = await requirePageCtx();
   const asOf = asOfToday();
   const d = await orNotFound(() => clientDetail(ctx, id, asOf));
-  const age = ageYears(toDay(d.client.dob), asOf);
+  // The age comes from the record even for roles that do not see the date of birth.
+  const age = d.age;
   // Restricted fields are visible to the BCBA only.
   const fields = applicableFields(age).filter(
     (f) => f.sensitivity !== "restricted" || can(ctx.role, "client:read_restricted"),
@@ -38,7 +38,11 @@ export default async function IntakePage({ params }: { params: Promise<{ id: str
         must be answered or marked none / not applicable before submission. Age-conditional fields appear at
         the applicable age (client is {age}).
       </p>
-      {can(ctx.role, "intake:write") ? (
+      {!can(ctx.role, "intake:read") ? (
+        <p className="alert warn" data-testid="intake-hidden">
+          Intake answers are visible to the clinical team only.
+        </p>
+      ) : can(ctx.role, "intake:write") ? (
         <IntakeForm clientId={id} fields={fields} initial={initial} canSubmit />
       ) : (
         <p className="alert warn">Your role can view the client but cannot edit the intake.</p>

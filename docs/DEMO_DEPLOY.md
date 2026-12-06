@@ -34,7 +34,8 @@ Cost: Railway's Hobby plan is $5/month including some usage; with the database a
 |---|---|---|
 | Amoy (BCBA) | `bcba@sample-practice.test` | Everything: drafting, approving, exporting |
 | Auth coordinator | `coordinator@sample-practice.test` | Documents, letters, packets |
-| RBT | `rbt@sample-practice.test` | Read clients, enter data only |
+| BCaBA | `bcaba@sample-practice.test` | Assigned clients only (Bravo, Charlie): clinical reading and data entry |
+| RBT | `rbt@sample-practice.test` | Assigned clients only (Alpha, Charlie): goals and session data; age instead of date of birth, no insurance |
 | Parent | `parent@sample-practice.test` | Sign assigned documents only |
 
 - Password: your `DEMO_PASSWORD` for every account.

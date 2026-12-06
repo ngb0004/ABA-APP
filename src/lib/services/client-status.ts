@@ -3,6 +3,7 @@
  * the caseload's alerts and due dates and take no new records; nothing is deleted, and every record
  * stays readable. The audit log keeps the history: the reason code and dates, never the note's text.
  */
+import { assertClientIdAccess } from "../access/clients";
 import { z } from "zod";
 import { audit, sha256 } from "../audit";
 import {
@@ -71,6 +72,7 @@ export async function setClientStatus(ctx: OrgCtx, clientId: string, input: unkn
   }
   if (!UUID.test(clientId)) throw new HttpError(404, "Not found");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     // Lock the row first: a second, concurrent status change waits here and then sees this one, and
     // a write guarded by assertClientActive (FOR SHARE) either commits before this or sees the result.
     await lockClient(tx, clientId, "update");
@@ -163,7 +165,10 @@ export async function assertClientActive(tx: Tx, clientId: string): Promise<void
  * client is refused up front. The check inside the write transaction stays the authoritative one.
  */
 export async function precheckClientActive(ctx: OrgCtx, clientId: string): Promise<void> {
-  await withOrg(ctx, (tx) => assertClientActive(tx, clientId));
+  await withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
+    await assertClientActive(tx, clientId);
+  });
 }
 
 export async function assertPlanClientActive(tx: Tx, planId: string): Promise<void> {
@@ -182,6 +187,7 @@ export async function assertGoalClientActive(tx: Tx, goalId: string): Promise<vo
 export async function clientStatusSummary(ctx: OrgCtx, clientId: string) {
   requirePermission(ctx.role, "client:read");
   return withOrg(ctx, async (tx) => {
+    await assertClientIdAccess(tx, ctx, clientId);
     const c = await tx.client.findUnique({
       where: { id: clientId },
       select: { status: true, inactiveSince: true, inactiveReason: true, inactiveNote: true },

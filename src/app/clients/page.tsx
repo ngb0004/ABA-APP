@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { inactiveReasonLabel, statusFromParam } from "@/lib/client-status";
 import { toDay } from "@/lib/dates";
+import { clientScope } from "@/lib/access/clients";
 import { can } from "@/lib/permissions";
 import { listClients } from "@/lib/services/clients";
 import { requirePageCtx } from "@/lib/server/page-session";
@@ -16,11 +17,15 @@ export default async function ClientsPage({
   const ctx = await requirePageCtx();
   // Inactive (discontinued) clients are a separate folder: their own tab, out of the caseload.
   const status = statusFromParam((await searchParams).status);
-  const { clients, counts } = await listClients(ctx, status);
+  const { clients, counts, see } = await listClients(ctx, status);
   const inactive = status === "inactive";
+  // BCaBAs and RBTs see the clients assigned to them (src/lib/access/clients.ts).
+  const assignedOnly = clientScope(ctx.role) === "assigned";
+  const columns = 1 + (see.payor ? 3 : 0) + (inactive ? 2 : 0);
   return (
     <>
       <h1>Clients</h1>
+      {assignedOnly && <p className="page-sub">The clients you are assigned to.</p>}
       {can(ctx.role, "client:write") && (
         <p>
           <Link className="btn" href="/clients/new" data-testid="new-client">
@@ -51,9 +56,9 @@ export default async function ClientsPage({
           <thead>
             <tr>
               <th>Client</th>
-              <th>Payor</th>
-              <th>Authorization</th>
-              <th>Ends</th>
+              {see.payor && <th>Payor</th>}
+              {see.payor && <th>Authorization</th>}
+              {see.payor && <th>Ends</th>}
               {inactive && <th>Inactive since</th>}
               {inactive && <th>Reason</th>}
             </tr>
@@ -67,21 +72,27 @@ export default async function ClientsPage({
                   </Link>{" "}
                   {c.isSynthetic && <span className="badge info">synthetic</span>}
                 </td>
-                <td>
-                  {c.payors
-                    .map((p) => `${p.payor.name}${p.priority === "secondary" ? " (secondary)" : ""}`)
-                    .join(", ")}
-                </td>
-                <td>{c.authorizations[0]?.authNumber ?? "None"}</td>
-                <td>{c.authorizations[0] ? toDay(c.authorizations[0].endDate) : ""}</td>
+                {see.payor && (
+                  <td>
+                    {c.payors
+                      .map((p) => `${p.payor.name}${p.priority === "secondary" ? " (secondary)" : ""}`)
+                      .join(", ")}
+                  </td>
+                )}
+                {see.payor && <td>{c.authorizations[0]?.authNumber ?? "None"}</td>}
+                {see.payor && <td>{c.authorizations[0] ? toDay(c.authorizations[0].endDate) : ""}</td>}
                 {inactive && <td>{c.inactiveSince ? toDay(c.inactiveSince) : ""}</td>}
                 {inactive && <td>{inactiveReasonLabel(c.inactiveReason)}</td>}
               </tr>
             ))}
             {!clients.length && (
               <tr>
-                <td colSpan={inactive ? 6 : 4} className="muted">
-                  {inactive ? "No inactive clients." : "No active clients."}
+                <td colSpan={columns} className="muted" data-testid="clients-empty">
+                  {assignedOnly && !counts.active && !counts.inactive
+                    ? "No clients assigned to you yet."
+                    : inactive
+                      ? "No inactive clients."
+                      : "No active clients."}
                 </td>
               </tr>
             )}

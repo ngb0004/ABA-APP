@@ -34,9 +34,10 @@ model Org {
   settings  Json     @default("{}")
   createdAt DateTime @default(now())
 
-  memberships  Membership[]
-  clients      Client[]
-  accountLinks AccountLink[]
+  memberships       Membership[]
+  clients           Client[]
+  accountLinks      AccountLink[]
+  clientAssignments ClientAssignment[]
 
   @@map("org")
 }
@@ -74,8 +75,9 @@ model Membership {
   userId String @db.Uuid
   role   Role
 
-  org  Org  @relation(fields: [orgId], references: [id])
-  user User @relation(fields: [userId], references: [id])
+  org         Org                @relation(fields: [orgId], references: [id])
+  user        User               @relation(fields: [userId], references: [id])
+  assignments ClientAssignment[]
 
   @@unique([orgId, userId])
   @@map("membership")
@@ -191,8 +193,31 @@ model Client {
   benefitsChecks    BenefitsCheck[]
   assessments       Assessment[]
   assessmentImports AssessmentImport[]
+  assignments       ClientAssignment[]
 
   @@map("client")
+}
+
+/// A member on a client's care team. BCaBAs and RBTs see only the clients they are assigned to
+/// (src/lib/access/clients.ts; RLS policies client_access in the client_assignments migration).
+/// BCBAs and auth coordinators see every client; their assignments only document the care team.
+model ClientAssignment {
+  id           String   @id @default(uuid()) @db.Uuid
+  orgId        String   @map("org_id") @db.Uuid
+  clientId     String   @db.Uuid
+  membershipId String   @db.Uuid
+  /// supervising | direct | backup (optional).
+  caseRole     String?
+  assignedAt   DateTime @default(now())
+  assignedById String?  @db.Uuid
+
+  org        Org        @relation(fields: [orgId], references: [id])
+  client     Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, membershipId])
+  @@index([membershipId])
+  @@map("client_assignment")
 }
 
 model Diagnosis {

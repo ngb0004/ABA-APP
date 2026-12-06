@@ -22,11 +22,14 @@ Sign in with a demo account (password `synthetic-demo-only` for all), then enter
 | Role                         | Email                              |
 | ---------------------------- | ---------------------------------- |
 | BCBA                         | `bcba@sample-practice.test`        |
-| RBT                          | `rbt@sample-practice.test`         |
+| BCaBA (Bravo, Charlie)       | `bcaba@sample-practice.test`       |
+| RBT (Alpha, Charlie)         | `rbt@sample-practice.test`         |
 | Auth coordinator             | `coordinator@sample-practice.test` |
 | Parent                       | `parent@sample-practice.test`      |
 | BCBA, second org (isolation) | `bcba@other-practice.test`         |
 | Yoma rule reviewer (curator) | `curator@yoma-staff.test`          |
+
+BCaBAs and RBTs see only the clients on whose care team they are (client page, "Care team"; BCBA assigns); the names in brackets are the seeded assignments. What each role sees of a client is in `src/lib/sensitivity.ts`.
 
 The rule reviewer is a BCBA member of the sample practice with the platform curator flag: only curators verify payor rules and review "Report a problem" reports. The flag is set only from the command line: `pnpm curator:set <email> [--revoke]` (uses `DIRECT_DATABASE_URL`). Not created on the hosted demo.
 
