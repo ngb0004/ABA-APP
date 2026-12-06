@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { RoleSelect, RowMenu } from "@/components/row-menu";
-import { label, labeled } from "@/components/labels";
-import { FormToggle, RecordForm, type FieldSpec } from "@/components/record-form";
+import { RoleSelect } from "@/components/row-menu";
+import { label } from "@/components/labels";
+import { RecordForm, type FieldSpec } from "@/components/record-form";
+import { AddMember, InviteMenu, MemberMenu } from "@/components/team-access";
+import { formatDateTime } from "@/lib/time-format";
 import { MEMBER_ROLES, practiceSettings } from "@/lib/services/records";
 import { orgSettings } from "@/lib/services/clients";
 import { requirePageCtx } from "@/lib/server/page-session";
@@ -51,23 +53,13 @@ const settingsFields: FieldSpec[] = [
   },
 ];
 
-const memberFields: FieldSpec[] = [
-  { name: "name", label: "Name" },
-  { name: "email", label: "Email", type: "email" },
-  { name: "role", label: "Role", type: "select", options: labeled(MEMBER_ROLES) },
-  {
-    name: "password",
-    label: "Temporary password",
-    type: "password",
-    help: "At least 12 characters. They set up their authenticator app at first sign-in.",
-  },
-];
-
 export default async function SettingsPage() {
   const ctx = await requirePageCtx();
-  const { org, members } = await practiceSettings(ctx);
+  const { org, members, invites } = await practiceSettings(ctx);
   const s = orgSettings(org.settings);
   const raw = org.settings as { npi?: string; taxId?: string };
+  const tz = s.timeZone;
+  const bcbaCount = members.filter((m) => m.role === "BCBA").length;
   return (
     <>
       <h1>Practice settings</h1>
@@ -100,7 +92,7 @@ export default async function SettingsPage() {
                 <th>Name</th>
                 <th>Email</th>
                 <th>Role</th>
-                <th>Authenticator</th>
+                <th>Sign-in</th>
                 <th />
               </tr>
             </thead>
@@ -121,32 +113,53 @@ export default async function SettingsPage() {
                       label(m.role)
                     )}
                   </td>
-                  <td data-label="Authenticator">{m.mfaEnabled ? "set up" : "not yet"}</td>
+                  <td data-label="Sign-in">
+                    {m.locked ? (
+                      <span className="badge warn">locked</span>
+                    ) : m.recoveryPending ? (
+                      <span className="badge info">reset: link sent</span>
+                    ) : m.mfaEnabled ? (
+                      "set up"
+                    ) : (
+                      "not yet"
+                    )}
+                  </td>
                   <td data-label="">
                     {m.userId !== ctx.userId && (
-                      <RowMenu
+                      <MemberMenu
+                        id={m.id}
                         name={m.name}
-                        remove={{
-                          url: `/api/settings/members/${m.id}`,
-                          label: "Remove from practice",
-                          confirm: `Remove ${m.name} from the practice?`,
-                        }}
+                        email={m.email}
+                        locked={m.locked}
+                        canReset={ctx.role === "BCBA" && !(m.role === "BCBA" && bcbaCount <= 1)}
                       />
                     )}
+                  </td>
+                </tr>
+              ))}
+              {invites.map((i) => (
+                <tr key={i.id} data-invite={i.email}>
+                  <td data-label="Name">{i.name}</td>
+                  <td data-label="Email">{i.email}</td>
+                  <td data-label="Role">{label(i.role)}</td>
+                  <td data-label="Sign-in">
+                    {i.expired ? (
+                      <span className="badge stale">invite expired</span>
+                    ) : (
+                      <span className="badge info" title={`Expires ${formatDateTime(i.expiresAt, tz)}`}>
+                        invited
+                      </span>
+                    )}
+                  </td>
+                  <td data-label="">
+                    <InviteMenu id={i.id} name={i.name} email={i.email} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <FormToggle label="Add a team member" testId="add-member">
-          <RecordForm
-            url="/api/settings/members"
-            fields={memberFields}
-            submitLabel="Add member"
-            testId="member-form"
-          />
-        </FormToggle>
+        <AddMember roles={MEMBER_ROLES.map((r) => ({ value: r, label: label(r) }))} />
       </div>
     </>
   );

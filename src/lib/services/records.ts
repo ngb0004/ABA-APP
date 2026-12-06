@@ -11,8 +11,7 @@
 import type { Prisma, Role } from "@prisma/client";
 import { z } from "zod";
 import { audit } from "../audit";
-import { hashPassword } from "../auth/local";
-import { noteRawRead, withOrg, withUser, type OrgCtx, type Tx } from "../db";
+import { noteRawRead, withOrg, type OrgCtx, type Tx } from "../db";
 import { dayToDate, toDay } from "../dates";
 import { HttpError, registerClientNames } from "../log";
 import { RECORDED_EVENTS } from "../payors/evaluate";
@@ -30,6 +29,7 @@ import { isDemo } from "../demo";
 import { isPracticeTimeZone } from "../time-format";
 import { requirePermission } from "../permissions";
 import { assertClientActive, assertGoalClientActive } from "./client-status";
+import { teamList } from "./members";
 
 // ---------------------------------------------------------------- shared schemas
 
@@ -111,7 +111,15 @@ export const CPT_PROVIDER_ROLES: Record<
   "0362T": ["BCBA", "BCaBA", "RBT"],
   "0373T": ["BCBA", "BCaBA", "RBT"],
 };
-export const MEMBER_ROLES = ["BCBA", "BCaBA", "RBT", "AUTH_COORDINATOR"] as const;
+// Team members (invites, roles, removal, sign-in reset) live in ./members.
+export {
+  addMember,
+  changeMemberRole,
+  MEMBER_EMAIL_TAKEN,
+  MEMBER_ROLES,
+  NewMemberSchema,
+  removeMember,
+} from "./members";
 
 const Guardian = z.object({
   name: Text(80),
@@ -338,14 +346,6 @@ export const SettingsSchema = z.object({
     .string("Choose a time zone")
     .refine(isPracticeTimeZone, "Choose a time zone from the list")
     .optional(),
-});
-
-export const NewMemberSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(120),
-  name: Text(80),
-  role: z.enum(MEMBER_ROLES),
-  /** Temporary password; the person sets up their authenticator at first sign-in. */
-  password: z.string().min(12, "At least 12 characters").max(200),
 });
 
 // ---------------------------------------------------------------- helpers
@@ -845,23 +845,7 @@ export async function practiceSettings(ctx: OrgCtx) {
   requirePermission(ctx.role, "org:manage");
   return withOrg(ctx, async (tx) => {
     const org = await tx.org.findUniqueOrThrow({ where: { id: ctx.orgId } });
-    // RLS also shows the caller's own memberships elsewhere (for sign-in): scope to this practice.
-    const members = await tx.membership.findMany({
-      where: { orgId: ctx.orgId },
-      include: { user: true },
-      orderBy: { role: "asc" },
-    });
-    return {
-      org,
-      members: members.map((m) => ({
-        id: m.id,
-        userId: m.userId,
-        role: m.role,
-        name: m.user.name,
-        email: m.user.email,
-        mfaEnabled: m.user.mfaEnabled,
-      })),
-    };
+    return { org, ...(await teamList(tx, ctx.orgId)) };
   });
 }
 
@@ -888,108 +872,6 @@ export async function updateSettings(ctx: OrgCtx, input: unknown) {
       },
     });
     await note(tx, "org:settings_update", "Org", ctx.orgId, { fields: Object.keys(v) });
-  });
-}
-
-// ---------------------------------------------------------------- team members
-
-/** The same answer for any email that cannot be added, whatever the reason (it reveals no other practice). */
-export const MEMBER_EMAIL_TAKEN =
-  "That email can't be added to this practice. Ask the person for another email address.";
-
-async function assertKeepsABcba(tx: Tx, orgId: string, membershipId: string) {
-  const bcbas = await tx.membership.findMany({ where: { orgId, role: "BCBA" }, select: { id: true } });
-  if (bcbas.length === 1 && bcbas[0]!.id === membershipId)
-    throw new HttpError(409, "The practice needs at least one BCBA");
-}
-
-export async function addMember(ctx: OrgCtx, input: unknown) {
-  requirePermission(ctx.role, "org:manage");
-  const v = NewMemberSchema.parse(input);
-  return withOrg(ctx, async (tx) => {
-    // Accounts belong to one practice in v1.0; never attach someone else's account here.
-    const existing = await tx.user.findUnique({
-      where: { email: v.email },
-      select: { id: true, isPlatformCurator: true },
-    });
-    let user: { id: string };
-    if (existing) {
-      // Only an account this practice itself removed can be re-added (fresh password and
-      // authenticator). An account from another practice, or a platform curator's, is never
-      // re-keyed from here: that would hand its identity (and audit trail) to this admin.
-      const memberships = await withUser(existing.id, (u) =>
-        u.membership.count({ where: { userId: existing.id } }),
-      );
-      const removedHere = await tx.auditEvent.findFirst({
-        where: { action: "member:remove", meta: { path: ["userId"], equals: existing.id } },
-        select: { id: true },
-      });
-      if (memberships || existing.isPlatformCurator || !removedHere)
-        throw new HttpError(409, MEMBER_EMAIL_TAKEN);
-      user = await tx.user.update({
-        where: { id: existing.id },
-        data: {
-          name: v.name,
-          passwordHash: hashPassword(v.password),
-          mustChangePassword: true,
-          totpSecret: null,
-          mfaEnabled: false,
-          failedLoginCount: 0,
-          lockedUntil: null,
-          lockoutCount: 0,
-          lastTotpStep: null,
-        },
-        select: { id: true },
-      });
-      await tx.authSession.deleteMany({ where: { userId: existing.id } });
-    } else
-      user = await tx.user.create({
-        data: {
-          email: v.email,
-          name: v.name,
-          passwordHash: hashPassword(v.password),
-          // A temporary password: the person chooses their own at first sign-in.
-          mustChangePassword: true,
-          mfaEnabled: false,
-        },
-        select: { id: true },
-      });
-    const m = await tx.membership.create({
-      data: { orgId: ctx.orgId, userId: user.id, role: v.role },
-      select: { id: true },
-    });
-    await note(tx, "member:add", "Membership", m.id, { role: v.role, userId: user.id });
-    return m;
-  });
-}
-
-export async function changeMemberRole(ctx: OrgCtx, membershipId: string, role: unknown) {
-  requirePermission(ctx.role, "org:manage");
-  const r = z.enum(MEMBER_ROLES).parse(role);
-  return withOrg(ctx, async (tx) => {
-    const m = await tx.membership.findFirst({ where: { id: membershipId, orgId: ctx.orgId } });
-    if (!m) throw new HttpError(404, "Not found");
-    if (m.userId === ctx.userId) throw new HttpError(409, "You cannot change your own role");
-    // Parent accounts are linked to their own child's documents, never staff.
-    if (m.role === "PARENT") throw new HttpError(409, "A parent account cannot be given a staff role");
-    if (m.role === "BCBA" && r !== "BCBA") await assertKeepsABcba(tx, ctx.orgId, m.id);
-    await tx.membership.update({ where: { id: m.id }, data: { role: r } });
-    // The person's open sessions carry the old role: sign them out.
-    await tx.authSession.deleteMany({ where: { userId: m.userId, orgId: ctx.orgId } });
-    await note(tx, "member:role", "Membership", m.id, { from: m.role, to: r });
-  });
-}
-
-export async function removeMember(ctx: OrgCtx, membershipId: string) {
-  requirePermission(ctx.role, "org:manage");
-  return withOrg(ctx, async (tx) => {
-    const m = await tx.membership.findFirst({ where: { id: membershipId, orgId: ctx.orgId } });
-    if (!m) throw new HttpError(404, "Not found");
-    if (m.userId === ctx.userId) throw new HttpError(409, "You cannot remove yourself");
-    await assertKeepsABcba(tx, ctx.orgId, m.id);
-    await tx.membership.delete({ where: { id: m.id } });
-    await tx.authSession.deleteMany({ where: { userId: m.userId, orgId: ctx.orgId } });
-    await note(tx, "member:remove", "Membership", m.id, { role: m.role, userId: m.userId });
   });
 }
 

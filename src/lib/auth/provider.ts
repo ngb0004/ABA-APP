@@ -9,16 +9,19 @@ export interface AuthProvider {
     password: string;
     totpSecret?: string;
   }): Promise<{ userId: string }>;
+  /** Returns the user id when the password is correct, otherwise null. */
+  verifyPassword(email: string, password: string): Promise<{ userId: string; mfaEnabled: boolean } | null>;
   /**
-   * Returns the user id when the password is correct, otherwise null. `mustChangePassword`: the
-   * password is a temporary one an admin set (Cognito: FORCE_CHANGE_PASSWORD after AdminCreateUser).
+   * The password the person chose through an invite or recovery link (Cognito: AdminSetUserPassword
+   * with Permanent=true, after the app has checked the link).
    */
-  verifyPassword(
-    email: string,
-    password: string,
-  ): Promise<{ userId: string; mfaEnabled: boolean; mustChangePassword: boolean } | null>;
-  /** The person's own new password replaces a temporary one (Cognito: RespondToAuthChallenge NEW_PASSWORD_REQUIRED). */
-  setOwnPassword(userId: string, newPassword: string): Promise<void>;
+  setPassword(userId: string, newPassword: string): Promise<void>;
+  /**
+   * Account recovery: the password and the authenticator stop working, and lockout state is cleared
+   * (Cognito: AdminSetUserPassword with a random value, AdminSetUserMFAPreference off, and
+   * AdminUserGlobalSignOut). The person sets both again through a recovery link.
+   */
+  clearCredentials(userId: string): Promise<void>;
   /**
    * Generates a new TOTP secret and otpauth:// URI for an authenticator app.
    * Writes nothing: the caller keeps the pending secret until it is confirmed.

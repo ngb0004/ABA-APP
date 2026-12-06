@@ -2,14 +2,31 @@
 
 import { useState } from "react";
 
-type Step = "password" | "newPassword" | "mfa" | "enroll";
+type Step = "password" | "link" | "mfa" | "enroll";
 
-export function LoginForm({ demo, notice }: { demo: boolean; notice?: string | null }) {
-  const [step, setStep] = useState<Step>("password");
+/** An invite or recovery link being opened (src/lib/auth/link-signin.ts). */
+export type LinkInfo = {
+  kind: "invite" | "recovery";
+  token: string;
+  practiceName: string;
+  email: string;
+  existingAccount: boolean;
+};
+
+export function LoginForm({
+  demo,
+  notice,
+  link,
+}: {
+  demo: boolean;
+  notice?: string | null;
+  link?: LinkInfo;
+}) {
+  const first: Step = link ? "link" : "password";
+  const [step, setStep] = useState<Step>(first);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [enroll, setEnroll] = useState<{ secret: string; otpauthUrl: string; qrSvg: string } | null>(null);
-  const [temporary, setTemporary] = useState("");
 
   async function post(url: string, body: unknown) {
     setBusy(true);
@@ -26,7 +43,7 @@ export function LoginForm({ demo, notice }: { demo: boolean; notice?: string | n
       // The sign-in ended (for example the account locked): start again from the password.
       if (data.restart) {
         setEnroll(null);
-        setStep("password");
+        setStep(first);
       }
     }
     return res.ok ? data : null;
@@ -66,7 +83,13 @@ export function LoginForm({ demo, notice }: { demo: boolean; notice?: string | n
 
   return (
     <div className="panel" style={{ maxWidth: 440, margin: "40px auto" }}>
-      <h1>Sign in</h1>
+      <h1>
+        {!link
+          ? "Sign in"
+          : link.kind === "recovery"
+            ? "Set up your sign-in again"
+            : `Join ${link.practiceName}`}
+      </h1>
       {notice && !error && step === "password" && (
         <p className="notice" role="status" data-testid="login-notice">
           {notice}
@@ -79,10 +102,6 @@ export function LoginForm({ demo, notice }: { demo: boolean; notice?: string | n
             const f = new FormData(e.currentTarget);
             const r = await post("/api/auth/login", { email: f.get("email"), password: f.get("password") });
             if (!r) return;
-            if (r.mustChangePassword) {
-              setTemporary(String(f.get("password")));
-              return setStep("newPassword");
-            }
             await afterPassword(r.mfaEnrolled);
           }}
         >
@@ -109,23 +128,62 @@ export function LoginForm({ demo, notice }: { demo: boolean; notice?: string | n
           </p>
         </form>
       )}
-      {step === "newPassword" && (
+      {step === "link" && link && link.kind === "invite" && link.existingAccount && (
         <form
-          data-testid="new-password-form"
+          data-testid="link-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const r = await post("/api/links/start", {
+              kind: link.kind,
+              token: link.token,
+              password: String(f.get("password")),
+            });
+            if (r) await afterPassword(r.mfaEnrolled);
+          }}
+        >
+          <p>
+            <strong>{link.email}</strong> already has a sign-in. Sign in with your current password and
+            authenticator to join {link.practiceName}. Nothing about your sign-in changes.
+          </p>
+          <label htmlFor="password">Your current password</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            style={{ width: "100%" }}
+          />
+          <p>
+            <button disabled={busy}>Continue</button>
+          </p>
+        </form>
+      )}
+      {step === "link" && link && !(link.kind === "invite" && link.existingAccount) && (
+        <form
+          data-testid="link-form"
           onSubmit={async (e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             const next = String(f.get("newPassword"));
             if (next !== String(f.get("confirmPassword"))) return setError("The two passwords do not match.");
-            const r = await post("/api/auth/password", { currentPassword: temporary, newPassword: next });
-            if (!r) return;
-            setTemporary("");
-            await afterPassword(r.mfaEnrolled);
+            const r = await post("/api/links/start", { kind: link.kind, token: link.token, password: next });
+            if (r) await afterPassword(r.mfaEnrolled);
           }}
         >
           <p>
-            <strong>Choose your own password.</strong> The password you were given is temporary and stops
-            working once you choose yours. Only you should know it.
+            {link.kind === "invite" ? (
+              <>
+                Choose a password for <strong>{link.email}</strong>. Only you should know it. Next you set up
+                an authenticator app.
+              </>
+            ) : (
+              <>
+                {link.practiceName} reset the sign-in for <strong>{link.email}</strong>. Choose a new
+                password, then set up your authenticator app again.
+              </>
+            )}
           </p>
           <label htmlFor="newPassword">New password (at least 12 characters)</label>
           <input

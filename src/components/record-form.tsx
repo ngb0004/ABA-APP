@@ -241,6 +241,8 @@ export function RecordForm(props: {
   redirectSuffix?: string;
   testId?: string;
   onDone?: () => void;
+  /** After success, with the server's response (e.g. a link to show once). */
+  onSaved?: (data: Record<string, unknown>) => void;
 }) {
   const router = useRouter();
   const [values, setValues] = useState<Values>({ ...blankFor(props.fields), ...(props.initial ?? {}) });
@@ -268,6 +270,7 @@ export function RecordForm(props: {
               ...((r.data.issues as string[] | undefined) ?? []).map((i) => `- ${i}`),
             ].join("\n"),
           );
+        props.onSaved?.(r.data);
         props.onDone?.();
         if (props.redirectKey && r.data[props.redirectKey])
           router.push(

@@ -178,6 +178,17 @@ export async function withUser<T>(userId: string, fn: (tx: Tx) => Promise<T>): P
 }
 
 /**
+ * Token-holder scope (no session, no org): the account_link policy link_by_token_hash shows only the
+ * row whose keyed token hash is set here. Used to open an invite or recovery link.
+ */
+export async function withLinkHash<T>(hash: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('app.link_token_hash', ${hash}, true)`;
+    return fn(tx as Tx);
+  });
+}
+
+/**
  * Records a read that Prisma's audit hook cannot see (a raw SQL query on a client-data table):
  * same row shape as an automatic read, under `entityType`, naming the record ids it concerned.
  */

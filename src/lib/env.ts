@@ -31,6 +31,20 @@ const EnvSchema = z.object({
    * it refuses demo mode, sample-file imports, and a database connection without verified TLS.
    */
   DEPLOYMENT: z.enum(["local", "demo", "production"]).default("local"),
+  /**
+   * The app's public address (https://app.example.com), used in emailed invite and recovery links.
+   * Required in production, so a link is never built from a request's Host header. Elsewhere the
+   * request's own origin is used when it is not set.
+   */
+  APP_URL: z.string().url().optional(),
+  /** How long an invite link works (single use). */
+  INVITE_LINK_HOURS: z.coerce
+    .number()
+    .positive()
+    .max(14 * 24)
+    .default(72),
+  /** How long an account-recovery link works (single use). */
+  RECOVERY_LINK_HOURS: z.coerce.number().positive().max(72).default(24),
   DEMO_MODE: z.string().optional(),
   NODE_ENV: z.string().optional(),
 });
@@ -70,6 +84,8 @@ export function configProblems(e: z.infer<typeof EnvSchema>): string[] {
       problems.push(
         "A production deployment sends AI calls through Bedrock under the BAA, not the direct API",
       );
+    if (!e.APP_URL?.startsWith("https://"))
+      problems.push("APP_URL must be set to the app's https address (invite and recovery links use it)");
     const tls = databaseTlsProblem(e.DATABASE_URL);
     if (tls) problems.push(tls);
   }

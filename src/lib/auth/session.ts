@@ -5,6 +5,7 @@ import { audit } from "../audit";
 import { db, withOrg, withUser, type OrgCtx } from "../db";
 import { env } from "../env";
 import { HttpError } from "../log";
+import { acceptInvite } from "./invite-accept";
 import { authProvider, checkPassword, DUMMY_HASH } from "./local";
 import { identifierHash } from "./rate-limit";
 
@@ -152,34 +153,9 @@ export async function loginWithPassword(email: string, password: string) {
       });
     return null;
   }
-  const token = randomBytes(32).toString("base64url");
-  await db().authSession.create({
-    data: {
-      tokenHash: hashToken(token),
-      userId: res.userId,
-      lastSeenAt: now,
-      expiresAt: new Date(now.getTime() + authConfig().sessionHours * 3600_000),
-    },
-  });
+  const token = await createPreMfaSession(res.userId, { now });
   await auditAccount(res.userId, { action: "auth:password_ok" });
-  return {
-    token,
-    mfaEnabled: res.mfaEnabled,
-    mustChangePassword: res.mustChangePassword,
-    userId: res.userId,
-  };
-}
-
-export const CHOOSE_PASSWORD_FIRST = "Choose your own password before setting up your authenticator.";
-
-/** A temporary (admin-set) password only lets the person choose their own: no MFA step until then. */
-async function assertOwnPassword(userId: string) {
-  const u = await db().user.findUniqueOrThrow({
-    where: { id: userId },
-    select: { mustChangePassword: true },
-  });
-  if (u.mustChangePassword)
-    throw new HttpError(409, CHOOSE_PASSWORD_FIRST, undefined, { mustChangePassword: true });
+  return { token, mfaEnabled: res.mfaEnabled, userId: res.userId };
 }
 
 export const NewPasswordSchema = z
@@ -188,30 +164,55 @@ export const NewPasswordSchema = z
   .max(200, "That password is too long");
 
 /**
- * First sign-in of an account an admin created: the person replaces the temporary password with
- * their own (checked again here), so the admin, or anyone who saw the temporary one, no longer
- * holds a working password. Other sign-ins of the account end. Audited as auth:password_set.
+ * A sign-in session that has passed no factor yet beyond what the caller checked (a password, or a
+ * valid invite or recovery link). Not usable until the authenticator step passes.
  */
-export async function chooseOwnPassword(token: string, currentPassword: string, newPassword: string) {
-  const s = await getSessionByToken(token, { allowUnverified: true });
-  if (!s) return null;
-  const next = NewPasswordSchema.parse(newPassword);
-  if (await lockedNow(s.userId)) {
-    await refuseLocked(s.userId, "password_set");
-    return null;
+export async function createPreMfaSession(
+  userId: string,
+  opts: { pendingInviteHash?: string | null; now?: Date } = {},
+): Promise<string> {
+  const now = opts.now ?? new Date();
+  const token = randomBytes(32).toString("base64url");
+  await db().authSession.create({
+    data: {
+      tokenHash: hashToken(token),
+      userId,
+      pendingInviteHash: opts.pendingInviteHash ?? null,
+      lastSeenAt: now,
+      expiresAt: new Date(now.getTime() + authConfig().sessionHours * 3600_000),
+    },
+  });
+  return token;
+}
+
+/** Marks a pre-MFA sign-in as accepting the invite with this token hash (see completeSignIn). */
+export async function attachPendingInvite(token: string, inviteHash: string) {
+  await db().authSession.updateMany({
+    where: { tokenHash: hashToken(token), mfaVerified: false },
+    data: { pendingInviteHash: inviteHash },
+  });
+}
+
+/**
+ * Step-up check for a sensitive action by someone already signed in (resetting another member's
+ * sign-in): their own current authenticator code. A wrong or replayed code counts toward their
+ * lockout like a sign-in attempt; a locked account is refused.
+ */
+export async function stepUpCode(userId: string, code: string): Promise<boolean> {
+  if (!/^\d{6}$/.test(code.trim())) {
+    await recordFailedAttempt(userId, "step_up");
+    return false;
   }
-  const user = await db().user.findUniqueOrThrow({ where: { id: s.userId } });
-  if (!user.mustChangePassword) throw new HttpError(409, "This account already has its own password");
-  if (!checkPassword(currentPassword, user.passwordHash)) {
-    await recordFailedAttempt(s.userId, "password_set");
-    return null;
+  if (await lockedNow(userId)) {
+    await refuseLocked(userId, "step_up");
+    return false;
   }
-  if (next === currentPassword)
-    throw new HttpError(400, "Choose a password different from the temporary one");
-  await authProvider().setOwnPassword(s.userId, next);
-  await db().authSession.deleteMany({ where: { userId: s.userId, id: { not: s.id } } });
-  await auditAccount(s.userId, { action: "auth:password_set" });
-  return { mfaEnabled: user.mfaEnabled };
+  const r = await authProvider().verifyTotp(userId, code.trim());
+  if (r !== "ok") {
+    await recordFailedAttempt(userId, r === "replayed" ? "step_up_replayed" : "step_up");
+    return false;
+  }
+  return true;
 }
 
 /** True when the account is locked right now (checked before every code). */
@@ -228,6 +229,15 @@ export type SignedIn = SessionInfo & { token: string };
  * token seen before MFA (a logged proxy, a shared browser profile) never becomes a full session.
  */
 async function completeSignIn(s: SessionInfo): Promise<SignedIn> {
+  const pending = await db().authSession.findUniqueOrThrow({
+    where: { id: s.id },
+    select: { pendingInviteHash: true },
+  });
+  // Accepting an invite: the membership is created only now, after the authenticator step.
+  if (pending.pendingInviteHash) {
+    await acceptInvite(pending.pendingInviteHash, s.userId);
+    await db().authSession.update({ where: { id: s.id }, data: { pendingInviteHash: null } });
+  }
   const user = await db().user.update({
     where: { id: s.userId },
     data: { failedLoginCount: 0, lockedUntil: null, lockoutCount: 0 },
@@ -273,7 +283,6 @@ export async function verifyMfa(token: string, code: string): Promise<SignedIn |
     await refuseLocked(s.userId, "code");
     return null;
   }
-  await assertOwnPassword(s.userId);
   const result = await authProvider().verifyTotp(s.userId, code);
   if (result !== "ok") {
     await recordFailedAttempt(s.userId, result === "replayed" ? "code_replayed" : "code");
@@ -290,7 +299,6 @@ export async function verifyMfa(token: string, code: string): Promise<SignedIn |
 export async function startMfaEnrollment(token: string) {
   const s = await getSessionByToken(token, { allowUnverified: true });
   if (!s) return null;
-  await assertOwnPassword(s.userId);
   const user = await db().user.findUniqueOrThrow({ where: { id: s.userId } });
   if (user.mfaEnabled) throw new HttpError(409, "Authenticator already set up");
   const r = await authProvider().beginTotpEnrollment(s.userId);
@@ -307,7 +315,6 @@ export async function confirmMfaEnrollment(token: string, code: string): Promise
     await refuseLocked(s.userId, "enroll");
     return null;
   }
-  await assertOwnPassword(s.userId);
   const row = await db().authSession.findUniqueOrThrow({ where: { id: s.id } });
   if (!row.pendingTotpSecret) throw new HttpError(409, "Start authenticator setup first");
   if (!(await authProvider().confirmTotpEnrollment(s.userId, row.pendingTotpSecret, code))) {

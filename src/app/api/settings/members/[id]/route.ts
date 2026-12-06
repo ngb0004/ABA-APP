@@ -1,5 +1,5 @@
 import { api, readJson } from "@/lib/server/api";
-import { changeMemberRole, removeMember } from "@/lib/services/records";
+import { changeMemberRole, removeMember } from "@/lib/services/members";
 
 const Any = { parse: (x: unknown) => x };
 

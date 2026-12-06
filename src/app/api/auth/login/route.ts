@@ -19,11 +19,7 @@ export async function POST(req: Request) {
     const r = await loginWithPassword(email, password);
     if (!r) return NextResponse.json({ error: SIGN_IN_FAILED_MESSAGE }, { status: 401 });
     refundAuthRateLimit(req);
-    const res = NextResponse.json({
-      mfaRequired: true,
-      mfaEnrolled: r.mfaEnabled,
-      mustChangePassword: r.mustChangePassword,
-    });
+    const res = NextResponse.json({ mfaRequired: true, mfaEnrolled: r.mfaEnabled });
     res.cookies.set(SESSION_COOKIE, r.token, sessionCookieOptions());
     return res;
   } catch (e) {

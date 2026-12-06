@@ -106,7 +106,7 @@ export const RATE_LIMITED_MESSAGE =
  * failed and refused attempts: a practice whose staff all sign in from one office address is
  * never blocked by its own successful sign-ins.
  */
-export async function assertAuthRateLimit(req: Request, endpoint: string): Promise<void> {
+export async function assertAuthRateLimit(req: Pick<Request, "headers">, endpoint: string): Promise<void> {
   const ip = clientIp(req.headers, env().TRUSTED_PROXY_COUNT);
   const d = authRateLimiter().take(ip);
   if (d.allowed) return;
@@ -124,6 +124,6 @@ export async function assertAuthRateLimit(req: Request, endpoint: string): Promi
 }
 
 /** The step succeeded: its token goes back to the client IP's bucket. */
-export function refundAuthRateLimit(req: Request): void {
+export function refundAuthRateLimit(req: Pick<Request, "headers">): void {
   authRateLimiter().refund(clientIp(req.headers, env().TRUSTED_PROXY_COUNT));
 }

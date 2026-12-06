@@ -23,6 +23,10 @@ import { clientDetail, orgSettings, practiceTimeZone } from "@/lib/services/clie
 import { evaluateClientRules } from "@/lib/services/payors";
 import { AS_OF, dataset } from "../helpers/synthetic-eval";
 import { clientId, ctxAs, org } from "../helpers/ctx";
+import { JOIN_PASSWORD, joinedMember, joinedSecrets, ORIGIN } from "../helpers/members";
+import { freshCode } from "../helpers/totp";
+import { startFromLink } from "@/lib/auth/link-signin";
+import { verifyMfa } from "@/lib/auth/session";
 
 const bcba = ctxAs("BCBA");
 const other = dataset.orgs[1]!;
@@ -377,26 +381,16 @@ describe("practice settings and team", () => {
   });
 
   it("adds, re-roles, and removes members; always keeps a BCBA", async () => {
-    const m = await addMember(bcba, {
-      email: "new.rbt@sample-practice.test",
-      name: "New RBT",
-      role: "RBT",
-      password: "a-long-temporary-pass",
-    });
+    const m = await joinedMember(bcba, "new.rbt@sample-practice.test", "New RBT", "RBT");
     await expect(
-      addMember(bcba, {
-        email: "new.rbt@sample-practice.test",
-        name: "x",
-        role: "RBT",
-        password: "a-long-temporary-pass",
-      }),
+      addMember(bcba, { email: "new.rbt@sample-practice.test", name: "x", role: "RBT" }, ORIGIN),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
-      addMember(bcba, { email: "short@sample-practice.test", name: "x", role: "RBT", password: "short" }),
-    ).rejects.toThrow(/12/);
+      addMember(bcba, { email: "not-an-email", name: "x", role: "RBT" }, ORIGIN),
+    ).rejects.toThrow();
     await changeMemberRole(bcba, m.id, "BCaBA");
     const team = (await practiceSettings(bcba)).members;
-    expect(team.find((x) => x.id === m.id)).toMatchObject({ role: "BCaBA", mfaEnabled: false });
+    expect(team.find((x) => x.id === m.id)).toMatchObject({ role: "BCaBA", mfaEnabled: true });
     const mine = team.find((x) => x.userId === bcba.userId)!;
     await expect(removeMember(bcba, mine.id)).rejects.toMatchObject({ status: 409 });
     // The only BCBA cannot be demoted.
@@ -440,16 +434,23 @@ describe("review fixes", () => {
   });
 
   it("removed members can be re-added, and lose access at once", async () => {
-    const add = () =>
-      addMember(bcba, {
-        email: "again@sample-practice.test",
-        name: "Again",
-        role: "RBT",
-        password: "another-long-pass",
-      });
-    const m = await add();
+    const m = await joinedMember(bcba, "again@sample-practice.test", "Again", "RBT");
     await removeMember(bcba, m.id);
-    const again = await add();
+    // Re-invited, they join again with the sign-in they already have.
+    const inv = await addMember(
+      bcba,
+      { email: "again@sample-practice.test", name: "Again", role: "RBT" },
+      ORIGIN,
+    );
+    const start = await startFromLink(inv.link!.split("/").pop(), "invite", JOIN_PASSWORD);
+    const code = await freshCode(
+      "again@sample-practice.test",
+      joinedSecrets.get("again@sample-practice.test")!,
+    );
+    await verifyMfa(start!.token, code);
+    const again = (await practiceSettings(bcba)).members.find(
+      (x) => x.email === "again@sample-practice.test",
+    )!;
     expect(again.id).not.toBe(m.id);
     await removeMember(bcba, again.id);
   });

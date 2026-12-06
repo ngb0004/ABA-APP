@@ -18,6 +18,8 @@ const base = {
   AUTH_RATE_LIMIT_WINDOW_SECONDS: 300,
   TRUSTED_PROXY_COUNT: 1,
   DEPLOYMENT: "local" as const,
+  INVITE_LINK_HOURS: 72,
+  RECOVERY_LINK_HOURS: 24,
 };
 
 describe("startup configuration checks", () => {
@@ -31,12 +33,29 @@ describe("startup configuration checks", () => {
   });
 
   it("refuse demo mode, the direct AI API and unverified database TLS in a production deployment", () => {
-    const prod = { ...base, DEPLOYMENT: "production" as const, SESSION_SECRET: STRONG };
+    const prod = {
+      ...base,
+      DEPLOYMENT: "production" as const,
+      SESSION_SECRET: STRONG,
+      APP_URL: "https://app.example.test",
+    };
     expect(configProblems({ ...prod, DATABASE_URL: TLS_URL })).toEqual([]);
     const all = configProblems({ ...prod, DEMO_MODE: "true", LLM_PROVIDER: "anthropic" });
     expect(all.join(" ")).toMatch(/DEMO_MODE/);
     expect(all.join(" ")).toMatch(/Bedrock/);
     expect(all.join(" ")).toMatch(/sslmode=require/);
+  });
+
+  it("require the app's https address in production, so emailed links never come from a Host header", () => {
+    const prod = {
+      ...base,
+      DEPLOYMENT: "production" as const,
+      SESSION_SECRET: STRONG,
+      DATABASE_URL: TLS_URL,
+    };
+    expect(configProblems(prod).join(" ")).toMatch(/APP_URL/);
+    expect(configProblems({ ...prod, APP_URL: "http://app.example.test" }).join(" ")).toMatch(/APP_URL/);
+    expect(configProblems({ ...prod, APP_URL: "https://app.example.test" })).toEqual([]);
   });
 
   it("explain each missing TLS parameter (Prisma silently downgrades sslmode=verify-full)", () => {

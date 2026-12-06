@@ -34,35 +34,33 @@ model Org {
   settings  Json     @default("{}")
   createdAt DateTime @default(now())
 
-  memberships Membership[]
-  clients     Client[]
+  memberships  Membership[]
+  clients      Client[]
+  accountLinks AccountLink[]
 
   @@map("org")
 }
 
 model User {
-  id                 String    @id @default(uuid()) @db.Uuid
-  email              String    @unique
-  name               String
-  passwordHash       String
-  totpSecret         String?
-  mfaEnabled         Boolean   @default(false)
+  id                String    @id @default(uuid()) @db.Uuid
+  email             String    @unique
+  name              String
+  passwordHash      String
+  totpSecret        String?
+  mfaEnabled        Boolean   @default(false)
   /// Consecutive failed sign-in attempts (wrong password or wrong authenticator code). Reset by a
   /// successful sign-in; reaching the limit locks the account until lockedUntil.
-  failedLoginCount   Int       @default(0)
-  lockedUntil        DateTime?
+  failedLoginCount  Int       @default(0)
+  lockedUntil       DateTime?
   /// TOTP time step (unix time / 30) of the last accepted authenticator code. Only later steps are
   /// accepted, so a code cannot be replayed within its validity window.
-  lastTotpStep       Int?
-  /// Set for an account a practice admin created with a temporary password: the person chooses
-  /// their own password before setting up an authenticator, and the temporary one stops working.
-  mustChangePassword Boolean   @default(false)
+  lastTotpStep      Int?
   /// Lockouts since the last successful sign-in. Each doubles the next lock (capped at 24 hours).
-  lockoutCount       Int       @default(0)
-  createdAt          DateTime  @default(now())
+  lockoutCount      Int       @default(0)
+  createdAt         DateTime  @default(now())
   /// Yoma staff who curate the payor rule library (verify rules against official documents).
   /// Not an org role: set only by scripts/set-curator.ts. A trigger rejects changes by the app role.
-  isPlatformCurator  Boolean   @default(false)
+  isPlatformCurator Boolean   @default(false)
 
   memberships Membership[]
   sessions    AuthSession[]
@@ -92,6 +90,9 @@ model AuthSession {
   mfaVerified       Boolean  @default(false)
   /// Authenticator secret being set up in this sign-in; moved to the user only on confirmation.
   pendingTotpSecret String?
+  /// Keyed hash of an invite token this sign-in is accepting. The membership is created only once
+  /// the authenticator step passes (completeSignIn).
+  pendingInviteHash String?
   createdAt         DateTime @default(now())
   /// Last user activity (written at most once a minute). Idle longer than the idle timeout: signed out.
   lastSeenAt        DateTime @default(now())
@@ -100,6 +101,36 @@ model AuthSession {
   user User @relation(fields: [userId], references: [id])
 
   @@map("auth_session")
+}
+
+/// An invite link (the practice's pending membership) or an account-recovery link. The token is
+/// random, single use and expiring; only its keyed hash (SHA-256 HMAC with the server secret) is
+/// stored. RLS: the practice sees its own rows; someone holding the token can read that one row
+/// (policy link_by_token_hash). Revoked or used, never deleted.
+model AccountLink {
+  id          String    @id @default(uuid()) @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  /// invite | recovery
+  kind        String
+  /// Lowercase. The invite is bound to it: it is accepted only by the account with this email.
+  email       String
+  /// Invite: the name the practice gave the person.
+  name        String?
+  /// Invite: the role the membership gets on acceptance.
+  role        Role?
+  /// Recovery: the account being recovered. Invite: the account that claimed it, once known.
+  userId      String?   @db.Uuid
+  tokenHash   String    @unique
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+
+  org Org @relation(fields: [orgId], references: [id])
+
+  @@index([orgId, kind, email])
+  @@map("account_link")
 }
 
 /// Append-only. A trigger rejects UPDATE and DELETE. No PHI in meta: IDs only.

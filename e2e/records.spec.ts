@@ -1,5 +1,10 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { authenticator } from "otplib";
+import { buildDataset } from "../seed/synthetic/dataset";
+import { clearTotpReplay } from "./db";
 import { api, login, openClient } from "./helpers";
+
+const BCBA_SECRET = buildDataset("2000-01-01").orgs[0]!.users.find((u) => u.role === "BCBA")!.totpSecret;
 
 /** Fill a RecordForm field by its label (inputs carry ids, labels point at them). */
 const fill = (form: Locator, label: string, value: string) =>
@@ -219,7 +224,7 @@ test("payor requirements: no insurance, a funding conflict, rule terms in Detail
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 });
 
-test("goal data entry by an RBT, and practice settings and team by a BCBA", async ({ page }) => {
+test("goal data entry by an RBT, and practice settings and team by a BCBA", async ({ page, browser }) => {
   await login(page, "rbt@sample-practice.test");
   await page.goto("/clients");
   await page.getByRole("link", { name: "Alpha Testchild" }).click();
@@ -309,14 +314,45 @@ test("goal data entry by an RBT, and practice settings and team by a BCBA", asyn
   ).toHaveValue("30");
   await page.goto("/settings");
 
+  // A new member is invited by link: the BCBA never chooses (or learns) their password.
   await page.getByTestId("add-member").click();
   const m = page.getByTestId("member-form");
   await m.getByLabel("Name").fill("Echo Newhire");
   await m.getByLabel("Email").fill("echo.newhire@sample-practice.test");
   await m.getByLabel("Role").selectOption("RBT");
-  await m.getByLabel("Temporary password").fill("temporary-pass-1234");
+  await expect(m.getByLabel(/password/i)).toHaveCount(0);
   await m.getByTestId("member-form-submit").click();
+  // This site sends no email, so the link is shown once, with the production note.
+  const dialog = page.getByTestId("invite-dialog");
+  await expect(dialog).toContainText("This site sends no email");
+  await expect(dialog).toContainText("In production the link is emailed");
+  await expect(dialog.getByRole("button", { name: "Copy invite link" })).toBeVisible();
+  const inviteLink = await dialog.getByTestId("link-value").inputValue();
+  expect(inviteLink).toMatch(/\/invite\/[A-Za-z0-9_-]{43}$/);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  const invited = page.locator('[data-invite="echo.newhire@sample-practice.test"]');
+  await expect(invited).toContainText("invited");
+
+  // The new person opens it in their own browser: password, then authenticator, then signed in.
+  const theirs = await browser.newContext();
+  const newbie = await theirs.newPage();
+  await newbie.goto(inviteLink);
+  await expect(newbie.getByRole("heading", { name: /^Join / })).toBeVisible();
+  await newbie.fill("#newPassword", "echo-own-password-1");
+  await newbie.fill("#confirmPassword", "echo-own-password-1");
+  await newbie.getByRole("button", { name: "Save password" }).click();
+  const secret = (await newbie.getByTestId("mfa-secret").innerText()).replace(/\s/g, "");
+  await newbie.fill("#code", authenticator.generate(secret));
+  await newbie.click("button:has-text('Verify')");
+  await expect(newbie.getByRole("heading", { name: "Caseload" })).toBeVisible();
+  // The link worked once.
+  await newbie.goto(inviteLink);
+  await expect(newbie.getByTestId("link-invalid")).toContainText("This link is not valid");
+  await theirs.close();
+
+  await page.reload();
   await expect(page.getByTestId("team")).toContainText("echo.newhire@sample-practice.test");
+  await expect(invited).toHaveCount(0);
 
   // Roles change through one dropdown per person, not a row of buttons.
   const row = page.locator('[data-member="echo.newhire@sample-practice.test"]');
@@ -328,6 +364,22 @@ test("goal data entry by an RBT, and practice settings and team by a BCBA", asyn
   await expect(row.getByLabel("Role for Echo Newhire")).toHaveValue("BCaBA");
   // Parent accounts are never offered a staff role.
   await expect(page.locator('[data-member="parent@sample-practice.test"] select')).toHaveCount(0);
+
+  // Lost phone: the BCBA resets their sign-in from the member's ⋯ menu, confirming with their own code.
+  await row.getByRole("button", { name: "Actions for Echo Newhire" }).click();
+  await row.getByRole("menuitem", { name: "Reset sign-in…" }).click();
+  const reset = page.getByRole("dialog", { name: "Reset sign-in: Echo Newhire" });
+  await clearTotpReplay("bcba@sample-practice.test");
+  await reset.getByLabel(/Your own authenticator code/).fill("000000");
+  await reset.getByRole("button", { name: "Reset sign-in" }).click();
+  await expect(reset.getByRole("alert")).toContainText("That code didn't match");
+  await clearTotpReplay("bcba@sample-practice.test");
+  await reset.getByLabel(/Your own authenticator code/).fill(authenticator.generate(BCBA_SECRET));
+  await reset.getByRole("button", { name: "Reset sign-in" }).click();
+  await expect(reset.getByTestId("link-value")).toHaveValue(/\/recover\/[A-Za-z0-9_-]{43}$/);
+  await reset.getByRole("button", { name: "Done" }).click();
+  await expect(row).toContainText("reset: link sent");
+
   page.once("dialog", (d) => void d.accept());
   await row.getByRole("button", { name: "Actions for Echo Newhire" }).click();
   await row.getByRole("menuitem", { name: "Remove from practice" }).click();

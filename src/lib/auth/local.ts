@@ -12,9 +12,19 @@ export function hashPassword(password: string): string {
   return `scrypt$${N}$${salt.toString("base64")}$${hash.toString("base64")}`;
 }
 
+/**
+ * Stored in place of a password hash when an account has no working password (cleared for a
+ * recovery link). Nothing verifies against it.
+ */
+export const NO_PASSWORD = "!unset";
+
 export function checkPassword(password: string, stored: string): boolean {
   const [scheme, n, salt, hash] = stored.split("$");
-  if (scheme !== "scrypt" || !salt || !hash) return false;
+  if (scheme !== "scrypt" || !salt || !hash) {
+    // Same work as a real check, so an account without a password answers in the same time.
+    checkPassword(password, DUMMY_HASH);
+    return false;
+  }
   const expected = Buffer.from(hash, "base64");
   const actual = scryptSync(password, Buffer.from(salt, "base64"), expected.length, { N: Number(n) });
   return timingSafeEqual(expected, actual);
@@ -58,14 +68,26 @@ export class LocalAuthProvider implements AuthProvider {
       return null;
     }
     return checkPassword(password, user.passwordHash)
-      ? { userId: user.id, mfaEnabled: user.mfaEnabled, mustChangePassword: user.mustChangePassword }
+      ? { userId: user.id, mfaEnabled: user.mfaEnabled }
       : null;
   }
 
-  async setOwnPassword(userId: string, newPassword: string) {
+  async setPassword(userId: string, newPassword: string) {
+    await db().user.update({ where: { id: userId }, data: { passwordHash: hashPassword(newPassword) } });
+  }
+
+  async clearCredentials(userId: string) {
     await db().user.update({
       where: { id: userId },
-      data: { passwordHash: hashPassword(newPassword), mustChangePassword: false },
+      data: {
+        passwordHash: NO_PASSWORD,
+        totpSecret: null,
+        mfaEnabled: false,
+        lastTotpStep: null,
+        failedLoginCount: 0,
+        lockedUntil: null,
+        lockoutCount: 0,
+      },
     });
   }
 
