@@ -18,7 +18,8 @@ import {
 import { assessmentItem, newestFirst, vbmappItem } from "../assessments/view";
 import { audit, sha256 } from "../audit";
 import { withOrg, type OrgCtx, type Tx } from "../db";
-import { toDay, type Day } from "../dates";
+import { dayToDate, toDay, type Day } from "../dates";
+import { asOfToday } from "../server/as-of";
 import { renderTokens, validateBcbaText } from "../firewall";
 import { unresolvedPlaceholders } from "../goals/checks";
 import {
@@ -153,7 +154,8 @@ export async function createPlan(ctx: OrgCtx, clientId: string, type: "initial" 
     const rules = primary ? await loadApplicableRules(tx, primary) : [];
     // Default assessments: confirmed ones from the window (six months, or the payor's own rule).
     const window = assessmentWindow(rules);
-    const assessmentIds = await defaultSelectionFor(tx, clientId, toDay(new Date()), window.months);
+    const today = asOfToday();
+    const assessmentIds = await defaultSelectionFor(tx, clientId, today, window.months);
     // Record the payor document versions this plan is written against.
     const docs = new Map<string, { key: string; name: string; version: string }>();
     for (const r of rules)
@@ -172,6 +174,7 @@ export async function createPlan(ctx: OrgCtx, clientId: string, type: "initial" 
         createdById: ctx.userId,
         payorDocVersions: [...docs.values()],
         assessmentIds,
+        createdOn: dayToDate(today),
       },
     });
     await tx.planSection.createMany({
@@ -273,7 +276,7 @@ export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
     const byDefault = new Set(
       defaultAssessmentSelection(
         b.assessments,
-        assessmentWindowStart(toDay(b.plan.createdAt), window.months),
+        assessmentWindowStart(toDay(b.plan.createdOn), window.months),
       ),
     );
     const catalog = assessmentCatalog();
@@ -295,7 +298,7 @@ export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
       assessmentWindow: {
         ...window,
         label: assessmentWindowLabel(window),
-        createdOn: toDay(b.plan.createdAt),
+        createdOn: toDay(b.plan.createdOn),
       },
       sourced: sourced.values(),
       sections,
@@ -665,7 +668,7 @@ export async function resetPlanAssessments(ctx: OrgCtx, planId: string) {
     });
     const primary = client.payors.find((p) => p.priority === "primary");
     const window = assessmentWindow(primary ? await loadApplicableRules(tx, primary) : []);
-    const ids = await defaultSelectionFor(tx, plan.clientId, toDay(plan.createdAt), window.months);
+    const ids = await defaultSelectionFor(tx, plan.clientId, toDay(plan.createdOn), window.months);
     return applyPlanAssessments(tx, ctx, plan, ids, "plan:assessments_reset", {
       windowMonths: window.months,
       windowRule: window.rule?.id ?? null,

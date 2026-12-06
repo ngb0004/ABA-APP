@@ -227,10 +227,12 @@ test("goal data entry by an RBT, and practice settings and team by a BCBA", asyn
   const box = page.getByTestId("goal-data-1");
   await box.locator("summary").click();
   const form = page.getByTestId("data-form-1");
-  await form.getByLabel("Date").fill("2026-10-27");
+  // Today, so the new point is among the most recent ones listed (seeded data runs up to today).
+  const today = new Date().toISOString().slice(0, 10);
+  await form.getByLabel("Date").fill(today);
   await form.getByLabel(/Percent correct|Count per session|Minutes/).fill("60");
   await form.getByTestId("data-form-1-submit").click();
-  await expect(box).toContainText("2026-10-27");
+  await expect(box).toContainText(today);
   // RBTs do not see practice settings.
   expect((await page.request.put("/api/settings", { data: {} })).status()).toBe(403);
 

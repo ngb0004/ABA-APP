@@ -788,6 +788,8 @@ model Plan {
   assessmentIds    String[]  @default([]) @db.Uuid
   createdById      String?   @db.Uuid
   createdAt        DateTime  @default(now())
+  /// The app's "today" when the plan was created (APP_AS_OF when pinned); used by date rules.
+  createdOn        DateTime  @db.Date
   finalizedAt      DateTime?
 
   client        Client         @relation(fields: [clientId], references: [id])

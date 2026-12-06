@@ -438,7 +438,10 @@ export async function seedAll(asOf: Day = toDay(new Date())) {
 }
 
 if (process.argv[1] && /seed\/synthetic\/index\.ts$/.test(process.argv[1])) {
-  seedAll()
+  // SEED_AS_OF pins the dataset's "today" (the integration tests use a fixed date).
+  const pinned = process.env.SEED_AS_OF;
+  if (pinned && !/^\d{4}-\d{2}-\d{2}$/.test(pinned)) throw new Error("SEED_AS_OF must be YYYY-MM-DD");
+  seedAll(pinned || undefined)
     .then((ds) => {
       const users = ds.orgs
         .flatMap((o) => o.users)

@@ -22,6 +22,8 @@ export type PdfLimits = {
 };
 
 const MB = 1024 * 1024;
+/** How often the worker's heap is measured (see the watchdog in runWorker). */
+const HEAP_POLL_MS = 25;
 
 /** Limits per kind of upload. Letters and score files are short; payor policy documents can be long. */
 export const PDF_LIMITS = {
@@ -138,9 +140,26 @@ function runWorker(data: Buffer, mode: "text" | "items", limits: PdfLimits): Pro
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearInterval(watchdog);
       fn();
       void worker.terminate();
     };
+    // resourceLimits alone is not enough: a host-wide NODE_OPTIONS=--max-old-space-size (common on
+    // hosting platforms) silently overrides it. So the heap is also measured from outside and the
+    // worker stopped once it passes the limit, whatever the process flags say.
+    let watchdog: ReturnType<typeof setInterval> | undefined;
+    worker.once("online", () => {
+      if (settled) return;
+      watchdog = setInterval(() => {
+        worker.getHeapStatistics().then(
+          (h) => {
+            if (h.used_heap_size > Math.max(8, limits.maxHeapMb) * MB)
+              done(() => reject(new PdfRefusedError("out_of_memory", limits)));
+          },
+          () => {}, // the worker already ended; its exit handler settles the promise
+        );
+      }, HEAP_POLL_MS);
+    });
     const timer = setTimeout(
       () => done(() => reject(new PdfRefusedError("timeout", limits))),
       limits.timeoutMs,

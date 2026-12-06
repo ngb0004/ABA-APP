@@ -452,7 +452,7 @@ export function runPresubmissionAudit(
     });
   }
   const dateIssues: string[] = [];
-  const planDay = toDay(b.plan.createdAt);
+  const planDay = toDay(b.plan.createdOn);
   for (const d of b.client.diagnoses)
     if (d.evaluationDate && toDay(d.evaluationDate) > planDay)
       dateIssues.push(`Diagnostic evaluation dated after the plan (${toDay(d.evaluationDate)})`);
