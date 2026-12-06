@@ -126,7 +126,15 @@ export function ChecklistToggle({
   );
 }
 
-export function ExportButton({ planId, disabled }: { planId: string; disabled: boolean }) {
+export function ExportButton({
+  planId,
+  disabled,
+  label = "Export packet PDF",
+}: {
+  planId: string;
+  disabled: boolean;
+  label?: string;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -145,7 +153,7 @@ export function ExportButton({ planId, disabled }: { planId: string; disabled: b
           window.location.href = `/api/plans/${planId}/export`;
         }}
       >
-        {busy ? "Exporting…" : "Export packet PDF"}
+        {busy ? "Exporting…" : label}
       </button>
       {error && (
         <div className="error" role="alert" data-testid="export-error">

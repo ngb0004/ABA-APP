@@ -19,7 +19,15 @@ import { orgSettings } from "./clients";
 import { evaluateClientRules } from "./payors";
 import { GOAL_STATUS_LABEL, measureUnit, type GoalStatus } from "../plan/context";
 import { isLegacyPlan, sectionDone } from "../plan/sections";
-import { assertExportable, NOT_APPLICABLE_ITEM, redactBundle, restrictedStatementOf } from "./plans";
+import {
+  assertExportable,
+  driftSummary,
+  NOT_APPLICABLE_ITEM,
+  planValueDrift,
+  redactBundle,
+  restrictedStatementOf,
+} from "./plans";
+import { parseFrozen, renderApprovedText, type SectionDrift } from "../plan/frozen";
 import { loadPlanBundle } from "../plan/context";
 import { assertPlanClientActive } from "./client-status";
 import { historicalAsOf, historicalRuleResults } from "../inactive-view";
@@ -40,6 +48,7 @@ export function buildChecklist(
   results: RuleResult[],
   done: Record<string, boolean>,
   scope: ScopeFinding[] = [],
+  drift: Map<string, SectionDrift> = new Map(),
 ): ChecklistItem[] {
   const items: ChecklistItem[] = [];
   const approved = b.plan.sections.every((s) => sectionDone(s.state));
@@ -50,6 +59,15 @@ export function buildChecklist(
     source: "auto",
     action: approved ? undefined : "Approve every section",
   });
+  const changed = [...drift.values()].filter((d) => d.status !== "unchanged").length;
+  if (changed)
+    items.push({
+      key: "auto:values",
+      label: `Values changed since approval in ${changed} ${changed === 1 ? "section" : "sections"}`,
+      status: "missing",
+      source: "auto",
+      action: "Re-approve each changed section on the plan",
+    });
   items.push({
     key: "auto:graphs",
     label: `Progress graphs for ${b.goals.length} goal(s)`,
@@ -148,12 +166,21 @@ export async function packetView(ctx: OrgCtx, planId: string, asOf: Day) {
       : evaluated.results;
     const done = ((b.plan.packet?.checklist as { done?: Record<string, boolean> } | null)?.done ??
       {}) as Record<string, boolean>;
+    const drift = planValueDrift(b, buildSourcedContext(b, evalAsOf));
+    const exports = await tx.packetExport.findMany({
+      where: { planId },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, sha256: true, kind: true, createdAt: true },
+    });
     return {
       // The restricted-history statement stays BCBA only here too (src/lib/sensitivity.ts).
       bundle: redactBundle(ctx.role, b),
       inactive,
-      checklist: buildChecklist(b, results, done, evaluated.scope),
+      checklist: buildChecklist(b, results, done, evaluated.scope, inactive ? new Map() : drift),
+      drift: Object.fromEntries(drift),
       packet: b.plan.packet,
+      /** Every exported PDF, newest first (each kept under its own hash). */
+      exports,
     };
   });
 }
@@ -222,16 +249,37 @@ export function packetHtml(b: PlanBundle, results: RuleResult[], asOf: Day): str
   const forms = results.filter(
     (r) => r.rule.type === "required_document" && /form|cover|request/i.test(String(r.rule.params.doc)),
   );
-  const used = new Set<string>();
+  // Every figure in the document with what it showed and its source. Approved sections show (and
+  // list) the values frozen when the BCBA approved them; goals show live values.
+  const sourceRows = new Map<string, { label: string; display: string; description: string }>();
   const render = (t: string) => {
-    for (const m of t.matchAll(/\{\{([^}]+)\}\}/g)) used.add(m[1]!);
+    for (const m of t.matchAll(/\{\{([^}]+)\}\}/g)) {
+      const v = sourced.get(m[1]!.trim());
+      if (v)
+        sourceRows.set(`${m[1]!.trim()}\u0000${v.display}`, {
+          label: v.label,
+          display: v.display,
+          description: v.source.description,
+        });
+    }
     return renderTokens(t, sourced, "html");
+  };
+  const renderSection = (s: PlanBundle["plan"]["sections"][number]) => {
+    const snap = s.state === "approved" ? parseFrozen(s.approvedValues) : null;
+    if (!snap) return render(s.content);
+    for (const [k, v] of Object.entries(snap))
+      sourceRows.set(`${k}\u0000${v.display}`, {
+        label: v.label,
+        display: v.display,
+        description: v.source.description,
+      });
+    return renderApprovedText(s.content, snap, sourced, "html");
   };
   const sections = b.plan.sections
     .map((s) =>
       s.state === "not_applicable"
         ? `<section><h2>${s.ordinal}. ${esc(s.title)}</h2><p>Not applicable to this request${notApplicableReason(s.items) ? `: ${esc(notApplicableReason(s.items)!)}` : ""}.</p></section>`
-        : `<section><h2>${s.ordinal}. ${esc(s.title)}</h2>${render(s.content)
+        : `<section><h2>${s.ordinal}. ${esc(s.title)}</h2>${renderSection(s)
             .split(/\n{2,}/)
             .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`)
             .join(
@@ -265,13 +313,10 @@ export function packetHtml(b: PlanBundle, results: RuleResult[], asOf: Day): str
         })),
       )
     : "<p>No verified VB-MAPP.</p>";
-  const sources = [...used]
-    .sort()
-    .map((k) => sourced.get(k))
-    .filter(Boolean)
+  const sources = [...sourceRows.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(
-      (v) =>
-        `<tr><td>${esc(v!.label)}</td><td>${esc(v!.display)}</td><td>${esc(v!.source.description)}</td></tr>`,
+      ([, v]) => `<tr><td>${esc(v.label)}</td><td>${esc(v.display)}</td><td>${esc(v.description)}</td></tr>`,
     )
     .join("");
   const primary = c.payors.find((p) => p.priority === "primary");
@@ -322,81 +367,151 @@ export const exportPath = (planId: string, sha: string) => path.join(EXPORT_DIR,
 export const SUBMITTED_EXPORT_LOCKED =
   "This packet was submitted to the payor. Its PDF is kept as submitted and cannot be exported again; start a new plan to amend it.";
 
+/** HTML to PDF in Chromium with scripts off and no network access (the document needs neither). */
+export async function renderPdf(html: string): Promise<Buffer> {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.route("**/*", (r) => r.abort());
+    await page.setContent(html, { waitUntil: "load" });
+    return Buffer.from(
+      await page.pdf({
+        format: "Letter",
+        margin: { top: "0.6in", bottom: "0.6in", left: "0.6in", right: "0.6in" },
+        printBackground: true,
+      }),
+    );
+  } finally {
+    await browser.close();
+  }
+}
+
+export const INACTIVE_COPY_NEEDS_APPROVAL =
+  "This client is inactive, so the plan cannot be changed. Only a plan whose sections were all approved can be exported.";
+
+/**
+ * Export the packet PDF. Every export is kept (packet_export, one file per hash) and never
+ * overwritten; a submitted packet cannot be exported again. Approved sections print the values
+ * frozen at approval, and export is blocked while any live value differs (the drift check is
+ * recorded in the audit row).
+ *
+ * An inactive client's plan, if every section was approved, exports as a read-only copy: printed
+ * as approved, as of the inactive date, with nothing else changed (no new drafting, no status).
+ */
 export async function exportPacketPdf(
   ctx: OrgCtx,
   planId: string,
   asOf: Day,
-): Promise<{ pdf: Buffer; sha256: string }> {
+): Promise<{ pdf: Buffer; sha256: string; exportId: string }> {
   requirePermission(ctx.role, "export:pdf");
   const out = await withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
-    await assertPlanClientActive(tx, planId);
+    const plan = await tx.plan.findUnique({
+      where: { id: planId },
+      select: { client: { select: { status: true, inactiveSince: true } } },
+    });
+    if (!plan) throw new HttpError(404, "Not found");
+    const inactive = plan.client.status === "inactive";
     const existing = await tx.packet.findUnique({ where: { planId }, select: { status: true } });
     if (existing?.status === "submitted") throw new HttpError(409, SUBMITTED_EXPORT_LOCKED);
-    const { bundle, results } = await assertExportable(tx, planId, asOf);
-    const html = packetHtml(bundle, results, asOf);
-    const { chromium } = await import("playwright");
-    const browser = await chromium.launch();
-    let pdf: Buffer;
-    try {
-      // No scripts run in the document (it needs none), and it gets no network access.
-      const context = await browser.newContext({ javaScriptEnabled: false });
-      const page = await context.newPage();
-      await page.route("**/*", (r) => r.abort());
-      await page.setContent(html, { waitUntil: "load" });
-      pdf = Buffer.from(
-        await page.pdf({
-          format: "Letter",
-          margin: { top: "0.6in", bottom: "0.6in", left: "0.6in", right: "0.6in" },
-          printBackground: true,
-        }),
-      );
-    } finally {
-      await browser.close();
+
+    let html: string;
+    let drift: ReturnType<typeof driftSummary>;
+    if (inactive) {
+      const evalAsOf = historicalAsOf(asOf, plan.client.inactiveSince);
+      const b = await loadPlanBundle(tx, planId);
+      if (!b.plan.sections.every((s) => sectionDone(s.state)))
+        throw new HttpError(409, INACTIVE_COPY_NEEDS_APPROVAL);
+      const evaluated = await evaluateClientRules(tx, b.client.id, evalAsOf, planId);
+      drift = driftSummary(planValueDrift(b, buildSourcedContext(b, evalAsOf)));
+      html = packetHtml(b, evaluated.results, evalAsOf);
+    } else {
+      const ok = await assertExportable(tx, planId, asOf);
+      drift = ok.drift;
+      html = packetHtml(ok.bundle, ok.results, asOf);
     }
+    const pdf = await renderPdf(html);
     const hash = sha256(pdf);
-    const packet = await tx.packet.upsert({
-      where: { planId },
-      create: { orgId: ctx.orgId, planId, status: "ready", pdfSha256: hash, exportedAt: new Date() },
-      update: { status: "ready", pdfSha256: hash, exportedAt: new Date() },
+    const kind = inactive ? "copy" : "packet";
+    const version = await tx.packetExport.create({
+      data: {
+        orgId: ctx.orgId,
+        planId,
+        sha256: hash,
+        kind,
+        byteSize: pdf.length,
+        createdById: ctx.userId,
+      },
     });
-    await tx.plan.update({ where: { id: planId }, data: { status: "finalized", finalizedAt: new Date() } });
+    let packetId: string | null = null;
+    if (!inactive) {
+      const packet = await tx.packet.upsert({
+        where: { planId },
+        create: { orgId: ctx.orgId, planId, status: "ready", pdfSha256: hash, exportedAt: new Date() },
+        update: { status: "ready", pdfSha256: hash, exportedAt: new Date() },
+      });
+      packetId = packet.id;
+      await tx.plan.update({ where: { id: planId }, data: { status: "finalized", finalizedAt: new Date() } });
+    }
     await audit(tx, {
       action: "packet:export",
       entityType: "Plan",
       entityId: planId,
-      meta: { sha256: hash, packetId: packet.id },
+      meta: { sha256: hash, packetId, exportId: version.id, kind, drift },
     });
-    return { pdf, sha256: hash };
+    return { pdf, sha256: hash, exportId: version.id };
   });
   // Written only after the export is committed, under a name of its own: a failed commit leaves
   // the earlier file and its hash as they were.
   await mkdir(EXPORT_DIR, { recursive: true });
-  await writeFile(exportPath(planId, out.sha256), out.pdf);
+  await writeFile(exportPath(planId, out.sha256), out.pdf, { flag: "wx" }).catch(
+    (e: NodeJS.ErrnoException) => {
+      // The same bytes exported twice: the file already holds them.
+      if (e.code !== "EEXIST") throw e;
+    },
+  );
   return out;
 }
 
 /**
- * The exported PDF for a re-download, checked against the hash recorded at export. A missing file
- * is null; a file whose bytes no longer match is refused and audited (packet:integrity_failed).
- * Every served copy is audited as a disclosure (packet:download).
+ * An exported PDF for a re-download (the latest export, or `exportId`), checked against the hash
+ * recorded at export. A missing file is null; a file whose bytes no longer match is refused and
+ * audited (packet:integrity_failed). Every served copy is audited as a disclosure.
  */
-export async function downloadPacketPdf(ctx: OrgCtx, planId: string): Promise<Buffer | null> {
+export async function downloadPacketPdf(
+  ctx: OrgCtx,
+  planId: string,
+  exportId?: string,
+): Promise<Buffer | null> {
   requirePermission(ctx.role, "export:pdf");
-  const packet = await withOrg(ctx, async (tx) => {
+  const found = await withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
-    return tx.packet.findUnique({ where: { planId } });
+    const packet = await tx.packet.findUnique({ where: { planId } });
+    const version = exportId
+      ? await tx.packetExport.findFirst({ where: { id: exportId, planId } })
+      : await tx.packetExport.findFirst({ where: { planId }, orderBy: { createdAt: "desc" } });
+    return { packet, version };
   });
-  if (!packet?.exportedAt || !packet.pdfSha256) throw new HttpError(404, "Not exported yet");
+  const { packet, version } = found;
+  if (!version) throw new HttpError(404, "Not exported yet");
   let pdf: Buffer;
   try {
-    pdf = await readFile(exportPath(planId, packet.pdfSha256));
+    pdf = await readFile(exportPath(planId, version.sha256));
   } catch {
     return null;
   }
   const actual = sha256(pdf);
-  const meta = { packetId: packet.id, sha256: packet.pdfSha256, status: packet.status };
-  if (actual !== packet.pdfSha256) {
+  const meta = {
+    packetId: packet?.id ?? null,
+    exportId: version.id,
+    kind: version.kind,
+    sha256: version.sha256,
+    status: packet?.status ?? null,
+    submitted: packet?.status === "submitted" && packet.pdfSha256 === version.sha256,
+  };
+  if (actual !== version.sha256) {
     await withOrg(ctx, (tx) =>
       audit(tx, {
         action: "packet:integrity_failed",
@@ -411,7 +526,7 @@ export async function downloadPacketPdf(ctx: OrgCtx, planId: string): Promise<Bu
     );
   }
   await withOrg(ctx, (tx) =>
-    audit(tx, { action: "packet:download", entityType: "Plan", entityId: planId, meta }),
+    audit(tx, { action: "disclosure:packet_download", entityType: "Plan", entityId: planId, meta }),
   );
   return pdf;
 }

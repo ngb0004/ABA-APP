@@ -139,8 +139,8 @@ describe("reauth packet export", () => {
       withOrg(bcba, (tx) =>
         tx.auditEvent.findMany({ where: { action, entityId: plan.id, createdAt: { gte: since } } }),
       );
-    expect(await audits("packet:download")).toHaveLength(1);
-    expect((await audits("packet:download"))[0]!.meta).toMatchObject({ sha256: out.sha256 });
+    expect(await audits("disclosure:packet_download")).toHaveLength(1);
+    expect((await audits("disclosure:packet_download"))[0]!.meta).toMatchObject({ sha256: out.sha256 });
 
     // The submitted packet is locked: no re-export, no section changes.
     await expect(exportPacketPdf(bcba, plan.id, AS_OF)).rejects.toMatchObject({ status: 409 });

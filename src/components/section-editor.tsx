@@ -31,6 +31,11 @@ export function SectionCard(props: {
     notApplicableReason?: string | null;
     /** Set when the section needs a redraft (e.g. the plan's assessments changed). */
     redraftReason?: string | null;
+    /** For an approved section: how live values differ from those frozen at approval. */
+    drift?: {
+      status: "unchanged" | "changed" | "not_recorded";
+      changes: { key: string; label: string; old: string | null; new: string | null }[];
+    } | null;
   };
   tokens: { key: string; label: string; display: string }[];
   canDraft: boolean;
@@ -104,6 +109,33 @@ export function SectionCard(props: {
           {na ? "not applicable" : shown.state}
         </span>
       </h2>
+      {shown.state === "approved" && s.drift && s.drift.status !== "unchanged" && (
+        <div className="alert warn" data-testid={`drift-${s.key}`}>
+          <strong>Values changed since approval.</strong>{" "}
+          {s.drift.status === "not_recorded"
+            ? "This section was approved before approved values were recorded."
+            : "The text below shows the values you approved; export is blocked until you re-approve."}
+          {s.drift.changes.length > 0 && (
+            <ul className="drift-list">
+              {s.drift.changes.map((c) => (
+                <li key={c.key}>
+                  {c.label}: <span className="old-value">{c.old ?? "not on record"}</span> →{" "}
+                  <strong>{c.new ?? "no longer on record"}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+          {props.canApprove && (
+            <button
+              data-testid={`reapprove-${s.key}`}
+              disabled={!!busy}
+              onClick={() => call("reapprove", `${base}/approve`, "POST", { acceptChangedValues: true })}
+            >
+              {busy === "reapprove" ? "Re-approving…" : "Re-approve with new values"}
+            </button>
+          )}
+        </div>
+      )}
       {s.redraftReason && !na && !showingFresh && (
         <div className="alert warn" data-testid={`redraft-${s.key}`}>
           Needs a redraft. {s.redraftReason} Redraft it with AI or edit it, then approve it.

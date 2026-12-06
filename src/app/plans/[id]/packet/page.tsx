@@ -52,7 +52,10 @@ export default async function PacketPage({ params }: { params: Promise<{ id: str
   // An inactive client's packet is read-only: no letters, checklist changes, export, or hand-off.
   const inactive = pv.inactive;
   const role = inactive ? null : ctx.role;
-  const blocked = inactive || unapproved > 0 || plan.blockers.length > 0;
+  const changed = plan.sections.filter((x) => x.drift && x.drift.status !== "unchanged");
+  const blocked = inactive || unapproved > 0 || plan.blockers.length > 0 || changed.length > 0;
+  // An inactive client's fully approved plan can still be exported, read-only, as approved.
+  const copyable = inactive && unapproved === 0 && pv.packet?.status !== "submitted";
   return (
     <>
       <p>
@@ -161,34 +164,109 @@ export default async function PacketPage({ params }: { params: Promise<{ id: str
       <div className="panel">
         <h2 style={{ marginTop: 0 }}>Export</h2>
         {inactive ? (
-          <div className="alert danger" data-testid="export-blocked">
-            Export is blocked: the client is inactive. Reactivate the client first.
-          </div>
+          copyable ? (
+            <div className="alert info" data-testid="export-copy">
+              The client is inactive. Export makes a read-only copy of the plan as it was approved; nothing in
+              the plan changes.
+            </div>
+          ) : (
+            <div className="alert danger" data-testid="export-blocked">
+              Export is blocked: the client is inactive and{" "}
+              {pv.packet?.status === "submitted"
+                ? "the packet was submitted (download it below)"
+                : "not every section was approved"}
+              .
+            </div>
+          )
         ) : blocked ? (
           <div className="alert danger" data-testid="export-blocked">
             Export is blocked: {unapproved} {unapproved === 1 ? "section" : "sections"} not approved;{" "}
-            {plan.blockers.length} audit {plan.blockers.length === 1 ? "check" : "checks"} failing.
+            {plan.blockers.length} audit {plan.blockers.length === 1 ? "check" : "checks"} failing
+            {changed.length > 0 && (
+              <>
+                ; values changed since approval in {changed.length}{" "}
+                {changed.length === 1 ? "section" : "sections"}
+              </>
+            )}
+            .
           </div>
         ) : (
           <div className="alert info">All sections approved and the pre-submission audit passes.</div>
         )}
+        {changed.map((x) => (
+          <div key={x.key} className="alert warn" data-testid={`packet-drift-${x.key}`}>
+            <strong>
+              {x.ordinal}. {x.title}: values changed since approval.
+            </strong>
+            {x.drift!.changes.length > 0 ? (
+              <ul className="drift-list">
+                {x.drift!.changes.map((c) => (
+                  <li key={c.key}>
+                    {c.label}: <span className="old-value">{c.old ?? "not on record"}</span> →{" "}
+                    <strong>{c.new ?? "no longer on record"}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              " Approved before approved values were recorded."
+            )}{" "}
+            <Link href={`/plans/${id}#section-${x.key}`}>Re-approve on the plan</Link>
+          </div>
+        ))}
         <div className="row">
-          {can(role, "export:pdf") && <ExportButton planId={id} disabled={blocked} />}
-          {pv.packet?.exportedAt && (
-            <a className="btn" href={`/api/plans/${id}/export`}>
-              Download last export
-            </a>
-          )}
+          {can(inactive ? ctx.role : role, "export:pdf") &&
+            (inactive ? (
+              copyable && <ExportButton planId={id} disabled={false} label="Export read-only copy (PDF)" />
+            ) : (
+              <ExportButton planId={id} disabled={blocked} />
+            ))}
           {pv.packet?.status === "ready" && can(role, "packet:manage") && (
             <ActionButton url={`/api/plans/${id}/packet/submit`} testId="mark-submitted">
               Mark submitted
             </ActionButton>
           )}
         </div>
+        {pv.exports.length > 0 && can(ctx.role, "export:pdf") && (
+          <div className="table-wrap">
+            <table className="stack" data-testid="export-versions">
+              <thead>
+                <tr>
+                  <th>Exported</th>
+                  <th>Kind</th>
+                  <th>SHA-256</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {pv.exports.map((e) => (
+                  <tr key={e.id}>
+                    <td data-label="">{formatDateTime(e.createdAt, timeZone)}</td>
+                    <td data-label="Kind">
+                      {e.kind === "copy" ? "read-only copy" : "packet"}
+                      {pv.packet?.status === "submitted" && pv.packet.pdfSha256 === e.sha256 && (
+                        <span className="badge ok" style={{ marginLeft: 6 }}>
+                          submitted
+                        </span>
+                      )}
+                    </td>
+                    <td data-label="SHA-256">
+                      <code>{e.sha256.slice(0, 12)}…</code>
+                    </td>
+                    <td data-label="">
+                      <a href={`/api/plans/${id}/export?version=${e.id}`} data-testid="download-export">
+                        Download
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <p className="muted">
-          The PDF contains: cover and payor request form placeholder (with a link to the official form), the
-          plan, goals with graphs, the VB-MAPP grid, the attachment index, and a table of sources for every
-          figure.
+          Every export is kept with its hash; a download is checked against it and recorded. The PDF contains:
+          cover and payor request form placeholder (with a link to the official form), the plan, goals with
+          graphs, the VB-MAPP grid, the attachment index, and a table of sources for every figure.
         </p>
       </div>
       <AuditPanel checks={plan.checks} />

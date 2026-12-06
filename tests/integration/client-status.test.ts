@@ -437,7 +437,8 @@ describe("an inactive client takes no new records; everything stays readable", (
     await rejects(editSection(bcba, plan.id, key, "Edited after discharge.", AS_OF));
     await rejects(approveSection(bcba, plan.id, key, AS_OF));
     await rejects(setChecklistDone(bcba, plan.id, "anything", true));
-    await rejects(exportPacketPdf(bcba, plan.id, AS_OF));
+    // Only a fully approved plan exports as a read-only copy (tests/integration/frozen-approvals.test.ts).
+    await expect(exportPacketPdf(bcba, plan.id, AS_OF)).rejects.toMatchObject({ status: 409 });
     await rejects(confirmImport(bcba, staged.importId, { stripPhi: true }));
 
     // Uploads are refused before the file is read: a broken file still gets the inactive refusal.

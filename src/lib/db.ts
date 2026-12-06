@@ -47,6 +47,9 @@ export const AUDITED_MODELS = new Set([
   "PlanSectionRevision",
   "PayorLetter",
   "Packet",
+  "PacketExport",
+  "RecordRequest",
+  "RecordExport",
   // Who is on which client's care team (it decides who may see the client).
   "ClientAssignment",
   // Free text from the practice about a rule; audited like client data in case a note slips through.

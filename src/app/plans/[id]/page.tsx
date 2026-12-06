@@ -84,6 +84,12 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
           {role ? "Edit goals" : "Goals"}
         </Link>
       </div>
+      {v.changedSections > 0 && (
+        <p className="alert warn" data-testid="plan-drift">
+          Values changed since approval in {v.changedSections}{" "}
+          {v.changedSections === 1 ? "section" : "sections"}. Export is blocked until each is re-approved.
+        </p>
+      )}
       <p className="alert info">
         AI drafts reference figures only as sourced values. Every number below links to its source: hover to
         see where it came from, or tap it to open the source. Approve each section individually.
@@ -104,6 +110,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
             conditional: s.conditional,
             notApplicableReason: s.notApplicableReason,
             redraftReason: s.redraftReason,
+            drift: s.drift,
           }}
           tokens={tokens}
           canDraft={can(role, "section:draft")}

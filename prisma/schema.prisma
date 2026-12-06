@@ -193,6 +193,8 @@ model Client {
   benefitsChecks    BenefitsCheck[]
   assessments       Assessment[]
   assessmentImports AssessmentImport[]
+  recordRequests    RecordRequest[]
+  recordExports     RecordExport[]
   assignments       ClientAssignment[]
 
   @@map("client")
@@ -853,29 +855,33 @@ model Plan {
   sections      PlanSection[]
   goals         Goal[]
   packet        Packet?
+  exports       PacketExport[]
 
   @@map("plan")
 }
 
 model PlanSection {
-  id            String    @id @default(uuid()) @db.Uuid
-  orgId         String    @map("org_id") @db.Uuid
-  planId        String    @db.Uuid
-  key           String
-  ordinal       Int
-  title         String
-  state         String    @default("draft") // draft | edited | approved
+  id             String    @id @default(uuid()) @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  planId         String    @db.Uuid
+  key            String
+  ordinal        Int
+  title          String
+  state          String    @default("draft") // draft | edited | approved
   /// Last AI draft (tokenized, firewall-validated).
-  aiDraft       String?
+  aiDraft        String?
   /// Current content (tokenized). Rendered by substituting sourced values.
-  content       String    @default("")
+  content        String    @default("")
   /// {itemKey: {status: "answered"|"none", note?}}
-  items         Json      @default("{}")
-  approvedById  String?   @db.Uuid
-  approvedAt    DateTime?
+  items          Json      @default("{}")
+  approvedById   String?   @db.Uuid
+  approvedAt     DateTime?
   /// Why this section needs a redraft (e.g. the plan's assessments changed); null when it does not.
-  redraftReason String?
-  updatedAt     DateTime  @updatedAt
+  redraftReason  String?
+  /// {key: {value, display, label, source}}: what each value rendered as when the BCBA approved
+  /// (src/lib/plan/frozen.ts). Export renders approved text from this. Null until approved.
+  approvedValues Json?
+  updatedAt      DateTime  @updatedAt
 
   plan      Plan                  @relation(fields: [planId], references: [id])
   revisions PlanSectionRevision[]
@@ -892,6 +898,8 @@ model PlanSectionRevision {
   content   String
   /// Unified-style line diff against the AI draft.
   diff      String   @default("")
+  /// approve / reapprove: {approved: snapshot, previous?: snapshot replaced by a re-approval}.
+  values    Json?
   userId    String?  @db.Uuid
   createdAt DateTime @default(now())
 
@@ -937,4 +945,66 @@ model Packet {
   plan Plan @relation(fields: [planId], references: [id])
 
   @@map("packet")
+}
+
+/// Every exported packet PDF with its hash (append-only; file exports/<planId>.<sha256>.pdf).
+model PacketExport {
+  id          String   @id @default(uuid()) @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  planId      String   @db.Uuid
+  sha256      String
+  /// packet (the payor packet) | copy (read-only copy of an inactive client's approved plan)
+  kind        String   @default("packet")
+  byteSize    Int
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  plan Plan @relation(fields: [planId], references: [id])
+
+  @@index([planId])
+  @@map("packet_export")
+}
+
+/// A request for a copy of the client's record (HIPAA right of access, due 30 days after the request).
+model RecordRequest {
+  id                String    @id @default(uuid()) @db.Uuid
+  orgId             String    @map("org_id") @db.Uuid
+  clientId          String    @db.Uuid
+  /// Who asked, as the BCBA wrote it.
+  requestedBy       String
+  /// parent | guardian | other
+  requesterRelation String
+  requestedOn       DateTime  @db.Date
+  dueOn             DateTime  @db.Date
+  deliveredOn       DateTime? @db.Date
+  /// portal | email | mail | in_person | other
+  method            String?
+  createdById       String?   @db.Uuid
+  createdAt         DateTime  @default(now())
+
+  client  Client         @relation(fields: [clientId], references: [id])
+  exports RecordExport[]
+
+  @@index([clientId])
+  @@map("record_request")
+}
+
+/// A produced record export: the ZIP's hash and its manifest (file names and hashes only). Append-only.
+model RecordExport {
+  id          String   @id @default(uuid()) @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  clientId    String   @db.Uuid
+  requestId   String?  @db.Uuid
+  sha256      String
+  byteSize    Int
+  /// {files: [{name, sha256, bytes}]}
+  manifest    Json
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  client  Client         @relation(fields: [clientId], references: [id])
+  request RecordRequest? @relation(fields: [requestId], references: [id])
+
+  @@index([clientId])
+  @@map("record_export")
 }

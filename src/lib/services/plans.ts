@@ -3,7 +3,7 @@
  * section at a time, BCBA only. There is intentionally no "approve all".
  */
 import { assertClientAccess, assertClientIdAccess } from "../access/clients";
-import type { Prisma, Role } from "@prisma/client";
+import { Prisma, type Role } from "@prisma/client";
 import { draftWithFirewall } from "../ai";
 import { assessmentCatalog } from "../assessments/catalog";
 import {
@@ -21,7 +21,7 @@ import { audit, sha256 } from "../audit";
 import { withOrg, type OrgCtx, type Tx } from "../db";
 import { dayToDate, toDay, type Day } from "../dates";
 import { asOfToday } from "../server/as-of";
-import { renderTokens, validateBcbaText } from "../firewall";
+import { renderTokens, validateBcbaText, type SourcedContext } from "../firewall";
 import { unresolvedPlaceholders } from "../goals/checks";
 import {
   GOAL_APPROVED_FIELDS,
@@ -41,6 +41,15 @@ import { canSeeGroup, redactRestricted, requireGroup } from "../sensitivity";
 import { buildSourcedContext, loadPlanBundle, type PlanBundle } from "../plan/context";
 import { baseline, BASELINE_POINTS } from "../plan/progress";
 import { lineDiff } from "../plan/diff";
+import {
+  parseFrozen,
+  renderApprovedText,
+  renumberFrozenGoalKeys,
+  sectionValueDrift,
+  snapshotValues,
+  type FrozenValues,
+  type SectionDrift,
+} from "../plan/frozen";
 import { buildDraftPayload, DRAFT_SYSTEM_PROMPT, tidyDraft } from "../plan/drafting";
 import { goalGraphSvg } from "../plan/graphs";
 import { exportBlockers, runPresubmissionAudit } from "../plan/presubmission";
@@ -228,6 +237,7 @@ export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
       }
     };
     const restricted = canSeeGroup(ctx.role, "restricted");
+    const drift = planValueDrift(b, sourced);
     const sections = b.plan.sections.map((s) => ({
       ...s,
       items: requiredItemsFor(
@@ -243,7 +253,12 @@ export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
           ? { ...i, note: restricted ? i.note : undefined, restricted: true }
           : i,
       ),
-      html: render(s.content),
+      // Approved text reads as the BCBA approved it (the values frozen at approval).
+      html:
+        s.state === "approved"
+          ? renderFrozen(s.content, parseFrozen(s.approvedValues), sourced)
+          : render(s.content),
+      drift: drift.get(s.key) ?? null,
       bcbaOnly: SECTION_BY_KEY.get(s.key)?.bcbaOnly ?? false,
       conditional: !!SECTION_BY_KEY.get(s.key)?.condition,
       notApplicableReason: ((s.items ?? {}) as Record<string, ItemState>)[NOT_APPLICABLE_ITEM]?.note ?? null,
@@ -282,6 +297,7 @@ export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
         )
       : null;
     const blockers = exportBlockers(checks);
+    const changedSections = [...drift.values()].filter((d) => d.status !== "unchanged").length;
     // Where a reset (and a new plan) takes its default selection from. Nothing records the window
     // that set an older plan's boxes, so the panel describes what a reset would select.
     const window = assessmentWindow(rules);
@@ -319,7 +335,9 @@ export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
       checks,
       ruleResults: results,
       blockers,
-      exportable: blockers.length === 0,
+      /** Approved sections whose values changed since approval (export is blocked until re-approved). */
+      changedSections,
+      exportable: blockers.length === 0 && changedSections === 0,
     };
   });
 }
@@ -511,7 +529,18 @@ export async function setSectionItem(
   });
 }
 
-export async function approveSection(ctx: OrgCtx, planId: string, key: string, asOf: Day) {
+/**
+ * Approve a section: its values are frozen as they render now (plan_section.approvedValues).
+ * `acceptChangedValues` re-approves an approved section whose values changed since approval, in one
+ * action that keeps both snapshots (the revision row) and audits which values changed.
+ */
+export async function approveSection(
+  ctx: OrgCtx,
+  planId: string,
+  key: string,
+  asOf: Day,
+  opts: { acceptChangedValues?: boolean } = {},
+) {
   requirePermission(ctx.role, "section:approve");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
@@ -519,13 +548,20 @@ export async function approveSection(ctx: OrgCtx, planId: string, key: string, a
     const b = await loadPlanBundle(tx, planId);
     const section = b.plan.sections.find((s) => s.key === key);
     if (!section) throw new HttpError(404, "Unknown section");
-    if (section.state === "approved") return section;
-    assertOpen(section.state, "approving");
+    const live = buildSourcedContext(b, asOf);
+    let previous: FrozenValues | null = null;
+    let drift: SectionDrift | null = null;
+    if (section.state === "approved") {
+      previous = parseFrozen(section.approvedValues);
+      drift = sectionValueDrift(section.content, previous, live);
+      if (drift.status === "unchanged") return section;
+      if (!opts.acceptChangedValues) throw new HttpError(409, VALUES_CHANGED_MESSAGE);
+    } else assertOpen(section.state, "approving");
     const problems: string[] = [];
     if (section.redraftReason)
       problems.push(`${section.redraftReason} Redraft it with AI or edit it before approving`);
     if (!section.content.trim()) problems.push("Section has no content");
-    const v = validateBcbaText(section.content, buildSourcedContext(b, asOf));
+    const v = validateBcbaText(section.content, live);
     if (!v.ok) problems.push(`Invalid value references: ${v.errors.map((e) => e.detail).join(", ")}`);
     const ph = unresolvedPlaceholders(section.content);
     if (ph.length) problems.push(`Unresolved placeholders: ${ph.join(", ")}`);
@@ -542,27 +578,52 @@ export async function approveSection(ctx: OrgCtx, planId: string, key: string, a
     if (open.length)
       problems.push(`Required items not answered or marked none: ${open.map((i) => i.label).join("; ")}`);
     if (problems.length) throw new HttpError(422, problems.join(". "));
-    const updated = await tx.planSection.update({
-      where: { id: section.id },
-      data: { state: "approved", approvedById: ctx.userId, approvedAt: new Date() },
+    const approved = snapshotValues(section.content, live);
+    const reapproval = section.state === "approved";
+    // Guarded on the state and text read above, so a concurrent reopen or edit is never approved over.
+    const guarded = await tx.planSection.updateMany({
+      where: { id: section.id, state: section.state, content: section.content },
+      data: {
+        state: "approved",
+        approvedById: ctx.userId,
+        approvedAt: new Date(),
+        approvedValues: approved as Prisma.InputJsonValue,
+      },
     });
+    if (guarded.count !== 1)
+      throw new HttpError(409, "The section changed while it was being approved. Review it and try again.");
     await tx.planSectionRevision.create({
       data: {
         orgId: ctx.orgId,
         sectionId: section.id,
-        kind: "approve",
+        kind: reapproval ? "reapprove" : "approve",
         content: section.content,
         diff: lineDiff(section.aiDraft ?? "", section.content),
+        values: (reapproval ? { approved, previous } : { approved }) as Prisma.InputJsonValue,
         userId: ctx.userId,
       },
     });
+    // Keys and hashes only: the values themselves are in the revision row.
     await audit(tx, {
-      action: "section:approve",
+      action: reapproval ? "section:reapprove" : "section:approve",
       entityType: "PlanSection",
       entityId: section.id,
-      meta: { planId, key, contentHash: sha256(section.content) },
+      meta: {
+        planId,
+        key,
+        contentHash: sha256(section.content),
+        valuesHash: sha256(JSON.stringify(approved)),
+        valueKeys: Object.keys(approved).length,
+        ...(reapproval
+          ? {
+              previousValuesHash: previous ? sha256(JSON.stringify(previous)) : null,
+              changedKeys: drift?.changes.map((c) => c.key) ?? [],
+              driftStatus: drift?.status ?? null,
+            }
+          : {}),
+      },
     });
-    return updated;
+    return tx.planSection.findUniqueOrThrow({ where: { id: section.id } });
   });
 }
 
@@ -677,6 +738,7 @@ export async function reopenSection(ctx: OrgCtx, planId: string, key: string) {
             : "edited",
         approvedAt: null,
         approvedById: null,
+        approvedValues: Prisma.DbNull,
         items: items as Prisma.InputJsonValue,
       },
     });
@@ -805,7 +867,7 @@ export async function markForRedraft(
       data: {
         redraftReason: REDRAFT_REASON,
         state: m.state,
-        ...(m.reopened ? { approvedAt: null, approvedById: null } : {}),
+        ...(m.reopened ? { approvedAt: null, approvedById: null, approvedValues: Prisma.DbNull } : {}),
       },
     });
     if (m.reopened) {
@@ -1266,9 +1328,17 @@ export async function removeGoal(ctx: OrgCtx, goalId: string) {
       // becomes the placeholder, as in any draft.)
       if (content.includes(REMOVED_GOAL_PLACEHOLDER)) throw new HttpError(409, USED_IN_APPROVED_TEXT);
       // Guarded like the redraft above; the state, approval, and approver are left as they are.
+      const frozen = parseFrozen(s.approvedValues);
       const updated = await tx.planSection.updateMany({
         where: { id: s.id, state: s.state, content: s.content },
-        data: { content, aiDraft },
+        data: {
+          content,
+          aiDraft,
+          // The frozen values follow their tokens, so the approved text still renders as approved.
+          ...(frozen
+            ? { approvedValues: renumberFrozenGoalKeys(frozen, removed) as Prisma.InputJsonValue }
+            : {}),
+        },
       });
       if (updated.count !== 1)
         throw new HttpError(
@@ -1387,16 +1457,55 @@ export async function assertExportable(
   tx: Tx,
   planId: string,
   asOf: Day,
-): Promise<{ bundle: PlanBundle; results: RuleResult[] }> {
+): Promise<{ bundle: PlanBundle; results: RuleResult[]; drift: ReturnType<typeof driftSummary> }> {
   const b = await loadPlanBundle(tx, planId);
   const sourced = buildSourcedContext(b, asOf);
   const { results, scope } = await evaluateClientRules(tx, b.client.id, asOf, planId);
   const blockers = exportBlockers(runPresubmissionAudit(b, sourced, results, asOf, scope));
   const unapproved = b.plan.sections.filter((s) => !sectionDone(s.state));
-  if (unapproved.length || blockers.length)
+  const drift = driftSummary(planValueDrift(b, sourced));
+  const changed = drift.changedSections.length;
+  if (unapproved.length || blockers.length || changed)
     throw new HttpError(
       409,
-      `Export blocked: ${unapproved.length} section(s) not approved; ${blockers.length} audit check(s) failing`,
+      `Export blocked: ${unapproved.length} section(s) not approved; ${blockers.length} audit check(s) failing` +
+        (changed ? `; values changed since approval in ${changed} section(s). Re-approve them first` : ""),
     );
-  return { bundle: b, results };
+  return { bundle: b, results, drift };
+}
+
+// ---------------------------------------------------------------- frozen approvals
+
+export const VALUES_CHANGED_MESSAGE =
+  "Values changed since this section was approved. Review the changes and re-approve it with the new values, or reopen it.";
+
+/** Approved text rendered from its frozen values; an approval without a snapshot renders live. */
+export function renderFrozen(text: string, snap: FrozenValues | null, live: SourcedContext): string {
+  try {
+    return renderApprovedText(text, snap, live, "html");
+  } catch (e) {
+    return `<span class="render-error">${(e as Error).message.replace(/[<>&]/g, "")}</span>`;
+  }
+}
+
+/** Value drift of every approved section, by key. */
+export function planValueDrift(b: PlanBundle, live: SourcedContext): Map<string, SectionDrift> {
+  const out = new Map<string, SectionDrift>();
+  for (const s of b.plan.sections)
+    if (s.state === "approved")
+      out.set(s.key, sectionValueDrift(s.content, parseFrozen(s.approvedValues), live));
+  return out;
+}
+
+/** What the export audit row records about drift: section keys and value keys, never values. */
+export function driftSummary(drift: Map<string, SectionDrift>) {
+  const changed = [...drift.entries()].filter(([, d]) => d.status !== "unchanged");
+  return {
+    checkedSections: drift.size,
+    changedSections: changed.map(([key, d]) => ({
+      key,
+      status: d.status,
+      changedKeys: d.changes.map((c) => c.key),
+    })),
+  };
 }
