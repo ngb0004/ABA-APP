@@ -1,3 +1,5 @@
+import type { Tx } from "../db";
+
 /**
  * Authentication boundary. LocalAuthProvider (email + password + TOTP) is the
  * v1.0 implementation; a CognitoAuthProvider can replace it at deployment.
@@ -20,8 +22,11 @@ export interface AuthProvider {
    * Account recovery: the password and the authenticator stop working, and lockout state is cleared
    * (Cognito: AdminSetUserPassword with a random value, AdminSetUserMFAPreference off, and
    * AdminUserGlobalSignOut). The person sets both again through a recovery link.
+   *
+   * Pass the caller's transaction so the change commits (or rolls back) with the rest of the reset:
+   * a reset whose link or email then fails must not leave the account half-reset.
    */
-  clearCredentials(userId: string): Promise<void>;
+  clearCredentials(userId: string, tx?: Tx): Promise<void>;
   /**
    * Generates a new TOTP secret and otpauth:// URI for an authenticator app.
    * Writes nothing: the caller keeps the pending secret until it is confirmed.

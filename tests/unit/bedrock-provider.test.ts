@@ -42,10 +42,26 @@ beforeEach(() => {
 describe("BedrockProvider", () => {
   it("builds the Mantle client with the region and no API key (IAM role credentials only)", () => {
     const p = new BedrockProvider(undefined, { region: "us-east-1" });
-    expect(ctorCalls).toEqual([{ awsRegion: "us-east-1", apiKey: null }]);
+    expect(ctorCalls).toEqual([
+      { awsRegion: "us-east-1", baseURL: "https://bedrock-mantle.us-east-1.api.aws/anthropic", apiKey: null },
+    ]);
     expect(p.name).toBe("bedrock");
     expect(p.model).toBe(BEDROCK_DEFAULT_MODEL);
     expect(BEDROCK_DEFAULT_MODEL).toBe("anthropic.claude-opus-5-5");
+  });
+
+  it("always targets the AWS endpoint: the SDK's base-URL override and odd region values are ignored or refused", () => {
+    process.env.ANTHROPIC_BEDROCK_MANTLE_BASE_URL = "https://proxy.example.test/anthropic";
+    try {
+      new BedrockProvider(undefined, { region: "us-gov-west-1" });
+      expect(ctorCalls.at(-1)).toMatchObject({
+        baseURL: "https://bedrock-mantle.us-gov-west-1.api.aws/anthropic",
+      });
+    } finally {
+      delete process.env.ANTHROPIC_BEDROCK_MANTLE_BASE_URL;
+    }
+    for (const region of ["example.test/x#", "us-east-1.evil.test", "US-EAST-1"])
+      expect(() => new BedrockProvider(undefined, { region })).toThrow(/region name/);
   });
 
   it("requires a region", () => {
@@ -138,6 +154,26 @@ describe("Bedrock configuration", () => {
     const withRegion = { ...prod, AWS_REGION: "us-east-1" };
     expect(configProblems({ ...withRegion, AWS_SECRET_ACCESS_KEY: "x" }).join(" ")).toMatch(/IAM role/);
     expect(configProblems({ ...withRegion, AWS_BEARER_TOKEN_BEDROCK: "x" }).join(" ")).toMatch(/IAM role/);
+    for (const k of ["AWS_ACCESS_KEY_ID", "AWS_SESSION_TOKEN", "AWS_PROFILE"])
+      expect(configProblems({ ...withRegion, [k]: "x" }).join(" ")).toMatch(/IAM role/);
+  });
+
+  it("refuses a Bedrock base-URL override in production", () => {
+    const withRegion = { ...prod, AWS_REGION: "us-east-1" };
+    expect(
+      configProblems({ ...withRegion, ANTHROPIC_BEDROCK_MANTLE_BASE_URL: "https://proxy.example.test" }).join(
+        " ",
+      ),
+    ).toMatch(/ANTHROPIC_BEDROCK_MANTLE_BASE_URL/);
+  });
+
+  it("refuses the mock (or no provider set) in production", () => {
+    expect(configProblems({ ...prod, LLM_PROVIDER: "mock" as const }).join(" ")).toMatch(
+      /LLM_PROVIDER=bedrock/,
+    );
+    expect(configProblems({ ...prod, LLM_PROVIDER: "mock" as const, DEPLOYMENT: "demo" as const })).toEqual(
+      [],
+    );
   });
 });
 

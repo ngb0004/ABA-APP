@@ -476,7 +476,7 @@ export async function exportPacketPdf(
 }
 
 /**
- * An exported PDF for a re-download (the latest export, or `exportId`), checked against the hash
+ * An exported PDF for a re-download (the packet of record, or `exportId`), checked against the hash
  * recorded at export. A missing file is null; a file whose bytes no longer match is refused and
  * audited (packet:integrity_failed). Every served copy is audited as a disclosure.
  */
@@ -489,9 +489,23 @@ export async function downloadPacketPdf(
   const found = await withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     const packet = await tx.packet.findUnique({ where: { planId } });
-    const version = exportId
-      ? await tx.packetExport.findFirst({ where: { id: exportId, planId } })
-      : await tx.packetExport.findFirst({ where: { planId }, orderBy: { createdAt: "desc" } });
+    if (exportId)
+      return { packet, version: await tx.packetExport.findFirst({ where: { id: exportId, planId } }) };
+    // By default, the packet of record: the export whose bytes the packet's status refers to (what
+    // was, or will be, submitted). A read-only copy is never served by default; it is downloaded by
+    // its own id. Without a recorded hash, the newest packet export.
+    const ofRecord = packet?.pdfSha256
+      ? await tx.packetExport.findFirst({
+          where: { planId, kind: "packet", sha256: packet.pdfSha256 },
+          orderBy: { createdAt: "desc" },
+        })
+      : null;
+    const version =
+      ofRecord ??
+      (await tx.packetExport.findFirst({
+        where: { planId, kind: "packet" },
+        orderBy: { createdAt: "desc" },
+      }));
     return { packet, version };
   });
   const { packet, version } = found;

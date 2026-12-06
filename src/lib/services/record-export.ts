@@ -282,7 +282,11 @@ async function buildRecordFiles(ctx: OrgCtx, clientId: string, asOf: Day) {
   for (const p of plans)
     for (const e of p.exports) {
       const name = `packets/plan-${p.id.slice(0, 8)}-${e.kind}-${e.sha256.slice(0, 12)}.pdf`;
+      // The same bytes exported twice (a double click) are two rows and one file: each row lists
+      // that file, which goes into the archive once.
+      const seen = [...packetNames.values()].includes(name);
       packetNames.set(e.id, name);
+      if (seen) continue;
       try {
         const pdf = await readFile(exportPath(p.id, e.sha256));
         if (sha256(pdf) !== e.sha256)
@@ -303,6 +307,12 @@ async function buildRecordFiles(ctx: OrgCtx, clientId: string, asOf: Day) {
       name: names.get(g.id)!,
       objectiveText: renderLive(g.objective),
       rationaleText: renderLive(g.rationale),
+      sd: renderLive(g.sd),
+      targetBehavior: renderLive(g.targetBehavior),
+      dataCollection: renderLive(g.dataCollection),
+      prompting: renderLive(g.prompting),
+      teachingProcedure: renderLive(g.teachingProcedure),
+      generalization: renderLive(g.generalization),
     })),
     assessments: client.assessments.map((a) => ({ ...a, name: assessmentName(a) })),
     plans: plans.map((p) => ({

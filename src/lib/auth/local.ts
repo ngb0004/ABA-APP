@@ -1,7 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { APP_NAME } from "../brand";
 import { authenticator } from "otplib";
-import { db } from "../db";
+import { db, type Tx } from "../db";
 import type { AuthProvider, TotpResult } from "./provider";
 
 const N = 16384;
@@ -76,8 +76,8 @@ export class LocalAuthProvider implements AuthProvider {
     await db().user.update({ where: { id: userId }, data: { passwordHash: hashPassword(newPassword) } });
   }
 
-  async clearCredentials(userId: string) {
-    await db().user.update({
+  async clearCredentials(userId: string, tx?: Tx) {
+    await (tx ?? db()).user.update({
       where: { id: userId },
       data: {
         passwordHash: NO_PASSWORD,

@@ -14,7 +14,7 @@ import { Prisma } from "@prisma/client";
 import { audit } from "../audit";
 import { db, withOrg, withUser } from "../db";
 import { HttpError } from "../log";
-import { ACCOUNT_IN_OTHER_PRACTICE } from "./invite-accept";
+import { ACCOUNT_IN_OTHER_PRACTICE, CURATOR_CANNOT_JOIN } from "./invite-accept";
 import { findOpenLink, LINK_INVALID_MESSAGE, type LinkKind } from "./links";
 import { authProvider } from "./local";
 import {
@@ -99,6 +99,15 @@ async function startInvite(link: AccountLink, password: string): Promise<LinkSta
     // Never re-key an existing account from an invite: its owner proves it the usual way.
     const r = await loginWithPassword(link.email, password);
     if (!r) return null;
+    // Told only now, after the password: the invite itself never revealed the account elsewhere.
+    const curator = await db().user.findUniqueOrThrow({
+      where: { id: r.userId },
+      select: { isPlatformCurator: true },
+    });
+    if (curator.isPlatformCurator) {
+      await logout(r.token);
+      throw new HttpError(409, CURATOR_CANNOT_JOIN);
+    }
     const others = await withUser(r.userId, (tx) =>
       tx.membership.count({ where: { userId: r.userId, orgId: { not: link.orgId } } }),
     );

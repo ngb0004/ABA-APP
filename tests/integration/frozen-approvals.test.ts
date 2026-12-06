@@ -201,6 +201,13 @@ describe("frozen approvals", () => {
 
     // Submitted: never re-exported, and the database refuses to change its PDF hash.
     await markSubmitted(bcba, plan.id);
+    // With no version asked for, the download is the submitted packet, never the newer copy.
+    expect((await downloadPacketPdf(bcba, plan.id))!.equals(first.pdf)).toBe(true);
+    expect((await audits("disclosure:packet_download", plan.id, since)).at(-1)!.meta).toMatchObject({
+      exportId: first.exportId,
+      kind: "packet",
+      submitted: true,
+    });
     await expect(exportPacketPdf(bcba, plan.id, AS_OF)).rejects.toMatchObject({ status: 409 });
     await expect(
       withOrg(bcba, (tx) =>

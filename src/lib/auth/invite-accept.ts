@@ -7,6 +7,10 @@ import { findOpenLinkByHash, LINK_INVALID_MESSAGE } from "./links";
 export const ACCOUNT_IN_OTHER_PRACTICE =
   "This account already belongs to another practice, so it can't join this one. Ask the practice to invite a different email address.";
 
+/** A platform curator's account is Yoma staff, never a practice member. Shown only after sign-in. */
+export const CURATOR_CANNOT_JOIN =
+  "This account is a Yoma support account, so it can't join a practice. Ask the practice to invite a different email address.";
+
 /**
  * Turns an invite into a membership for `userId`, once that person has passed every sign-in step.
  * The invite must still be open and bound to this account's email; it is used exactly once (a
@@ -15,9 +19,13 @@ export const ACCOUNT_IN_OTHER_PRACTICE =
  */
 export async function acceptInvite(inviteHash: string, userId: string, now = new Date()) {
   const link = await findOpenLinkByHash(inviteHash, now);
-  const user = await db().user.findUnique({ where: { id: userId }, select: { email: true } });
+  const user = await db().user.findUnique({
+    where: { id: userId },
+    select: { email: true, isPlatformCurator: true },
+  });
   if (!link || link.kind !== "invite" || !link.role || !user || user.email !== link.email)
     throw new HttpError(410, LINK_INVALID_MESSAGE, undefined, { restart: true });
+  if (user.isPlatformCurator) throw new HttpError(409, CURATOR_CANNOT_JOIN, undefined, { restart: true });
   const memberships = await withUser(userId, (tx) =>
     tx.membership.findMany({ where: { userId }, select: { orgId: true } }),
   );

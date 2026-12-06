@@ -121,6 +121,20 @@ export type RecordData = {
     rationaleText: string;
     masteryAccuracyPct: number;
     masteryConsecutiveSessions: number;
+    masteryInstructors: number;
+    masterySettings: number;
+    deficitArea: string | null;
+    initiationWindow: string;
+    linkedMilestones: unknown;
+    sd: string;
+    targetBehavior: string;
+    dataCollection: string;
+    prompting: string;
+    teachingProcedure: string;
+    phases: unknown;
+    generalization: string;
+    settings: unknown;
+    barriers: string;
     introducedAt: D;
     projectedMasteryDate: D;
     baselineValue: number | null;
@@ -168,6 +182,7 @@ export const esc = (s: string) =>
 const day = (d: D) => (d ? toDay(d) : "");
 const yesNo = (b: boolean) => (b ? "Yes" : "No");
 const words = (s: string | null | undefined) => (s ? s.replace(/_/g, " ") : "");
+const KNOWN_INTAKE_IDS = new Set(INTAKE_FIELDS.map((f) => f.id));
 
 /** Any stored value as readable text (objects as "key: value" pairs). */
 export function plain(v: unknown): string {
@@ -355,14 +370,26 @@ export function recordHtml(d: RecordData): string {
       `<div class="goal"><h3>${esc(g.name)}</h3>${kv([
         ["Domain", g.domain],
         ["Category", g.category],
+        ["Deficit area", g.deficitArea ?? ""],
+        ["Linked milestones", plain(g.linkedMilestones)],
         ["Approval", g.status],
         ["Progress", words(g.progressStatus)],
+        ["Initiation window", g.initiationWindow],
         ["Objective", g.objectiveText],
         ["Medical necessity", g.rationaleText],
+        ["Discriminative stimulus (SD)", g.sd],
+        ["Target behavior", g.targetBehavior],
+        ["Data collection", g.dataCollection],
+        ["Prompting", g.prompting],
+        ["Teaching procedure", g.teachingProcedure],
+        ["Phases", plain(g.phases)],
         [
           "Mastery criterion",
-          `${g.masteryAccuracyPct}% across ${g.masteryConsecutiveSessions} consecutive sessions`,
+          `${g.masteryAccuracyPct}% across ${g.masteryConsecutiveSessions} consecutive sessions, ${g.masteryInstructors} instructor(s), ${g.masterySettings} setting(s)`,
         ],
+        ["Generalization", g.generalization],
+        ["Settings", plain(g.settings)],
+        ["Barriers", g.barriers],
         ["Introduced", day(g.introducedAt)],
         ["Projected mastery", day(g.projectedMasteryDate)],
         ["Baseline", g.baselineValue === null ? "" : `${g.baselineValue} (${day(g.baselineDate)})`],
@@ -426,11 +453,18 @@ export function recordHtml(d: RecordData): string {
     parts.push(
       `<p class="muted">Intake ${esc(intake.status)}${intake.submittedAt ? `, submitted ${esc(day(intake.submittedAt))}` : ""}, last updated ${esc(day(intake.updatedAt))}.</p>${table(
         ["Group", "Question", "Answer"],
-        INTAKE_FIELDS.filter((f) => f.id in answers).map((f) => [
-          f.group,
-          f.label + (f.sensitivity === "restricted" ? " (restricted)" : ""),
-          intakeAnswer(answers[f.id]),
-        ]),
+        [
+          ...INTAKE_FIELDS.filter((f) => f.id in answers).map((f) => [
+            f.group,
+            f.label + (f.sensitivity === "restricted" ? " (restricted)" : ""),
+            intakeAnswer(answers[f.id]),
+          ]),
+          // Answers stored under a question no longer asked are still on record.
+          ...Object.keys(answers)
+            .filter((k) => !KNOWN_INTAKE_IDS.has(k))
+            .sort()
+            .map((k) => ["Other", words(k), intakeAnswer(answers[k])]),
+        ],
         "No answers recorded.",
       )}`,
     );

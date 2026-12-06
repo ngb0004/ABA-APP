@@ -49,7 +49,10 @@ describe("refused requests leave an audit row", () => {
       { params: Promise.resolve({ id: target }) },
     );
     expect(res.status).toBe(403);
-    const rows = await rowsSince(ctxAs("BCBA"), since, "access:denied");
+    // Only this request's rows: other test files run at the same time and are refused too.
+    const rows = (await rowsSince(ctxAs("BCBA"), since, "access:denied")).filter(
+      (r) => r.entityId === target,
+    );
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ userId: userOf("RBT").id, orgId: org.id, entityId: target });
     expect(rows[0]!.meta).toMatchObject({

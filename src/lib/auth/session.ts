@@ -6,7 +6,7 @@ import { db, withOrg, withUser, type OrgCtx } from "../db";
 import { env } from "../env";
 import { HttpError } from "../log";
 import { acceptInvite } from "./invite-accept";
-import { authProvider, checkPassword, DUMMY_HASH } from "./local";
+import { authProvider, checkPassword, DUMMY_HASH, NO_PASSWORD } from "./local";
 import { identifierHash } from "./rate-limit";
 
 export const SESSION_COOKIE = "aba_session";
@@ -292,6 +292,17 @@ export async function verifyMfa(token: string, code: string): Promise<SignedIn |
 }
 
 /**
+ * An account whose sign-in was reset (no password until a recovery link sets one) never enrolls an
+ * authenticator from a sign-in started before the reset: that sign-in ends here. The reset already
+ * deletes every session; this holds even if one slipped in.
+ */
+async function credentialsCleared(sessionId: string, passwordHash: string) {
+  if (passwordHash !== NO_PASSWORD) return false;
+  await db().authSession.deleteMany({ where: { id: sessionId } });
+  return true;
+}
+
+/**
  * First sign-in for a user without MFA: start TOTP enrollment. The pending
  * secret is kept on this sign-in session only, so two people enrolling at the
  * same time cannot overwrite each other; the first to confirm wins.
@@ -300,6 +311,7 @@ export async function startMfaEnrollment(token: string) {
   const s = await getSessionByToken(token, { allowUnverified: true });
   if (!s) return null;
   const user = await db().user.findUniqueOrThrow({ where: { id: s.userId } });
+  if (await credentialsCleared(s.id, user.passwordHash)) return null;
   if (user.mfaEnabled) throw new HttpError(409, "Authenticator already set up");
   const r = await authProvider().beginTotpEnrollment(s.userId);
   await db().authSession.update({ where: { id: s.id }, data: { pendingTotpSecret: r.secret } });
@@ -315,6 +327,11 @@ export async function confirmMfaEnrollment(token: string, code: string): Promise
     await refuseLocked(s.userId, "enroll");
     return null;
   }
+  const owner = await db().user.findUniqueOrThrow({
+    where: { id: s.userId },
+    select: { passwordHash: true },
+  });
+  if (await credentialsCleared(s.id, owner.passwordHash)) return null;
   const row = await db().authSession.findUniqueOrThrow({ where: { id: s.id } });
   if (!row.pendingTotpSecret) throw new HttpError(409, "Start authenticator setup first");
   if (!(await authProvider().confirmTotpEnrollment(s.userId, row.pendingTotpSecret, code))) {

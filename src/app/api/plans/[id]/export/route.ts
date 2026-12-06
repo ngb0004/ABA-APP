@@ -4,22 +4,28 @@ import { api } from "@/lib/server/api";
 import { asOfToday } from "@/lib/server/as-of";
 import { downloadPacketPdf, exportPacketPdf } from "@/lib/services/packets";
 
-const pdfResponse = (pdf: Buffer, planId: string) =>
+const pdfResponse = (pdf: Buffer, planId: string, exportId?: string) =>
   new Response(new Uint8Array(pdf), {
     headers: {
       "content-type": "application/pdf",
       "content-disposition": `attachment; filename="packet-${planId.slice(0, 8)}.pdf"`,
       "cache-control": "no-store",
+      // Which export this is, so the page can download exactly it (?version=) afterwards.
+      ...(exportId ? { "x-export-id": exportId } : {}),
     },
   });
 
-export const POST = api<{ id: string }>(async (_req, ctx, { id }) =>
-  pdfResponse((await exportPacketPdf(ctx, id, asOfToday())).pdf, id),
-);
+export const POST = api<{ id: string }>(async (_req, ctx, { id }) => {
+  const out = await exportPacketPdf(ctx, id, asOfToday());
+  return pdfResponse(out.pdf, id, out.exportId);
+});
 
 const ExportId = z.string().uuid().optional();
 
-/** The latest export, or ?version=<export id> for an earlier one (each is kept). */
+/**
+ * The packet of record (the PDF the packet's status refers to: ready or submitted), or
+ * ?version=<export id> for any one export, read-only copies included (each is kept).
+ */
 export const GET = api<{ id: string }>(async (req, ctx, { id }) => {
   const version = ExportId.safeParse(new URL(req.url).searchParams.get("version") ?? undefined);
   if (!version.success) throw new HttpError(404, "Not found");

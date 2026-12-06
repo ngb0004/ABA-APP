@@ -22,3 +22,19 @@ export function recordRequestState(
     ? { status: "open", dueOn, daysLeft: left }
     : { status: "overdue", dueOn, daysOverdue: -left };
 }
+
+/**
+ * The status badge for a request: delivered (ok), due today (danger: the last day of the window),
+ * due in N days (warn), or overdue (danger).
+ */
+export function recordRequestBadge(
+  s: RecordRequestState,
+  methodLabel?: string,
+): { level: "ok" | "warn" | "danger"; text: string } {
+  const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+  if (s.status === "delivered")
+    return { level: "ok", text: `delivered ${s.deliveredOn}${methodLabel ? ` · ${methodLabel}` : ""}` };
+  if (s.status === "overdue") return { level: "danger", text: `overdue by ${days(s.daysOverdue)}` };
+  if (s.daysLeft === 0) return { level: "danger", text: "due today" };
+  return { level: "warn", text: `due in ${days(s.daysLeft)}` };
+}

@@ -1,10 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/dates";
 import { csvCell, toCsv } from "@/lib/records/csv";
-import { RECORD_REQUEST_DAYS, recordRequestDue, recordRequestState } from "@/lib/records/request";
+import {
+  RECORD_REQUEST_DAYS,
+  recordRequestBadge,
+  recordRequestDue,
+  recordRequestState,
+} from "@/lib/records/request";
 import { AS_OF } from "../helpers/synthetic-eval";
 
 describe("right-of-access due date", () => {
+  it('says "due today" (urgent) on the last day of the window, never "due in 0 days"', () => {
+    const at = (daysAgo: number) =>
+      recordRequestBadge(
+        recordRequestState({ requestedOn: addDays(AS_OF, -daysAgo), deliveredOn: null }, AS_OF),
+      );
+    expect(at(30)).toEqual({ level: "danger", text: "due today" });
+    expect(at(29)).toEqual({ level: "warn", text: "due in 1 day" });
+    expect(at(10)).toEqual({ level: "warn", text: "due in 20 days" });
+    expect(at(31)).toEqual({ level: "danger", text: "overdue by 1 day" });
+    expect(at(33)).toEqual({ level: "danger", text: "overdue by 3 days" });
+    expect(
+      recordRequestBadge(
+        recordRequestState({ requestedOn: addDays(AS_OF, -40), deliveredOn: addDays(AS_OF, -2) }, AS_OF),
+        "Mail",
+      ),
+    ).toEqual({ level: "ok", text: `delivered ${addDays(AS_OF, -2)} · Mail` });
+  });
+
   it("is 30 days after the request, across month and year ends", () => {
     expect(RECORD_REQUEST_DAYS).toBe(30);
     expect(recordRequestDue("2026-01-15")).toBe("2026-02-14");

@@ -15,6 +15,15 @@ const EnvSchema = z.object({
    */
   AWS_BEARER_TOKEN_BEDROCK: z.string().optional(),
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
+  AWS_ACCESS_KEY_ID: z.string().optional(),
+  AWS_SESSION_TOKEN: z.string().optional(),
+  AWS_PROFILE: z.string().optional(),
+  /**
+   * Read only to refuse it in production. The Bedrock SDK would send every request (payload and
+   * signed Authorization header) to this host instead of the AWS endpoint; BedrockProvider passes
+   * the endpoint explicitly, so it is ignored, and production refuses it being set at all.
+   */
+  ANTHROPIC_BEDROCK_MANTLE_BASE_URL: z.string().optional(),
   SESSION_SECRET: z.string().min(8).default("change-me-local-dev-only"),
   /** Absolute session lifetime. HIPAA_DEPLOYMENT.md: 12 hours or less. */
   SESSION_HOURS: z.coerce.number().positive().max(12).default(12),
@@ -90,13 +99,25 @@ export function configProblems(e: z.infer<typeof EnvSchema>): string[] {
   }
   if (e.DEPLOYMENT === "production") {
     if (e.DEMO_MODE === "true") problems.push("DEMO_MODE cannot be on in a production deployment");
-    if (e.LLM_PROVIDER === "anthropic")
+    // Only Bedrock (under the BAA) in production: never the direct API, and never the mock, whose
+    // canned drafts must not land in a real treatment plan.
+    if (e.LLM_PROVIDER !== "bedrock")
       problems.push(
-        "A production deployment sends AI calls through Bedrock under the BAA, not the direct API",
+        "A production deployment sends AI calls through Bedrock under the BAA: set LLM_PROVIDER=bedrock (not the direct API or the mock)",
       );
-    if (e.AWS_BEARER_TOKEN_BEDROCK || e.AWS_SECRET_ACCESS_KEY)
+    if (
+      e.AWS_BEARER_TOKEN_BEDROCK ||
+      e.AWS_SECRET_ACCESS_KEY ||
+      e.AWS_ACCESS_KEY_ID ||
+      e.AWS_SESSION_TOKEN ||
+      e.AWS_PROFILE
+    )
       problems.push(
-        "AWS credentials must come from the task's IAM role, not AWS_SECRET_ACCESS_KEY or AWS_BEARER_TOKEN_BEDROCK in the environment",
+        "AWS credentials must come from the task's IAM role, not AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, AWS_PROFILE or AWS_BEARER_TOKEN_BEDROCK in the environment",
+      );
+    if (e.ANTHROPIC_BEDROCK_MANTLE_BASE_URL)
+      problems.push(
+        "ANTHROPIC_BEDROCK_MANTLE_BASE_URL must not be set in production: AI calls go only to the AWS Bedrock endpoint",
       );
     if (!e.APP_URL?.startsWith("https://"))
       problems.push("APP_URL must be set to the app's https address (invite and recovery links use it)");

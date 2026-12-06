@@ -28,10 +28,6 @@ export const NewMemberSchema = z.object({
   role: z.enum(MEMBER_ROLES),
 });
 
-/** The same answer for any email that cannot be added, whatever the reason (it reveals no other practice). */
-export const MEMBER_EMAIL_TAKEN =
-  "That email can't be added to this practice. Ask the person for another email address.";
-
 export const STEP_UP_FAILED =
   "That code didn't match. Enter the current 6-digit code from your own authenticator app.";
 
@@ -112,20 +108,15 @@ export async function addMember(
   requirePermission(ctx.role, "org:manage");
   const v = NewMemberSchema.parse(input);
   return withOrg(ctx, async (tx) => {
-    const existing = await tx.user.findUnique({
-      where: { email: v.email },
-      select: { id: true, isPlatformCurator: true },
-    });
+    const existing = await tx.user.findUnique({ where: { email: v.email }, select: { id: true } });
     if (existing) {
-      // An existing account is never re-keyed here. It may be invited only if it belongs to no
-      // practice now (accepting then needs its own password and authenticator). A platform
-      // curator's account is never invited from a practice.
-      const memberships = await withUser(existing.id, (u) =>
-        u.membership.findMany({ where: { userId: existing.id }, select: { orgId: true } }),
-      );
-      if (memberships.some((m) => m.orgId === ctx.orgId))
-        throw new HttpError(409, "That person is already on the team");
-      if (memberships.length || existing.isPlatformCurator) throw new HttpError(409, MEMBER_EMAIL_TAKEN);
+      // Only this practice's own team is told apart here. Any other account (one in another
+      // practice, a platform curator's) gets an invite like a new person, so the answer never
+      // reveals that the email has an account elsewhere. An existing account is never re-keyed:
+      // its owner accepts by signing in with their own password and authenticator, and only then
+      // learns if it can't join (src/lib/auth/invite-accept.ts).
+      const here = await tx.membership.count({ where: { orgId: ctx.orgId, userId: existing.id } });
+      if (here) throw new HttpError(409, "That person is already on the team");
     }
     const pending = await tx.accountLink.findFirst({
       where: { orgId: ctx.orgId, kind: "invite", email: v.email, ...openLinkWhere(new Date()) },
@@ -145,7 +136,8 @@ export async function addMember(
       action: "member:invite",
       entityType: "AccountLink",
       entityId: link.id,
-      meta: { role: v.role, emailHash: emailHash(v.email), existingAccount: !!existing },
+      // Whether the email has an account is not recorded: the practice can read its own audit log.
+      meta: { role: v.role, emailHash: emailHash(v.email) },
     });
     const sent = await deliver(tx, {
       kind: "invite",
@@ -312,8 +304,10 @@ export async function resetMemberSignIn(
   if (!(await stepUpCode(ctx.userId, code))) throw new HttpError(403, STEP_UP_FAILED);
   return withOrg(ctx, async (tx) => {
     const m = await resetTarget(tx, ctx, membershipId);
+    // In this transaction, so a failed link or email undoes the whole reset. Credentials first, then
+    // sessions: a sign-in with the old password in between cannot leave a session behind.
+    await authProvider().clearCredentials(m.userId, tx);
     const sessions = await tx.authSession.deleteMany({ where: { userId: m.userId } });
-    await authProvider().clearCredentials(m.userId);
     const { link, token, revokedIds } = await createLink(tx, {
       orgId: ctx.orgId,
       kind: "recovery",
@@ -354,6 +348,9 @@ export async function unlockMember(ctx: OrgCtx, membershipId: string, now = new 
       include: { user: { select: { lockedUntil: true } } },
     });
     if (!m) throw new HttpError(404, "Not found");
+    // Wrong step-up codes count toward your own lockout: unlocking yourself would undo that limit.
+    if (m.userId === ctx.userId)
+      throw new HttpError(409, "You can't unlock your own sign-in. Ask another BCBA, or wait for it to end.");
     if (!m.user.lockedUntil || m.user.lockedUntil <= now)
       throw new HttpError(409, "This person's sign-in is not locked");
     await tx.user.update({

@@ -75,8 +75,9 @@ export async function operatorRecovery(
   const m = memberships[0]!;
   const ctx = { orgId: m.orgId, userId: null, role: null };
   const done = await withOrg(ctx, async (tx) => {
+    // In this transaction (a later failure undoes it all), credentials before sessions.
+    await authProvider().clearCredentials(user.id, tx);
     const sessions = await tx.authSession.deleteMany({ where: { userId: user.id } });
-    await authProvider().clearCredentials(user.id);
     const { link, token, revokedIds } = await createLink(tx, {
       orgId: m.orgId,
       kind: "recovery",

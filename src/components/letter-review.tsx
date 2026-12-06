@@ -149,8 +149,9 @@ export function ExportButton({
           const res = await fetch(`/api/plans/${planId}/export`, { method: "POST" });
           setBusy(false);
           if (!res.ok) return setError((await res.json().catch(() => ({}))).error ?? "Export failed");
+          const exportId = res.headers.get("x-export-id");
           router.refresh();
-          window.location.href = `/api/plans/${planId}/export`;
+          window.location.href = `/api/plans/${planId}/export${exportId ? `?version=${encodeURIComponent(exportId)}` : ""}`;
         }}
       >
         {busy ? "Exporting…" : label}

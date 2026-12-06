@@ -177,7 +177,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <div className="panel">
           <h2 style={{ marginTop: 0 }}>Staff safety summary</h2>
           {!d.see.intake ? (
-            <p className="muted">Safety flags come from intake and are visible to the clinical team.</p>
+            <p className="muted">
+              Safety flags, prior evaluations and availability come from intake and are visible to the
+              clinical team.
+            </p>
           ) : d.safety.length === 0 ? (
             <p className="muted">No safety flags from intake.</p>
           ) : (
@@ -188,8 +191,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               </div>
             ))
           )}
-          <h3>Prior evaluations to attach</h3>
-          {d.uploads.length === 0 ? (
+          {d.see.intake && <h3>Prior evaluations to attach</h3>}
+          {!d.see.intake ? null : d.uploads.length === 0 ? (
             <p className="muted">None listed at intake.</p>
           ) : (
             <ul>
@@ -208,17 +211,23 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               ))}
             </ul>
           )}
-          <h3>Availability</h3>
-          <p>
-            {d.availability.available == null
-              ? "Availability not recorded in intake"
-              : `${d.availability.available} h/week available`}
-            ;{" "}
-            {d.availability.recommended == null
-              ? "no recommended hours on the authorization"
-              : `${d.availability.recommended} h/week recommended`}{" "}
-            {d.availability.fits === false && !d.inactive && <span className="badge warn">does not fit</span>}
-          </p>
+          {d.see.intake && (
+            <>
+              <h3>Availability</h3>
+              <p>
+                {d.availability.available == null
+                  ? "Availability not recorded in intake"
+                  : `${d.availability.available} h/week available`}
+                ;{" "}
+                {d.availability.recommended == null
+                  ? "no recommended hours on the authorization"
+                  : `${d.availability.recommended} h/week recommended`}{" "}
+                {d.availability.fits === false && !d.inactive && (
+                  <span className="badge warn">does not fit</span>
+                )}
+              </p>
+            </>
+          )}
         </div>
       </div>
 

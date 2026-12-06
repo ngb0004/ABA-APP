@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { recordRequestBadge } from "@/lib/records/request";
 import { send } from "./actions";
 import { RowMenu } from "./row-menu";
 
@@ -272,20 +273,17 @@ export function RecordAccessPanel(props: {
                 <td data-label="Requested">{r.requestedOn}</td>
                 <td data-label="Due">{r.dueOn}</td>
                 <td data-label="Status">
-                  {r.state.status === "delivered" ? (
-                    <span className="badge ok">
-                      delivered {r.state.deliveredOn}
-                      {r.method ? ` · ${METHOD_LABELS[r.method]}` : ""}
-                    </span>
-                  ) : r.state.status === "overdue" ? (
-                    <span className="badge danger" data-testid="record-request-due">
-                      overdue by {r.state.daysOverdue} {r.state.daysOverdue === 1 ? "day" : "days"}
-                    </span>
-                  ) : (
-                    <span className="badge warn" data-testid="record-request-due">
-                      due in {r.state.daysLeft} {r.state.daysLeft === 1 ? "day" : "days"}
-                    </span>
-                  )}
+                  {(() => {
+                    const b = recordRequestBadge(r.state, r.method ? METHOD_LABELS[r.method] : undefined);
+                    return (
+                      <span
+                        className={`badge ${b.level}`}
+                        {...(r.state.status === "delivered" ? {} : { "data-testid": "record-request-due" })}
+                      >
+                        {b.text}
+                      </span>
+                    );
+                  })()}
                 </td>
                 <td data-label="">
                   {!r.deliveredOn && (

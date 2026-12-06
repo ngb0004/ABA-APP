@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { authenticator } from "otplib";
-import { acceptInvite } from "@/lib/auth/invite-accept";
+import { ACCOUNT_IN_OTHER_PRACTICE, acceptInvite, CURATOR_CANNOT_JOIN } from "@/lib/auth/invite-accept";
 import { describeLink, startFromLink } from "@/lib/auth/link-signin";
 import { LINK_INVALID_MESSAGE, linkTokenHash } from "@/lib/auth/links";
 import {
@@ -16,13 +16,12 @@ import { clearOutbox, outbox, setEmailProvider, SesProvider } from "@/lib/email"
 import {
   addMember,
   EMAIL_NOT_SET_UP,
-  MEMBER_EMAIL_TAKEN,
   removeMember,
   resendInvite,
   revokeInvite,
 } from "@/lib/services/members";
 import { practiceSettings } from "@/lib/services/records";
-import { ctxAs, curatorUser } from "../helpers/ctx";
+import { ctxAs, curatorUser, userOf } from "../helpers/ctx";
 import { freshCode } from "../helpers/totp";
 import { dataset } from "../helpers/synthetic-eval";
 
@@ -301,18 +300,47 @@ describe("inviting an email that already has an account never re-keys it", () =>
     await removeMember(otherBcba, om.id);
   });
 
-  it("refuses an account that belongs to another practice or a platform curator", async () => {
-    await expect(
-      addMember(otherBcba, { email: "rbt@sample-practice.test", name: "x", role: "RBT" }, ORIGIN),
-    ).rejects.toMatchObject({ status: 409, message: MEMBER_EMAIL_TAKEN });
+  it("invites an account in another practice or a platform curator like anyone else; it can't join", async () => {
+    // The invite answers the same for every email, so a practice cannot probe which emails have
+    // an account elsewhere. The owner learns that only after signing in with their own password.
+    const rbtUser = userOf("RBT");
+    const taken = await addMember(otherBcba, { email: rbtUser.email, name: "x", role: "RBT" }, ORIGIN);
+    expect(taken.link).toBeDefined();
+    const fresh1 = await addMember(
+      otherBcba,
+      { email: "nobody.yet@sample-practice.test", name: "x", role: "RBT" },
+      ORIGIN,
+    );
+    expect(Object.keys(taken).sort()).toEqual(Object.keys(fresh1).sort());
+    const invites = await auditRows(other.id, "member:invite");
+    for (const id of [taken.id, fresh1.id])
+      expect(Object.keys(invites.find((e) => e.entityId === id)!.meta as object).sort()).toEqual([
+        "emailHash",
+        "role",
+      ]);
+    await expect(startFromLink(tokenOf(taken.link), "invite", rbtUser.password)).rejects.toMatchObject({
+      status: 409,
+      message: ACCOUNT_IN_OTHER_PRACTICE,
+    });
+    await revokeInvite(otherBcba, taken.id);
+    await revokeInvite(otherBcba, fresh1.id);
+
     const curatorMemberships = await withOrg(bcba, (tx) =>
       tx.membership.findMany({ where: { userId: curatorUser.id } }),
     );
     await withOrg(bcba, (tx) => tx.membership.deleteMany({ where: { userId: curatorUser.id } }));
     try {
-      await expect(
-        addMember(otherBcba, { email: curatorUser.email, name: "x", role: "BCBA" }, ORIGIN),
-      ).rejects.toMatchObject({ status: 409, message: MEMBER_EMAIL_TAKEN });
+      const inv = await addMember(otherBcba, { email: curatorUser.email, name: "x", role: "BCBA" }, ORIGIN);
+      expect(inv.link).toBeDefined();
+      // Even if the curator got as far as the authenticator step, the membership is refused.
+      await expect(acceptInvite(linkTokenHash(tokenOf(inv.link)), curatorUser.id)).rejects.toMatchObject({
+        status: 409,
+        message: CURATOR_CANNOT_JOIN,
+      });
+      expect(
+        await withUser(curatorUser.id, (tx) => tx.membership.count({ where: { userId: curatorUser.id } })),
+      ).toBe(0);
+      await revokeInvite(otherBcba, inv.id);
     } finally {
       await withOrg(bcba, (tx) =>
         tx.membership.createMany({

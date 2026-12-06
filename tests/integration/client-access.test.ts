@@ -350,6 +350,20 @@ describe("field sensitivity per role", () => {
     expect(Object.keys(full.answers).length).toBeGreaterThan(0);
   });
 
+  it("client page: nothing derived from intake (prior evaluations, availability) reaches the coordinator", async () => {
+    let bcbaSawIntake = 0;
+    for (const k of ["client1", "client2", "client3"] as const) {
+      const full = await clientDetail(bcba, clientId(k), AS_OF);
+      if (full.uploads.length || full.availability.available != null) bcbaSawIntake++;
+      const c = await clientDetail(coord, clientId(k), AS_OF);
+      expect(c.uploads).toEqual([]);
+      expect(c.availability.available).toBeNull();
+      expect(c.availability.fits).not.toBe(false);
+      expect(c.alerts.some((a) => a.message.startsWith("Availability"))).toBe(false);
+    }
+    expect(bcbaSawIntake).toBeGreaterThan(0);
+  });
+
   it("records: an RBT sees no insurance and no authorization numbers, but can pick an authorization", async () => {
     const r = await clientRecords(rbt, clientId("client1"));
     expect(r.client.payors).toEqual([]);

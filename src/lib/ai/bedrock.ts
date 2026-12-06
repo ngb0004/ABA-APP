@@ -11,6 +11,19 @@ export function bedrockModelId(model: string | undefined): string {
   return /(^|\.)anthropic\./.test(m) ? m : `anthropic.${m}`;
 }
 
+/** An AWS region name (us-east-1, us-gov-west-1); anything else could point the endpoint elsewhere. */
+const AWS_REGION_NAME = /^[a-z]{2}(-[a-z]+)+-\d{1,2}$/;
+
+/**
+ * The AWS Bedrock Mantle endpoint for a region. Always passed to the client explicitly, so an
+ * ANTHROPIC_BEDROCK_MANTLE_BASE_URL in the environment can never redirect calls to another host.
+ */
+export function bedrockMantleBaseUrl(region: string): string {
+  if (!AWS_REGION_NAME.test(region))
+    throw new Error("BEDROCK_REGION or AWS_REGION is not an AWS region name");
+  return `https://bedrock-mantle.${region}.api.aws/anthropic`;
+}
+
 /** The subset of the Mantle client this provider uses (tests pass a fake). */
 export type BedrockMessagesClient = Pick<AnthropicBedrockMantle, "messages">;
 
@@ -52,9 +65,11 @@ export class BedrockProvider implements LlmProvider {
   constructor(model: string | undefined, opts: BedrockProviderOptions) {
     const region = opts.region?.trim();
     if (!region) throw new Error("BedrockProvider needs BEDROCK_REGION or AWS_REGION");
+    const baseURL = bedrockMantleBaseUrl(region);
     this.model = bedrockModelId(model);
-    // apiKey: null skips AWS_BEARER_TOKEN_BEDROCK, so requests are SigV4-signed with the role's credentials.
-    this.client = opts.client ?? new AnthropicBedrockMantle({ awsRegion: region, apiKey: null });
+    // apiKey: null skips AWS_BEARER_TOKEN_BEDROCK, so requests are SigV4-signed with the role's
+    // credentials; baseURL is explicit, so the SDK's base-URL environment override is ignored.
+    this.client = opts.client ?? new AnthropicBedrockMantle({ awsRegion: region, baseURL, apiKey: null });
   }
 
   async complete(req: LlmRequest): Promise<LlmResponse> {

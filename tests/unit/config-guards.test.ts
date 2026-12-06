@@ -36,10 +36,16 @@ describe("startup configuration checks", () => {
     const prod = {
       ...base,
       DEPLOYMENT: "production" as const,
+      LLM_PROVIDER: "bedrock" as const,
+      AWS_REGION: "us-east-1",
       SESSION_SECRET: STRONG,
       APP_URL: "https://app.example.test",
     };
     expect(configProblems({ ...prod, DATABASE_URL: TLS_URL })).toEqual([]);
+    // Production runs only on Bedrock: the mock's canned drafts never reach a real plan.
+    expect(configProblems({ ...prod, DATABASE_URL: TLS_URL, LLM_PROVIDER: "mock" }).join(" ")).toMatch(
+      /LLM_PROVIDER=bedrock/,
+    );
     const all = configProblems({ ...prod, DEMO_MODE: "true", LLM_PROVIDER: "anthropic" });
     expect(all.join(" ")).toMatch(/DEMO_MODE/);
     expect(all.join(" ")).toMatch(/Bedrock/);
@@ -50,6 +56,8 @@ describe("startup configuration checks", () => {
     const prod = {
       ...base,
       DEPLOYMENT: "production" as const,
+      LLM_PROVIDER: "bedrock" as const,
+      AWS_REGION: "us-east-1",
       SESSION_SECRET: STRONG,
       DATABASE_URL: TLS_URL,
     };

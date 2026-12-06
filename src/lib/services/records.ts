@@ -115,14 +115,7 @@ export const CPT_PROVIDER_ROLES: Record<
   "0373T": ["BCBA", "BCaBA", "RBT"],
 };
 // Team members (invites, roles, removal, sign-in reset) live in ./members.
-export {
-  addMember,
-  changeMemberRole,
-  MEMBER_EMAIL_TAKEN,
-  MEMBER_ROLES,
-  NewMemberSchema,
-  removeMember,
-} from "./members";
+export { addMember, changeMemberRole, MEMBER_ROLES, NewMemberSchema, removeMember } from "./members";
 
 const Guardian = z.object({
   name: Text(80),

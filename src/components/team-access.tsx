@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { send } from "./actions";
 import { RecordForm, type FieldSpec } from "./record-form";
 import { RowMenu } from "./row-menu";
@@ -36,7 +36,8 @@ function Modal(props: { title: string; onClose: () => void; children: ReactNode;
  * production the server never returns it and the person gets it by email.
  */
 function OneTimeLink(props: { link: string; kind: "invite" | "recovery"; who: string; hours?: number }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
+  const input = useRef<HTMLInputElement>(null);
   const what = props.kind === "invite" ? "invite link" : "sign-in link";
   return (
     <div data-testid="one-time-link">
@@ -46,6 +47,7 @@ function OneTimeLink(props: { link: string; kind: "invite" | "recovery"; who: st
         again.
       </p>
       <input
+        ref={input}
         readOnly
         value={props.link}
         aria-label={`${props.kind === "invite" ? "Invite" : "Sign-in"} link for ${props.who}`}
@@ -59,15 +61,24 @@ function OneTimeLink(props: { link: string; kind: "invite" | "recovery"; who: st
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(props.link);
-              setCopied(true);
+              setCopied("yes");
             } catch {
-              setCopied(false);
+              // No clipboard (a plain-http site, or permission denied): select the link to copy by hand.
+              setCopied("failed");
+              input.current?.focus();
+              input.current?.select();
             }
           }}
         >
-          {copied ? "Copied" : `Copy ${what}`}
+          {copied === "yes" ? "Copied" : `Copy ${what}`}
         </button>
       </div>
+      {copied === "failed" && (
+        <p className="error" role="alert" data-testid="copy-failed">
+          Couldn&apos;t copy. The link above is selected: copy it yourself (Ctrl+C, or ⌘C on a Mac) before you
+          close this.
+        </p>
+      )}
       <p className="muted">
         In production the link is emailed to the person and is never shown to you, so no one at the practice
         ever holds a working sign-in for someone else.

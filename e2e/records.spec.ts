@@ -329,6 +329,16 @@ test("goal data entry by an RBT, and practice settings and team by a BCBA", asyn
   await expect(dialog.getByRole("button", { name: "Copy invite link" })).toBeVisible();
   const inviteLink = await dialog.getByTestId("link-value").inputValue();
   expect(inviteLink).toMatch(/\/invite\/[A-Za-z0-9_-]{43}$/);
+  // Where the clipboard is unavailable (a plain-http site), the admin is told and the link selected.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error("denied")) },
+    });
+  });
+  await dialog.getByRole("button", { name: "Copy invite link" }).click();
+  await expect(dialog.getByTestId("copy-failed")).toContainText("Couldn't copy");
+  await expect(dialog.getByTestId("link-value")).toBeFocused();
   await dialog.getByRole("button", { name: "Close" }).click();
   const invited = page.locator('[data-invite="echo.newhire@sample-practice.test"]');
   await expect(invited).toContainText("invited");

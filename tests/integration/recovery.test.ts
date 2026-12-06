@@ -4,13 +4,20 @@ import { describeLink, startFromLink } from "@/lib/auth/link-signin";
 import { NO_PASSWORD } from "@/lib/auth/local";
 import {
   confirmMfaEnrollment,
+  createPreMfaSession,
   getSessionByToken,
   loginWithPassword,
   startMfaEnrollment,
 } from "@/lib/auth/session";
 import { db, withOrg } from "@/lib/db";
-import { clearOutbox, outbox } from "@/lib/email";
-import { removeMember, resetMemberSignIn, STEP_UP_FAILED, unlockMember } from "@/lib/services/members";
+import { clearOutbox, outbox, setEmailProvider, SesProvider } from "@/lib/email";
+import {
+  EMAIL_NOT_SET_UP,
+  removeMember,
+  resetMemberSignIn,
+  STEP_UP_FAILED,
+  unlockMember,
+} from "@/lib/services/members";
 import { operatorRecovery, OperatorRecoveryError, parseRecoverArgs } from "@/lib/services/recovery";
 import { practiceSettings } from "@/lib/services/records";
 import { ctxAs, userOf } from "../helpers/ctx";
@@ -110,6 +117,53 @@ describe("practice path: a BCBA resets another member's sign-in", () => {
     await removeMember(bcba, m.id);
   });
 
+  it("a reset whose email fails changes nothing: credentials, sessions and the link all roll back", async () => {
+    const email = "no.ses.reset@sample-practice.test";
+    const m = await joinedMember(bcba, email, "No SES Reset", "RBT");
+    const pre = await loginWithPassword(email, JOIN_PASSWORD);
+    const before = await db().user.findUniqueOrThrow({ where: { id: m.userId } });
+    setEmailProvider(new SesProvider());
+    try {
+      await expect(resetMemberSignIn(bcba, m.id, { code: await stepUp() }, ORIGIN)).rejects.toMatchObject({
+        status: 503,
+        message: EMAIL_NOT_SET_UP,
+      });
+    } finally {
+      setEmailProvider(null);
+    }
+    const after = await db().user.findUniqueOrThrow({ where: { id: m.userId } });
+    expect(after).toMatchObject({
+      passwordHash: before.passwordHash,
+      totpSecret: before.totpSecret,
+      mfaEnabled: true,
+    });
+    expect(await getSessionByToken(m.sessionToken)).not.toBeNull();
+    expect(await getSessionByToken(pre!.token, { allowUnverified: true })).not.toBeNull();
+    expect(
+      await withOrg(bcba, (tx) => tx.accountLink.count({ where: { userId: m.userId, kind: "recovery" } })),
+    ).toBe(0);
+    await removeMember(bcba, m.id);
+  });
+
+  it("a sign-in begun before a reset can never enroll a new authenticator", async () => {
+    const email = "stalled.at.code@sample-practice.test";
+    const m = await joinedMember(bcba, email, "Stalled", "RBT");
+    await resetMemberSignIn(bcba, m.id, { code: await stepUp() }, ORIGIN);
+    // Even a pre-MFA session that somehow outlived the reset (a race with the old password).
+    const token = await createPreMfaSession(m.userId);
+    expect(await startMfaEnrollment(token)).toBeNull();
+    expect(await getSessionByToken(token, { allowUnverified: true })).toBeNull();
+    const again = await createPreMfaSession(m.userId);
+    await db().authSession.updateMany({
+      where: { userId: m.userId },
+      data: { pendingTotpSecret: authenticator.generateSecret() },
+    });
+    expect(await confirmMfaEnrollment(again, "123456")).toBeNull();
+    expect(await getSessionByToken(again, { allowUnverified: true })).toBeNull();
+    expect((await db().user.findUniqueOrThrow({ where: { id: m.userId } })).mfaEnabled).toBe(false);
+    await removeMember(bcba, m.id);
+  });
+
   it("a BCBA cannot reset their own sign-in, a non-BCBA cannot reset anyone, and the only BCBA cannot be reset", async () => {
     const mine = (await practiceSettings(bcba)).members.find((x) => x.userId === bcba.userId)!;
     await expect(resetMemberSignIn(bcba, mine.id, { code: await stepUp() }, ORIGIN)).rejects.toMatchObject({
@@ -153,6 +207,18 @@ describe("practice path: a BCBA resets another member's sign-in", () => {
     await expect(startFromLink(tokenOf(r.link), "recovery", NEW_PASSWORD)).rejects.toMatchObject({
       status: 410,
     });
+  });
+
+  it("a BCBA cannot unlock their own sign-in (it would reset the step-up code limit)", async () => {
+    const mine = (await practiceSettings(bcba)).members.find((x) => x.userId === bcba.userId)!;
+    await db().user.update({
+      where: { id: bcba.userId },
+      data: { lockedUntil: new Date(Date.now() + 60 * 60_000), lockoutCount: 1, failedLoginCount: 5 },
+    });
+    await expect(unlockMember(bcba, mine.id)).rejects.toMatchObject({ status: 409 });
+    const u = await db().user.findUniqueOrThrow({ where: { id: bcba.userId } });
+    expect(u.lockedUntil).not.toBeNull();
+    expect(u.lockoutCount).toBe(1);
   });
 
   it("unlocks a locked-out member early, audited", async () => {

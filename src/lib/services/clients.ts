@@ -126,8 +126,11 @@ export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
       : [];
     const intake = client.intakes[0] ?? null;
     const rawAnswers = (full.intakes[0]?.answers ?? {}) as IntakeAnswers;
+    // Everything derived from intake (prior evaluations, availability, safety) follows the intake
+    // group too: a role without it sees none of the parent's answers, raw or derived.
+    const intakeSeen: IntakeAnswers = see.intake ? rawAnswers : {};
     const answers = redactRestricted(
-      see.intake ? rawAnswers : {},
+      intakeSeen,
       (k) => FIELD_BY_ID.get(k)?.sensitivity ?? "normal",
       ctx.role,
     ) as IntakeAnswers;
@@ -208,8 +211,8 @@ export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
     }
     if (!inactive && see.payor)
       for (const f of payorScope) alerts.push({ level: "warn", message: f.message });
-    const fit = availabilityFit(rawAnswers, auth?.recommendedHoursPerWeek);
-    if (fit.fits === false && !inactive)
+    const fit = availabilityFit(intakeSeen, auth?.recommendedHoursPerWeek);
+    if (fit.fits === false && !inactive && see.intake)
       alerts.push({
         level: "warn",
         message: `Availability (${fit.available} h/week) does not fit recommended hours (${fit.recommended} h/week)`,
@@ -252,7 +255,7 @@ export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
       alerts,
       events: see.payor ? events : [],
       safety: see.intake ? safetyFlags(rawAnswers) : [],
-      uploads: priorEvaluationChecklist(rawAnswers, client.attachments),
+      uploads: priorEvaluationChecklist(intakeSeen, client.attachments),
       signers: canSeeRestricted(ctx.role) ? allowedSigners(rawAnswers, client.guardians as never) : null,
       availability: fit,
     };

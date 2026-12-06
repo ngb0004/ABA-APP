@@ -138,7 +138,7 @@ describe("client record export", () => {
     const client = org.clients.find((c) => c.key === "client1")!;
     const since = new Date(Date.now() - 1000);
 
-    // An approved section, and two exported packet PDFs on record (one whose file is gone).
+    // An approved section, and exported packet PDFs on record (one whose file is gone), each twice.
     const plan = await createPlan(bcba, cid, "reauth");
     await editSection(bcba, plan.id, "client_information", "Record export check for [Client].", AS_OF);
     const items = (await planView(bcba, plan.id, AS_OF)).sections.find(
@@ -155,6 +155,9 @@ describe("client record export", () => {
       tx.packetExport.createMany({
         data: [
           { orgId: org.id, planId: plan.id, sha256: fakeSha, kind: "packet", byteSize: fakePdf.length },
+          // The same bytes exported twice (a double click): one file in the archive, not an error.
+          { orgId: org.id, planId: plan.id, sha256: fakeSha, kind: "packet", byteSize: fakePdf.length },
+          { orgId: org.id, planId: plan.id, sha256: "f".repeat(64), kind: "packet", byteSize: 1 },
           { orgId: org.id, planId: plan.id, sha256: "f".repeat(64), kind: "packet", byteSize: 1 },
         ],
       }),
@@ -166,7 +169,48 @@ describe("client record export", () => {
       { requestedBy: "Requesting Guardian", requesterRelation: "guardian", requestedOn: AS_OF },
       AS_OF,
     );
-    const out = await produceRecordExport(bcba, cid, { requestId: req.id }, AS_OF);
+    // Every goal program field and every intake answer is on record, even one no longer asked.
+    const goal = await withOrg(bcba, (tx) =>
+      tx.goal.findFirstOrThrow({ where: { clientId: cid }, orderBy: { ordinal: "asc" } }),
+    );
+    const intake = await withOrg(bcba, (tx) => tx.intake.findFirstOrThrow({ where: { clientId: cid } }));
+    let out: Awaited<ReturnType<typeof produceRecordExport>>;
+    try {
+      await withOrg(bcba, async (tx) => {
+        await tx.goal.update({
+          where: { id: goal.id },
+          data: {
+            teachingProcedure: "Record teaching procedure check",
+            barriers: "Record barriers check",
+            settings: ["home", "clinic"],
+            generalization: "Record generalization check",
+          },
+        });
+        await tx.intake.update({
+          where: { id: intake.id },
+          data: {
+            answers: {
+              ...(intake.answers as object),
+              retired_question: { value: "Record retired answer check" },
+            },
+          },
+        });
+      });
+      out = await produceRecordExport(bcba, cid, { requestId: req.id }, AS_OF);
+    } finally {
+      await withOrg(bcba, async (tx) => {
+        await tx.goal.update({
+          where: { id: goal.id },
+          data: {
+            teachingProcedure: goal.teachingProcedure,
+            barriers: goal.barriers,
+            settings: goal.settings as string[],
+            generalization: goal.generalization,
+          },
+        });
+        await tx.intake.update({ where: { id: intake.id }, data: { answers: intake.answers as object } });
+      });
+    }
     expect(out.sha256).toBe(sha256(out.zip));
     const files = readZip(out.zip);
     const packetName = `packets/plan-${plan.id.slice(0, 8)}-packet-${fakeSha.slice(0, 12)}.pdf`;
@@ -221,6 +265,14 @@ describe("client record export", () => {
     expect(text).toContain("Joint legal custody");
     expect(text).toContain(`Record export check for ${client.preferredName ?? client.firstName}.`);
     expect(text).toMatch(/Sessions \(\d+\)/);
+    for (const t of [
+      "Record teaching procedure check",
+      "Record barriers check",
+      "home; clinic",
+      "Record generalization check",
+      "Record retired answer check",
+    ])
+      expect(text.replace(/\s+/g, " ")).toContain(t);
 
     // Stored, and audited as a disclosure with hashes only.
     const row = (await auditsSince("disclosure:record_export", cid, since)).at(-1)!;

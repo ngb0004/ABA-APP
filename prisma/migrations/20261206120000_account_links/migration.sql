@@ -53,5 +53,11 @@ ALTER TABLE "auth_session" ADD COLUMN "pendingInviteHash" TEXT;
 
 -- Admin-chosen temporary passwords are gone (invite links replace them). Any account still on one
 -- loses it: the person gets a recovery link from their practice instead.
-UPDATE "user" SET "passwordHash" = '!unset' WHERE "mustChangePassword";
+-- Their sign-ins end too: a session opened with the temporary password (by whoever saw it) must not
+-- go on to enroll an authenticator and become a full session. Any authenticator set up under the
+-- temporary password goes as well; they set both again from the recovery link.
+DELETE FROM "auth_session" WHERE "userId" IN (SELECT "id" FROM "user" WHERE "mustChangePassword");
+UPDATE "user"
+   SET "passwordHash" = '!unset', "totpSecret" = NULL, "mfaEnabled" = false, "lastTotpStep" = NULL
+ WHERE "mustChangePassword";
 ALTER TABLE "user" DROP COLUMN "mustChangePassword";
