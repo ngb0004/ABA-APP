@@ -9,6 +9,8 @@ import { RuleSource, Status } from "@/components/status";
 import { toDay } from "@/lib/dates";
 import { can } from "@/lib/permissions";
 import { clientDetail, practiceTimeZone } from "@/lib/services/clients";
+import { recordAccessView } from "@/lib/services/record-export";
+import { RecordAccessPanel, RELATION_LABELS } from "@/components/record-access";
 import { dayInZone } from "@/lib/time-format";
 import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 
@@ -27,6 +29,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const pct = (n: number | null) => (n === null ? "n/a" : `${Math.round(n * 100)}%`);
   // "Today" for the inactive date: the pinned demo date, else today in the practice's time zone.
   const today = process.env.APP_AS_OF ?? dayInZone(new Date(), timeZone);
+  // Right of access (BCBA only): open requests show their due date until delivered.
+  const access = can(ctx.role, "record:export") ? await recordAccessView(ctx, id, asOfToday()) : null;
+  const openRequests = (access?.requests ?? [])
+    .filter((r) => !r.deliveredOn)
+    .map((r) => ({
+      id: r.id,
+      label: `${r.requestedBy} (${RELATION_LABELS[r.requesterRelation]}), requested ${r.requestedOn}, due ${r.dueOn}`,
+    }));
   return (
     <>
       <div className="page-head">
@@ -35,7 +45,12 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           {d.inactive && <span className="badge na">inactive</span>}
         </h1>
         {can(ctx.role, "client:status") && (
-          <ClientStatusMenu clientId={id} inactive={d.inactive} today={today} />
+          <ClientStatusMenu
+            clientId={id}
+            inactive={d.inactive}
+            today={today}
+            recordExport={access ? { openRequests } : undefined}
+          />
         )}
       </div>
       <InactiveBanner client={c} />
@@ -64,6 +79,19 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           </Link>
         )}
       </div>
+
+      {access && (access.requests.length > 0 || access.exports.length > 0) && (
+        <RecordAccessPanel
+          clientId={id}
+          today={today}
+          requests={access.requests}
+          exports={access.exports.map((e) => ({
+            id: e.id,
+            sha256: e.sha256,
+            createdAt: dayInZone(e.createdAt, timeZone),
+          }))}
+        />
+      )}
 
       {d.alerts.length > 0 && (
         <div className="panel">

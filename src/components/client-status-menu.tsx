@@ -10,21 +10,45 @@ import {
   INACTIVE_STILL_EDITABLE,
 } from "@/lib/client-status";
 import { send } from "./actions";
+import { RecordExportForm, type OpenRequest } from "./record-access";
 import { RowMenu } from "./row-menu";
 
 const errorText = (data: Record<string, unknown>, fallback: string) =>
   [String(data.error ?? fallback), ...((data.issues as string[] | undefined) ?? [])].join("\n");
 
 /**
- * The client page's one ⋯ menu: "Mark inactive…" or "Reactivate". BCBA only (the page shows it only
- * to roles that may change the status; the API re-checks).
+ * The client page's one ⋯ menu: "Mark inactive…" or "Reactivate", and "Client record export…".
+ * BCBA only (the page shows it only to roles that may change the status; the API re-checks).
  */
-export function ClientStatusMenu(props: { clientId: string; inactive: boolean; today: string }) {
+export function ClientStatusMenu(props: {
+  clientId: string;
+  inactive: boolean;
+  today: string;
+  /** Present when the viewer may produce the right-of-access export (inactive clients too). */
+  recordExport?: { openRequests: OpenRequest[] };
+}) {
+  const recordExport = props.recordExport;
   return (
     <RowMenu
       name="client"
       testId="client-menu"
       actions={[
+        ...(recordExport
+          ? [
+              {
+                label: "Client record export…",
+                title: "Client record export",
+                content: (close: () => void) => (
+                  <RecordExportForm
+                    clientId={props.clientId}
+                    today={props.today}
+                    openRequests={recordExport.openRequests}
+                    onDone={close}
+                  />
+                ),
+              },
+            ]
+          : []),
         props.inactive
           ? {
               label: "Reactivate",

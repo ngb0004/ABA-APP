@@ -207,10 +207,10 @@ describe("frozen approvals", () => {
         tx.packet.update({ where: { planId: plan.id }, data: { pdfSha256: "0".repeat(64) } }),
       ),
     ).rejects.toThrow(/submitted packet/);
-    // Export versions are append-only for the app's database role.
-    await expect(
-      withOrg(bcba, (tx) => tx.packetExport.deleteMany({ where: { planId: plan.id } })),
-    ).rejects.toThrow();
+    // Export versions are append-only for every person's session: a delete removes nothing.
+    const removed = await withOrg(bcba, (tx) => tx.packetExport.deleteMany({ where: { planId: plan.id } }));
+    expect(removed.count).toBe(0);
+    expect((await packetView(bcba, plan.id, AS_OF)).exports).toHaveLength(2);
   }, 240_000);
 
   it("reopening a section drops its frozen values; an inactive client's unapproved plan cannot be exported", async () => {

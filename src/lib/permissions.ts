@@ -49,6 +49,11 @@ export const ACTIONS = [
   /** Practice settings and team members. */
   "org:manage",
   "export:pdf",
+  /**
+   * Right of access (45 CFR 164.524): log a family's request for a copy of the record and produce the
+   * client record export. BCBA only: it discloses everything, restricted history included.
+   */
+  "record:export",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

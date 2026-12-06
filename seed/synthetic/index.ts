@@ -21,6 +21,10 @@ const d = (day: Day) => new Date(`${day}T00:00:00Z`);
 /** Org-scoped tables in delete order (children first). */
 const ORG_TABLES = [
   "client_assignment",
+  // Append-only for every person's session; the seed's system context may clear them.
+  "record_export",
+  "record_request",
+  "packet_export",
   "packet",
   "payor_letter",
   "plan_section_revision",
