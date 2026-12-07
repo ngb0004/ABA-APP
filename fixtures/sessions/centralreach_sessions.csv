@@ -1,0 +1,12 @@
+Client Id,Client,Date of Service,Time Worked From,Time Worked To,Procedure Code,Units,Provider,Provider Credential,Location,Appointment Status,Notes
+SYN-CR-1002,"Testchild, Bravo",10/05/2026,3:30 PM,5:30 PM,97153,8,Riley Sample,RBT,Home,Completed,Fictional note: worked on requests
+SYN-CR-1002,"Testchild, Bravo",10/06/2026,3:30 PM,5:30 PM,97153,8,Morgan Fictional,RBT,Home,Completed,
+SYN-CR-1002,"Testchild, Bravo",10/07/2026,1:00 PM,2:00 PM,97155-HO,4,Avery Sample,BCBA,Home,Completed,
+SYN-CR-1002,"Testchild, Bravo",10/08/2026,3:30 PM,5:30 PM,97153,8,Riley Sample,RBT,Home,Cancelled,
+SYN-CR-1002,"Testchild, Bravo",10/09/2026,4:00 PM,5:00 PM,97156,4,Avery Sample,BCBA,Telehealth,Converted,
+SYN-CR-1003,"Testchild, Charlie",10/05/2026,8:00 AM,10:00 AM,97153,8,Morgan Fictional,RBT,Clinic,Completed,
+SYN-CR-1003,"Testchild, Charlie",10/06/2026,8:00 AM,10:00 AM,97153,6,Morgan Fictional,RBT,Clinic,Completed,
+SYN-CR-1003,"Testchild, Charlie",10/05/2026,8:00 AM,10:00 AM,97153,8,Morgan Fictional,RBT,Clinic,Completed,
+SYN-CR-1099,"Unknownchild, Echo",10/07/2026,9:00 AM,11:00 AM,97153,8,Riley Sample,RBT,Home,Completed,
+SYN-CR-1003,"Testchild, Charlie",10/07/2026,9:00 AM,10:00 AM,97158,4,Avery Sample,BCBA,Clinic,Completed,
+SYN-CR-1003,"Testchild, Charlie",10/08/2026,8:00 AM,10:00 AM,97153,8,Morgan Fictional,RBT,Clinic,No Show,

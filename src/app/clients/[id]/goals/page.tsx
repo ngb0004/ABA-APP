@@ -254,6 +254,7 @@ export default async function GoalsPage({ params }: { params: Promise<{ id: stri
                 ]}
                 submitLabel="Add data point"
                 testId={`data-form-${g.ordinal}`}
+                resetAfterSave={{ keep: ["date"] }}
               />
               <table>
                 <tbody>

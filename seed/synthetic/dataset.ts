@@ -378,7 +378,7 @@ export const DEMO_PASSWORD = "synthetic-demo-only";
  * 7: the assessmentDueDays practice setting (30) replaces reassessmentLeadDays (45).
  * 8: care teams (client assignments) and a synthetic BCaBA.
  * 9: plans and admins: the BCBAs are admins, and a third practice on the Solo plan; Bravo's
- *    ABLLS-R administration item by item; session imports.
+ *    ABLLS-R administration item by item.
  */
 export const SEED_VERSION = 9;
 

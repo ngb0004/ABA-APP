@@ -80,8 +80,8 @@ export default async function AssessmentImportPage({ params }: { params: Promise
           recorded={recorded}
           phiDetected={imp.phiDetected}
           layoutVerified={abllsLayout().verified}
-          canConfirm={can(ctx.role, "assessment:confirm")}
-          canDiscard={can(ctx.role, "assessment:write")}
+          canConfirm={can(ctx, "assessment:confirm")}
+          canDiscard={can(ctx, "assessment:write")}
           today={asOfToday()}
         />
       ) : (

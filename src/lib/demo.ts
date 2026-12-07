@@ -37,7 +37,27 @@ export const DEMO_SAMPLES = {
     "ablls_r_grid.pdf",
     "ablls_r_grid.png",
   ],
+  /**
+   * Session exports in the layouts of other systems (scripts/build-session-import-fixtures.ts), for
+   * the fictional clients of the sample practice. Their dates are written for SESSION_SAMPLE_AS_OF.
+   */
+  sessions: ["centralreach_sessions.csv", "catalyst_sessions.csv", "generic_sessions.xlsx"],
 } as const;
+
+/**
+ * The dataset date the session sample files are written for. On import, a sample's dates move by the
+ * days between this and the app's "today", so they fall inside the seeded authorizations wherever the
+ * synthetic practice was seeded (src/lib/services/session-imports.ts). Real files are never moved.
+ */
+export const SESSION_SAMPLE_AS_OF = "2026-10-29";
+
+let sessionSampleHashes: Set<string> | null = null;
+/** Is this file one of the bundled session sample files (by content hash)? */
+export function isSessionSample(data: Buffer): boolean {
+  if (!sampleFilesAllowed()) return false;
+  sessionSampleHashes ??= new Set(DEMO_SAMPLES.sessions.map((n) => sha256(sampleFile("sessions", n))));
+  return sessionSampleHashes.has(sha256(data));
+}
 
 /** The assessment type (and module) each sample file holds, so the picker can offer the right ones. */
 export const ASSESSMENT_SAMPLE_TYPES: Record<(typeof DEMO_SAMPLES.assessments)[number], string> = {

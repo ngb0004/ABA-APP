@@ -21,6 +21,11 @@ export const ACTIONS = [
   /** Open a treatment plan. RBTs work from the Goals page instead (minimum necessary). */
   "plan:read",
   "data:enter",
+  /**
+   * Import sessions from a practice-management or data-collection export (one client's or the whole
+   * practice's), and undo an import. The BCBA and the auth coordinator (both see every client).
+   */
+  "session:import",
   "intake:write",
   "vbmapp:import",
   "vbmapp:confirm",
@@ -89,6 +94,7 @@ export const PERMISSIONS: Record<Role, readonly Action[]> = {
   AUTH_COORDINATOR: [
     "client:read",
     "plan:read",
+    "session:import",
     "document:manage",
     "insurance:manage",
     "packet:manage",
