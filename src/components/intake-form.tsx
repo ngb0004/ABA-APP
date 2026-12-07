@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BLOCKS, DAYS, type IntakeAnswers, type IntakeField } from "@/lib/intake/schema";
-import { IntakeAutosave, intakePayload, type IntakeAutosaveState } from "@/lib/intake/autosave";
+import { applySaved, IntakeAutosave, intakePayload, type IntakeAutosaveState } from "@/lib/intake/autosave";
 import { send } from "./actions";
 import { formatClock } from "@/lib/time-format";
 
@@ -36,6 +36,12 @@ export function IntakeForm({
   const fieldIds = fields.map((f) => f.id);
   const fieldIdsRef = useRef(fieldIds);
   fieldIdsRef.current = fieldIds;
+  /**
+   * What the server is known to hold: the answers the page opened with, then each save that worked.
+   * Saves send only what differs from it, so a stale page never erases answers saved elsewhere.
+   */
+  const baseRef = useRef<Record<string, unknown>>({ ...initial });
+  const changes = (a: Record<string, Answer>) => intakePayload(fieldIdsRef.current, a, baseRef.current);
   const [queue] = useState(
     () =>
       new IntakeAutosave({
@@ -51,6 +57,7 @@ export function IntakeForm({
             string,
             unknown
           >;
+          if (res.ok) baseRef.current = applySaved(baseRef.current, payload);
           return res.ok
             ? { ok: true, issues: Array.isArray(data.issues) ? data.issues.map(String) : [] }
             : { ok: false, error: String(data.error ?? "Could not save") };
@@ -61,7 +68,7 @@ export function IntakeForm({
   const touched = useRef(false);
   useEffect(() => {
     if (!touched.current) return;
-    queue.change(intakePayload(fieldIdsRef.current, answers));
+    queue.change(changes(answers));
   }, [answers, queue]);
   useEffect(() => {
     // Leaving with unsaved answers: warn first (closing the tab, reloading, or a link in the app),
@@ -103,7 +110,7 @@ export function IntakeForm({
 
   async function saveDraft() {
     setMsg(null);
-    queue.change(intakePayload(fieldIds, answers));
+    queue.change(changes(answers));
     const ok = await queue.flush();
     const s = queue.getState();
     setMsg(
@@ -119,10 +126,11 @@ export function IntakeForm({
   async function submit() {
     setMsg(null);
     // Save the draft first, so a Submit refused for missing answers loses nothing typed.
-    queue.change(intakePayload(fieldIds, answers));
+    queue.change(changes(answers));
     await queue.flush();
+    // Only what is still unsaved (normally nothing): the server checks the answers it holds.
     const r = await send(`/api/clients/${clientId}/intake`, "PUT", {
-      answers: intakePayload(fieldIds, answers),
+      answers: changes(answers),
       submit: true,
     });
     setMsg(

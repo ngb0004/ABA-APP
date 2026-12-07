@@ -53,11 +53,23 @@ function realDay(y: number, m: number, d: number): Day | null {
 }
 
 /**
+ * A date with a time and a time zone (Z or an offset such as +00:00 or -0500). Exactly midnight UTC
+ * ("2026-09-14T00:00:00Z") is how many systems write a date with no time, so it stays a plain date.
+ */
+export function hasZoneOffset(raw: string): boolean {
+  if (/[T ]00:00(?::00(?:\.0+)?)?\s*(?:Z|[+-]00(?::?00)?)$/i.test(raw.trim())) return false;
+  return /\d[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|UTC|GMT|[+-]\d{2}(?::?\d{2})?)$/i.test(raw.trim());
+}
+
+/**
  * A date of service: ISO (2026-09-14, with or without a time), US month/day/year (9/14/2026,
  * 9/14/26), "Sep 14, 2026", or "14-Sep-2026". Day/month/year is not guessed: 13/01/2026 is refused.
  */
 export function parseDay(raw: string): Day | null {
   const v = raw.trim();
+  // A timestamp with a time zone ("…T01:30:00Z", "…+00:00") is an instant, not a day of service:
+  // its calendar date can be the next day in the practice's time zone. Refused, never shifted.
+  if (hasZoneOffset(v)) return null;
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(v);
   if (m) return realDay(+m[1]!, +m[2]!, +m[3]!);
   m = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})(?:\s.*)?$/.exec(v);

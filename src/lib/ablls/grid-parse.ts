@@ -23,6 +23,7 @@ import { normalizeLabel } from "../assessments/catalog";
 import { splitCells, parseDay, type Line } from "../assessments/extract/lines";
 import { DATE_LABEL, type Confidence, type ImportFlag } from "../assessments/extract/match";
 import { detectPhi, type PhiFound } from "../assessments/extract/phi";
+import { HttpError } from "../log";
 import { parseItemCode, sectionOf, type AbllsLayout } from "./layout";
 
 /** One located piece of text (or one shaded box) in a file. */
@@ -225,6 +226,24 @@ export function parseAbllsGrid(args: {
   if (codes.length < MIN_GRID_CODES) return null;
   const codeToks = new Set(codes.map((c) => c.tok));
 
+  // The whole grid again on another sheet or page (a workbook with one sheet per administration):
+  // the item codes would collide, and only the first sheet could be read. Refused with a plain
+  // message instead of reading one administration and dropping the others.
+  const firstGroup = new Map<string, string>();
+  const elsewhere = new Map<string, number>();
+  for (const c of codes) {
+    const g = firstGroup.get(c.code);
+    if (g === undefined) firstGroup.set(c.code, c.tok.group);
+    else if (g !== c.tok.group) elsewhere.set(c.tok.group, (elsewhere.get(c.tok.group) ?? 0) + 1);
+  }
+  if ([...elsewhere.values()].some((n) => n >= MIN_GRID_CODES)) {
+    const what = source === "spreadsheet" ? "sheet" : source === "pdf" ? "page" : "picture";
+    throw new HttpError(
+      422,
+      `This file has the ABLLS-R grid on more than one ${what}, which usually means one ${what} per administration. Only one administration can be read from a file: save each ${what} as its own file and upload them one at a time (each is its own assessment), or enter the scores by hand.`,
+    );
+  }
+
   // Each code's row slots: tokens to its right on the same row, before the next code.
   const slots = new Map<(typeof codes)[number], GridToken[]>();
   for (const c of codes) {
@@ -275,11 +294,17 @@ export function parseAbllsGrid(args: {
     const xs = new Map<string, number[]>();
     for (const [c, ts] of slots) {
       const k = `${c.tok.group}|${c.letter}`;
-      for (const t of ts) if (scoreLike(t)) xs.set(k, [...(xs.get(k) ?? []), t.x]);
+      // "N/A" is a note on an item, not a score column: a stray one beside a score must not make
+      // its section look like it has an extra administration.
+      for (const t of ts) if (scoreLike(t) && !isNa(t.text)) xs.set(k, [...(xs.get(k) ?? []), t.x]);
     }
     for (const [k, v] of xs) colStarts.set(k, columns(v, tol.col));
   }
-  const columnCount = Math.max(0, ...[...colStarts.values()].map((s) => s.length));
+  // How many score columns the grid has: what most sections have (ties go to more columns). A
+  // section that differs is decided on its own (left blank and flagged), never the whole grid.
+  const tally = new Map<number, number>();
+  for (const s of colStarts.values()) tally.set(s.length, (tally.get(s.length) ?? 0) + 1);
+  const columnCount = [...tally].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0;
 
   // Shading: colors in order of the key, else of first appearance.
   const keyColors = keyRows.map((r) => r.color).filter((c): c is string => !!c);

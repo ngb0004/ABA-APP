@@ -43,7 +43,7 @@ export default async function ClientImportSessionsPage({ params }: { params: Pro
       )}
       <div className="panel">
         <h2 style={{ marginTop: 0 }}>Imports with {name}&apos;s sessions</h2>
-        <SessionImportHistory rows={history} testId="import-history" />
+        <SessionImportHistory rows={history} testId="import-history" clientName={name} />
       </div>
     </>
   );

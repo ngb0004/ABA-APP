@@ -9,6 +9,7 @@ import {
   sessionImports,
   undoSessionImport,
 } from "@/lib/services/session-imports";
+import { instantDay } from "@/lib/clock";
 import { AS_OF, dataset } from "../helpers/synthetic-eval";
 import { clientId, ctxAs, org } from "../helpers/ctx";
 
@@ -217,6 +218,39 @@ describe("session import: commit and undo", () => {
     expect(history.find((h) => h.id === id)).toMatchObject({ status: "undone", remaining: 0 });
   });
 
+  it("on a client's page a practice-wide import shows that client's sessions, in the practice's days", async () => {
+    const p = await previewSessionImport(bcba, cr, {}, AS_OF);
+    const done = await commitSessionImport(
+      bcba,
+      cr,
+      { mapping: p.mapping, clientMatches, staffMatches },
+      AS_OF,
+    );
+    try {
+      const mine = await withOrg(bcba, (tx) =>
+        tx.serviceSession.count({ where: { importId: done.importId, clientId: c3 } }),
+      );
+      const all = await withOrg(bcba, (tx) =>
+        tx.serviceSession.count({ where: { importId: done.importId } }),
+      );
+      expect(mine).toBeLessThan(all);
+      const [row] = (await sessionImports(bcba, { clientId: c3 })).filter((h) => h.id === done.importId);
+      expect(row).toMatchObject({ scoped: false, remaining: all, clientRemaining: mine });
+      const imp = await withOrg(bcba, (tx) =>
+        tx.sessionImport.findUniqueOrThrow({ where: { id: done.importId } }),
+      );
+      // The day in the practice's zone (US Eastern, the default), not the UTC date.
+      expect(row!.createdDay).toBe(instantDay(imp.createdAt, "America/New_York"));
+      // The practice's own list has no per-client count.
+      const [practiceRow] = (await sessionImports(bcba)).filter((h) => h.id === done.importId);
+      expect(practiceRow!.clientRemaining).toBeNull();
+    } finally {
+      await undoSessionImport(bcba, done.importId);
+    }
+    const [undone] = (await sessionImports(bcba, { clientId: c3 })).filter((h) => h.id === done.importId);
+    expect(undone!.undoneDay).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
   it("from one client's Records page only that client's rows are imported", async () => {
     const p = await previewSessionImport(bcba, cr, { clientId: c2 }, AS_OF);
     const opts = {
@@ -267,6 +301,85 @@ describe("session import: commit and undo", () => {
       sourceRow: 2,
     });
     await undoSessionImport(bcba, done.importId);
+  });
+});
+
+describe("session import: staff, dates and long names", () => {
+  const csv = (rows: string[]) =>
+    ({
+      filename: "export.csv",
+      data: Buffer.from(
+        ["Client,Date of Service,Start Time,End Time,CPT,Staff,Status", ...rows].join("\n") + "\n",
+      ),
+    }) as const;
+
+  it("a named staff member the file gives no role hint for has no suggested role (never guessed by code)", async () => {
+    const p = await previewSessionImport(
+      bcba,
+      csv(["Bravo Testchild,10/20/2026,3:00 PM,5:00 PM,97153,Sam Fictionalperson,Completed"]),
+      {},
+      AS_OF,
+    );
+    expect(p.staff!.map((s) => [s.label, s.suggestion.role])).toEqual([["Sam Fictionalperson", null]]);
+  });
+
+  it("a 97153 row needs a staff code (supervision is counted per technician); other codes don't", async () => {
+    const upload = csv([
+      "Bravo Testchild,10/20/2026,3:00 PM,5:00 PM,97153,Sam Fictionalperson,Completed",
+      "Bravo Testchild,10/21/2026,3:00 PM,4:00 PM,97156,Avery Sample,Completed",
+    ]);
+    const first = await previewSessionImport(bcba, upload, {}, AS_OF);
+    const opts = {
+      mapping: first.mapping,
+      clientMatches: { [first.clients![0]!.key]: c2 },
+      staffMatches: {
+        [nameKey("Sam Fictionalperson")]: { role: "RBT" as const, code: null },
+        [nameKey("Avery Sample")]: { role: "BCBA" as const, code: null },
+      },
+    };
+    const p = await previewSessionImport(bcba, upload, opts, AS_OF);
+    const [direct, parent] = [p.rows!.find((r) => r.row === 2)!, p.rows!.find((r) => r.row === 3)!];
+    expect(direct.status).toBe("error");
+    expect(direct.messages.join(" ")).toMatch(/staff code/);
+    expect(parent.messages.join(" ")).not.toMatch(/staff code/);
+  });
+
+  it("a date written as a UTC timestamp is refused with a plain reason, never moved to the UTC day", async () => {
+    const upload = csv([
+      "Bravo Testchild,2026-10-21T01:30:00Z,9:30 PM,10:30 PM,97156,Avery Sample,Completed",
+    ]);
+    const first = await previewSessionImport(bcba, upload, {}, AS_OF);
+    const p = await previewSessionImport(
+      bcba,
+      upload,
+      {
+        mapping: first.mapping,
+        clientMatches: { [first.clients![0]!.key]: c2 },
+        staffMatches: { [nameKey("Avery Sample")]: { role: "BCBA" as const, code: "BCBA-1" } },
+      },
+      AS_OF,
+    );
+    expect(p.rows![0]).toMatchObject({ status: "error", date: null });
+    expect(p.rows![0]!.messages.join(" ")).toMatch(/another time zone/);
+  });
+
+  it("a very long client name can still be matched (its key is accepted back)", async () => {
+    const long = `${"Bravissimo".repeat(9)} Testchild`;
+    const upload = csv([`${long},10/20/2026,3:00 PM,4:00 PM,97156,Avery Sample,Completed`]);
+    const first = await previewSessionImport(bcba, upload, {}, AS_OF);
+    const key = first.clients![0]!.key;
+    expect(key.length).toBeGreaterThan(80);
+    const p = await previewSessionImport(
+      bcba,
+      upload,
+      {
+        mapping: first.mapping,
+        clientMatches: { [key]: c2 },
+        staffMatches: { [nameKey("Avery Sample")]: { role: "BCBA" as const, code: "BCBA-1" } },
+      },
+      AS_OF,
+    );
+    expect(p.rows![0]!.clientId).toBe(c2);
   });
 });
 

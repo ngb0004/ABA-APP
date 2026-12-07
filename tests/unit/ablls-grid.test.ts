@@ -224,6 +224,49 @@ describe("ABLLS-R grid parser", () => {
     expect(fillKey(undefined)).toBeNull();
   });
 
+  it("a stray N/A in one section never blanks the scores of the other sections", () => {
+    // One administration date; sections A and B scored in one column; B3 has an N/A beside its score.
+    const one = (letter: string): [string, string, string][] =>
+      Array.from({ length: 10 }, (_, i) => [`${letter}${i + 1}`, "1", ""]);
+    const b = one("B");
+    b[2] = ["B3", "?", "N/A"];
+    const t = [tok("Date", 1, 0), tok("2026-03-02", 1, 1), ...rows(one("A")), ...rows(b, 20)];
+    const r = parse(t)!;
+    expect(r.grid.administrations).toHaveLength(1);
+    const cell = (code: string) => r.grid.items.find((i) => i.code === code)!.cells[0]!;
+    for (let i = 1; i <= 10; i++) expect(cell(`A${i}`)).toMatchObject({ value: 1, flag: null });
+    expect(cell("B1")).toMatchObject({ value: 1, flag: null });
+    expect(cell("B3")).toMatchObject({ value: null, flag: "not_applicable" });
+    expect(r.flags.map((f) => f.code)).not.toContain("grid_columns_unclear");
+  });
+
+  it("a section with an extra column is left for hand entry on its own; the rest is read", () => {
+    const one = (letter: string): [string, string, string][] =>
+      Array.from({ length: 10 }, (_, i) => [`${letter}${i + 1}`, "1", ""]);
+    const odd = one("C").map(([c, a]) => [c, a, "2"] as [string, string, string]);
+    const r = parse([...rows(one("A")), ...rows(one("B"), 20), ...rows(odd, 40)])!;
+    expect(r.grid.administrations).toHaveLength(1);
+    const cells = (l: string) => r.grid.items.filter((i) => i.letter === l).map((i) => i.cells[0]!);
+    expect(cells("A").every((c) => c.value === 1)).toBe(true);
+    expect(cells("B").every((c) => c.value === 1)).toBe(true);
+    // Two scores for one administration: blank and flagged, never guessed.
+    expect(cells("C").every((c) => c.value === null && c.flag !== null)).toBe(true);
+  });
+
+  it("refuses a workbook with the grid on several sheets (one per administration), never reading one silently", () => {
+    const sheet = (group: string, v: string) =>
+      rows(Array.from({ length: 19 }, (_, i) => [`A${i + 1}`, v, ""] as [string, string, string])).map(
+        (t) => ({ ...t, group, where: `${group}!${t.where}` }),
+      );
+    expect(() => parse([...sheet("First", "1"), ...sheet("Second", "2")])).toThrow(/more than one sheet/);
+    // Sections split across sheets (no item on two sheets) still read as one grid.
+    const split = [
+      ...rows(tenA).map((t) => ({ ...t, group: "A" })),
+      ...rows(tenA.map(([c, a, b]) => [c.replace("A", "B"), a, b])).map((t) => ({ ...t, group: "B" })),
+    ];
+    expect(parse(split)!.grid.items).toHaveLength(20);
+  });
+
   it("never reads formulas or macros from a workbook: values only", () => {
     const tokens = sheetTokens(fixture("ablls_r_grid.csv"), "csv");
     expect(tokens.some((t) => t.text.startsWith("="))).toBe(false);

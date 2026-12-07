@@ -131,7 +131,8 @@ describe("VB-MAPP import workflow", () => {
     await confirmImport(bcba, first.importId, { stripPhi: true });
     const older = await uploadVbmapp(bcba, cid, "older.xlsx", olderSampleG());
 
-    // The review names what would be replaced, and defaults to a new administration (dates differ).
+    // The review names what would be replaced, and defaults to keeping the one on file: the
+    // workbook's test is older, so it can't be added as the newest administration.
     const review = await importReview(bcba, older.importId);
     expect(review.conflicts).toHaveLength(1);
     expect(review.conflicts[0]).toMatchObject({
@@ -139,8 +140,9 @@ describe("VB-MAPP import workflow", () => {
       existing: { testDate: "2026-10-31", total: 6.5 },
       incoming: { testDate: "2026-08-31", total: 6 },
       sameDate: false,
-      defaultChoice: "new",
+      defaultChoice: "skip",
       newNumber: 2,
+      newAllowed: false,
     });
     expect(review.conflicts[0]!.replaceSummary).toBe(
       "Administration 1 (2026-10-31, total 6.5) will be replaced by the workbook's administration 1 (2026-08-31, total 6).",
@@ -152,24 +154,26 @@ describe("VB-MAPP import workflow", () => {
     expect(err.issues).toEqual([review.conflicts[0]!.replaceSummary]);
     expect((await adminsOf(cid)).map((a) => a.adminNumber)).toEqual([1]);
 
-    // Imported as new: the verified administration on file is kept.
-    const res = await confirmImport(bcba, older.importId, { stripPhi: true, choices: { "1": "new" } });
-    expect(res.placements).toEqual([{ from: 1, to: 2, replaced: false }]);
+    // An older test is never numbered above a newer one (plans read the highest number as current).
+    await expect(
+      confirmImport(bcba, older.importId, { stripPhi: true, choices: { "1": "new" } }),
+    ).rejects.toMatchObject({ status: 409, message: /not dated after every administration on file/ });
+    expect((await adminsOf(cid)).map((a) => a.adminNumber)).toEqual([1]);
+
+    // Kept on file: nothing is saved from the workbook, and the administration on file is untouched.
+    const res = await confirmImport(bcba, older.importId, { stripPhi: true, choices: { "1": "skip" } });
+    expect(res.placements).toEqual([{ from: 1, to: 1, replaced: false, kept: true }]);
     const admins = await adminsOf(cid);
-    expect(admins.map((a) => [a.adminNumber, (a.totals as { total: number }).total])).toEqual([
-      [1, 6.5],
-      // Nothing carried forward from the later-dated administration 1.
-      [2, 6],
-    ]);
+    expect(admins.map((a) => [a.adminNumber, (a.totals as { total: number }).total])).toEqual([[1, 6.5]]);
     expect(admins[0]!.importId).toBe(first.importId);
-    const scores = await withOrg(bcba, (tx) =>
-      tx.milestoneScore.findMany({ where: { administrationId: admins[1]!.id } }),
-    );
-    expect(scores.every((s) => s.firstAdmin === 2 && !s.carriedForward)).toBe(true);
     const row = await withOrg(bcba, (tx) =>
       tx.auditEvent.findFirstOrThrow({ where: { action: "vbmapp:confirm", entityId: older.importId } }),
     );
-    expect(row.meta).toMatchObject({ placements: [{ from: 1, to: 2, replaced: false }], replaced: [] });
+    expect(row.meta).toMatchObject({
+      administrations: 0,
+      placements: [{ from: 1, to: 1, replaced: false, kept: true }],
+      replaced: [],
+    });
   });
 
   it("the two-administration sample replaces a same-date administration only when confirmed", async () => {

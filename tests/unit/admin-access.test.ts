@@ -2,6 +2,7 @@ import type { Role } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { viewAsRefusal, type ViewAsMember } from "@/lib/auth/view-as";
 import { ACTIONS, ADMIN_ACTIONS, can, PERMISSIONS } from "@/lib/permissions";
+import { canSeeGroup } from "@/lib/sensitivity";
 
 const STAFF: Role[] = ["BCBA", "BCaBA", "RBT", "AUTH_COORDINATOR"];
 
@@ -21,7 +22,9 @@ describe("the admin add-on (permissions)", () => {
   it("adds client and team management to any staff role, never clinical sign-off or restricted fields", () => {
     for (const role of STAFF) {
       const admin = { role, isAdmin: true };
-      for (const a of ADMIN_ACTIONS) expect(can(admin, a)).toBe(true);
+      // Managing insurance needs the payor group: never for an admin RBT (no insurance details).
+      for (const a of ADMIN_ACTIONS)
+        expect(can(admin, a)).toBe(a !== "insurance:manage" || canSeeGroup(role, "payor"));
       for (const a of [
         "section:approve",
         "plan:sign",
@@ -35,6 +38,8 @@ describe("the admin add-on (permissions)", () => {
     expect(can({ role: "RBT", isAdmin: true }, "client:write")).toBe(true);
     expect(can({ role: "RBT", isAdmin: true }, "client:assign")).toBe(true);
     expect(can({ role: "RBT", isAdmin: false }, "client:assign")).toBe(false);
+    expect(can({ role: "RBT", isAdmin: true }, "insurance:manage")).toBe(false);
+    expect(can({ role: "BCaBA", isAdmin: true }, "insurance:manage")).toBe(true);
   });
 
   it("a role passed alone keeps its own permissions (no admin add-on)", () => {

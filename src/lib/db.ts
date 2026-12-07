@@ -84,6 +84,7 @@ export const AUDITED_MODELS = new Set([
   "MilestoneScore",
   "Assessment",
   "AssessmentScore",
+  "AssessmentItemScore",
   "AssessmentImport",
   "Goal",
   "GoalDataPoint",

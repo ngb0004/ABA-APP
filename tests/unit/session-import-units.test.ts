@@ -94,7 +94,18 @@ describe("dates", () => {
     ["2026-09-14T09:00:00", "2026-09-14"],
     ["Sep 14, 2026", "2026-09-14"],
     ["14-Sep-2026", "2026-09-14"],
+    // Midnight UTC is how many systems write a plain date.
+    ["2026-09-14T00:00:00Z", "2026-09-14"],
+    ["2026-09-14T00:00:00.000Z", "2026-09-14"],
   ])("parseDay(%s) = %s", (v, d) => expect(parseDay(v)).toBe(d));
+
+  // An instant in another zone is not a day of service: 9:30 PM Eastern on 9/14 is 01:30 UTC on 9/15.
+  it.each([
+    "2026-09-15T01:30:00Z",
+    "2026-09-15T01:30:00+00:00",
+    "2026-09-14 21:30:00-0400",
+    "2026-09-15 01:30 UTC",
+  ])("parseDay(%s) refuses a time zone", (v) => expect(parseDay(v)).toBeNull());
 
   it.each(["", "2026-02-30", "13/01/2026", "yesterday", "46000"])("parseDay(%s) is null", (v) =>
     expect(parseDay(v)).toBeNull(),

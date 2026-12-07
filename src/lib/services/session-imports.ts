@@ -20,7 +20,8 @@ import { assertClientIdAccess } from "../access/clients";
 import { audit, sha256 } from "../audit";
 import { withOrg, type OrgCtx, type Tx } from "../db";
 import { dayToDate, diffDays, toDay } from "../dates";
-import { asOfToday } from "../server/as-of";
+import { asOfToday, orgTimeZone } from "../server/as-of";
+import { instantDay } from "../clock";
 import { assertDemoUploadAllowed, isSessionSample, SESSION_SAMPLE_AS_OF } from "../demo";
 import { HttpError } from "../log";
 import { requirePermission } from "../permissions";
@@ -42,6 +43,7 @@ import {
   countRows,
   matchClientByName,
   matchMemberByName,
+  NO_STAFF_KEY,
   parseRows,
   rowsToImport,
   type CheckedRow,
@@ -69,7 +71,7 @@ export const ImportOptionsSchema = z.object({
   clientId: z.string().uuid().nullish(),
   profile: z.enum(PROFILE_KEYS as [string, ...string[]]).nullish(),
   mapping: Mapping.nullish(),
-  clientMatches: z.record(z.string().max(80), z.string().uuid().nullable()).nullish(),
+  clientMatches: z.record(z.string().max(256), z.string().uuid().nullable()).nullish(),
   staffMatches: z.record(z.string().max(80), Choice).nullish(),
   /** Warning and duplicate rows the person ticked to import anyway. */
   include: z.array(z.number().int().min(1)).max(10_000).default([]),
@@ -284,7 +286,10 @@ export async function previewSessionImport(
       };
     });
 
-    // Staff suggestions: the choice confirmed last time, else a team member's role, else the file's hint.
+    // Staff suggestions: the choice confirmed last time, else a team member's role, else the file's
+    // hint. A person the file names with none of these has no suggested role (the person chooses it):
+    // guessing by code would record a BCBA's 97153 as a technician's, which changes supervision.
+    // Only a file with no staff column falls back to the usual role for each code.
     const members = await tx.membership.findMany({
       where: { orgId: ctx.orgId, role: { in: [...SESSION_ROLES] as Role[] } },
       select: { role: true, user: { select: { name: true } } },
@@ -300,7 +305,7 @@ export async function previewSessionImport(
       const role = (savedChoice?.role ??
         (member && (SESSION_ROLES as readonly string[]).includes(member.role) ? member.role : null) ??
         s.roleHint ??
-        "by_code") as StaffChoice["role"];
+        (s.key === NO_STAFF_KEY ? "by_code" : null)) as StaffChoice["role"] | null;
       return {
         key: s.key,
         label: s.label,
@@ -550,9 +555,24 @@ export async function sessionImports(ctx: OrgCtx, opts: { clientId?: string } = 
         })
       : [];
     const nameOf = new Map(people.map((p) => [p.userId, p.user.name]));
+    // On one client's page: how many of that client's sessions each import still has.
+    const mine = opts.clientId
+      ? await tx.serviceSession.groupBy({
+          by: ["importId"],
+          where: { clientId: opts.clientId, importId: { in: rows.map((r) => r.id) } },
+          _count: { _all: true },
+        })
+      : [];
+    const mineOf = new Map(mine.map((m) => [m.importId, m._count._all]));
+    // Days in the practice's time zone (and on the demo calendar when it is pinned), like every page.
+    const timeZone = await orgTimeZone(tx, ctx.orgId);
     return rows.map((r) => ({
       id: r.id,
       createdAt: r.createdAt.toISOString(),
+      createdDay: instantDay(r.createdAt, timeZone),
+      undoneDay: r.undoneAt ? instantDay(r.undoneAt, timeZone) : null,
+      /** On a client's page: this client's sessions from the import still recorded. */
+      clientRemaining: opts.clientId ? (mineOf.get(r.id) ?? 0) : null,
       profile: profileByKey(r.profile)?.name ?? r.profile,
       filename: r.filename,
       status: r.status,

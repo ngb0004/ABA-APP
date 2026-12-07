@@ -373,7 +373,8 @@ describe("checking rows (the CentralReach-like sample)", () => {
         [`name:${nameKey("Bravo Testchild")}`]: "c2",
       },
       staffMatches: {
-        [nameKey("Morgan Fictional")]: { role: "RBT", code: null },
+        // A technician's 97153 needs a staff code; the BCBA's other codes do not.
+        [nameKey("Morgan Fictional")]: { role: "RBT", code: "RBT-M" },
         [nameKey("Avery Sample")]: { role: "BCBA", code: null },
       },
     });

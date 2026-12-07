@@ -49,12 +49,14 @@ const config = [
   },
   {
     // Reviewed raw SQL: RLS scope (db.ts), org listing for curators and the watcher, row locks that
-    // return no data, a health check, and the session aggregate (audited with noteRawRead).
+    // return no data (or only membership ids and flags, members.ts: the last-admin lock), a health
+    // check, and the session aggregate (audited with noteRawRead).
     files: [
       "src/lib/db.ts",
       "src/app/api/health/route.ts",
       "src/lib/auth/curator.ts",
       "src/lib/services/client-status.ts",
+      "src/lib/services/members.ts",
       "src/lib/services/records.ts",
       "src/lib/services/rules-watch.ts",
       "src/lib/services/plans.ts",

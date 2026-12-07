@@ -424,7 +424,8 @@ export async function resolveSession(
       role: m.role,
       mfaVerified: s.mfaVerified,
       isPlatformCurator,
-      isAdmin: m.isAdmin && m.role !== "PARENT",
+      // A platform curator's account is never a practice admin (hidden from the team, managed by Yoma).
+      isAdmin: m.isAdmin && m.role !== "PARENT" && !user.isPlatformCurator,
       plan: m.org.plan === "solo" ? "solo" : "organization",
     };
     if (s.viewAsUserId && s.mfaVerified) {

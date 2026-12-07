@@ -71,6 +71,48 @@ export async function setPlatformCurator(
     });
     if (!user) throw new HttpError(404, "No account with that email");
     const changed = user.isPlatformCurator !== grant;
+    // A curator is never a practice admin (hidden from the team, changed only by Yoma): granting the
+    // flag takes the admin add-on off the account's memberships, refused where it is a practice's
+    // last admin. membership forces RLS even for the owner, so each practice is scoped in turn.
+    const adminOf: string[] = [];
+    if (changed && grant) {
+      await tx.$queryRaw`SELECT set_config('app.current_user', ${user.id}, true)`;
+      const rows = await tx.$queryRaw<{ id: string; org_id: string }[]>`
+        SELECT id::text AS id, org_id::text AS org_id FROM "membership"
+        WHERE "userId" = ${user.id}::uuid AND "isAdmin"`;
+      for (const r of rows) {
+        await tx.$queryRaw`SELECT set_config('app.current_org', ${r.org_id}, true)`;
+        const others = await tx.$queryRaw<{ id: string }[]>`
+          SELECT m.id::text AS id FROM "membership" m JOIN "user" u ON u.id = m."userId"
+          WHERE m.org_id = ${r.org_id}::uuid AND m."isAdmin" AND m.id <> ${r.id}::uuid
+            AND NOT u."isPlatformCurator"
+          ORDER BY m.id FOR UPDATE OF m`;
+        if (!others.length)
+          throw new HttpError(
+            409,
+            "This account is the last admin of a practice. Make someone else an admin there first.",
+          );
+        await tx.$executeRaw`UPDATE "membership" SET "isAdmin" = false WHERE id = ${r.id}::uuid`;
+        await tx.auditEvent.createMany({
+          data: {
+            orgId: r.org_id,
+            userId: null,
+            action: "member:admin",
+            entityType: "Membership",
+            entityId: r.id,
+            meta: {
+              userId: user.id,
+              from: true,
+              to: false,
+              reason: "platform_curator",
+              actor: actor.slice(0, 64),
+            },
+          },
+        });
+        adminOf.push(r.org_id);
+      }
+      await tx.$queryRaw`SELECT set_config('app.current_org', '', true)`;
+    }
     if (changed) await tx.user.update({ where: { id: user.id }, data: { isPlatformCurator: grant } });
     await tx.auditEvent.createMany({
       data: {
@@ -79,7 +121,11 @@ export async function setPlatformCurator(
         action: grant ? "curator:grant" : "curator:revoke",
         entityType: "User",
         entityId: user.id,
-        meta: { changed, actor: actor.slice(0, 64) },
+        meta: {
+          changed,
+          actor: actor.slice(0, 64),
+          ...(adminOf.length ? { adminRemoved: adminOf.length } : {}),
+        },
       },
     });
     return { userId: user.id, email, isPlatformCurator: grant, changed };

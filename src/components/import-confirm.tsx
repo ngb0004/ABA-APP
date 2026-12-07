@@ -4,13 +4,17 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { send } from "./actions";
 
+type Choice = "replace" | "new" | "skip";
+
 export type ImportConflict = {
   adminNumber: number;
   existing: { testDate: string | null; total: number | null };
   incoming: { testDate: string | null; total: number };
   sameDate: boolean;
-  defaultChoice: "replace" | "new";
+  defaultChoice: Choice;
   newNumber: number;
+  /** "New" only for a test dated after every administration on file (numbers follow the dates). */
+  newAllowed: boolean;
   /** The sentence naming what a replace removes and what takes its place. */
   replaceSummary: string;
 };
@@ -29,7 +33,7 @@ export function ImportConfirm({
   const router = useRouter();
   const [strip, setStrip] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [choices, setChoices] = useState<Record<string, "replace" | "new">>(() =>
+  const [choices, setChoices] = useState<Record<string, Choice>>(() =>
     Object.fromEntries(conflicts.map((c) => [String(c.adminNumber), c.defaultChoice])),
   );
   /** Replacements the BCBA has confirmed, by administration number. */
@@ -53,17 +57,31 @@ export function ImportConfirm({
               {c.incoming.total}).{" "}
               {c.sameDate
                 ? "The test dates match: this looks like a corrected copy of the same test."
-                : "The test dates differ: importing it as a new administration keeps the one on file."}
+                : c.newAllowed
+                  ? "The test dates differ: importing it as a new administration keeps the one on file."
+                  : "This test is not dated after the administrations on file, so it cannot be the newest one: keep the one on file (or replace it)."}
             </p>
             <label style={{ fontWeight: 400, display: "block" }}>
               <input
                 type="radio"
                 name={`choice-${k}`}
-                checked={choices[k] === "new"}
-                onChange={() => setChoices((p) => ({ ...p, [k]: "new" }))}
+                data-testid={`keep-${k}`}
+                checked={choices[k] === "skip"}
+                onChange={() => setChoices((p) => ({ ...p, [k]: "skip" }))}
               />{" "}
-              Import as a new administration (number {c.newNumber})
+              Keep administration {c.adminNumber} on file (this workbook&apos;s copy is not saved)
             </label>
+            {c.newAllowed && (
+              <label style={{ fontWeight: 400, display: "block" }}>
+                <input
+                  type="radio"
+                  name={`choice-${k}`}
+                  checked={choices[k] === "new"}
+                  onChange={() => setChoices((p) => ({ ...p, [k]: "new" }))}
+                />{" "}
+                Import as a new administration (number {c.newNumber})
+              </label>
+            )}
             <label style={{ fontWeight: 400, display: "block" }}>
               <input
                 type="radio"
@@ -126,7 +144,7 @@ export function ImportConfirm({
         </button>
       </div>
       {unconfirmed.length > 0 && (
-        <p className="muted">Confirm each replacement above, or choose to import as a new administration.</p>
+        <p className="muted">Confirm each replacement above, or choose to keep the one on file.</p>
       )}
       {error && <div className="error">{error}</div>}
     </div>

@@ -55,13 +55,15 @@ test("VB-MAPP import: review recomputed totals and flags, then confirm", async (
   await expect(page.getByTestId("recomputed-total")).toHaveText("27.5");
   await expect(page.getByTestId("import-flag").filter({ hasText: "isolated score" })).toHaveCount(2);
   await expect(page.getByTestId("import-flag").filter({ hasText: "AT7" })).toHaveCount(1);
-  // Alpha already has administration 1 with another test date: it is kept, and the workbook's
-  // administration is imported as a new one unless the BCBA confirms a replacement by name.
+  // Alpha already has administration 1, tested after this workbook's: the one on file is kept by
+  // default, and the older test can't become the newest administration (numbers follow test dates).
   const conflict = page.getByTestId("import-conflict");
   await expect(conflict).toContainText("Administration 1 is already on file");
-  await expect(conflict.getByLabel("Import as a new administration (number 2)")).toBeChecked();
+  await expect(conflict).toContainText("cannot be the newest one");
+  await expect(conflict.getByTestId("keep-1")).toBeChecked();
+  await expect(conflict.getByLabel(/Import as a new administration/)).toHaveCount(0);
   await page.getByTestId("confirm-import").click();
   await page.waitForURL(new RegExp(`/clients/${c1}/vbmapp$`));
   await expect(page.locator("#admin-1").getByText("verified by BCBA")).toBeVisible();
-  await expect(page.locator("#admin-2").getByText("verified by BCBA")).toBeVisible();
+  await expect(page.locator("#admin-2")).toHaveCount(0);
 });

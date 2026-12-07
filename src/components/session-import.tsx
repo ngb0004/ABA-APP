@@ -12,6 +12,8 @@ import {
 
 type Role = "BCBA" | "BCaBA" | "RBT" | "by_code";
 type StaffChoice = { role: Role; code: string | null };
+/** In the form: a role not chosen yet (a named person the file gives no hint for) is null. */
+type StaffDraft = { role: Role | null; code: string | null };
 type RowStatus = "ready" | "warning" | "duplicate" | "skipped" | "unmatched" | "error";
 type Row = {
   row: number;
@@ -54,7 +56,8 @@ type Preview = {
         key: string;
         label: string;
         rows: number;
-        suggestion: StaffChoice;
+        /** role null: nothing says what this person is; the person chooses. */
+        suggestion: StaffDraft;
         member: string | null;
         saved: boolean;
       }[]
@@ -114,7 +117,7 @@ export function SessionImport(props: {
   const [profile, setProfile] = useState<string | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [clientMatches, setClientMatches] = useState<Record<string, string>>({});
-  const [staffMatches, setStaffMatches] = useState<Record<string, StaffChoice>>({});
+  const [staffMatches, setStaffMatches] = useState<Record<string, StaffDraft>>({});
   const [include, setInclude] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,6 +126,11 @@ export function SessionImport(props: {
   );
   const [undone, setUndone] = useState<string | null>(null);
 
+  /** Only the staff with a role chosen (the server refuses a choice without one). */
+  const staffForServer = (): Record<string, StaffChoice> =>
+    Object.fromEntries(
+      Object.entries(staffMatches).flatMap(([k, v]) => (v.role ? [[k, { role: v.role, code: v.code }]] : [])),
+    );
   const matchesForServer = () =>
     Object.fromEntries(
       Object.entries(clientMatches)
@@ -200,7 +208,7 @@ export function SessionImport(props: {
       profile,
       mapping,
       clientMatches: matchesForServer(),
-      staffMatches,
+      staffMatches: staffForServer(),
     })) as Preview | null;
     if (!p) return;
     setPreview(p);
@@ -214,7 +222,7 @@ export function SessionImport(props: {
       profile,
       mapping,
       clientMatches: matchesForServer(),
-      staffMatches,
+      staffMatches: staffForServer(),
       include,
     });
     if (!r) return;
@@ -255,6 +263,7 @@ export function SessionImport(props: {
         ((r.status === "warning" || r.status === "duplicate") && include.includes(r.row)),
     ).length ?? 0;
   const allClientsChosen = Object.values(clientMatches).every((v) => v !== "");
+  const allStaffChosen = (preview?.staff ?? []).every((s) => !!staffMatches[s.key]?.role);
 
   return (
     <div data-testid="session-import">
@@ -498,7 +507,9 @@ export function SessionImport(props: {
           <h2>Staff</h2>
           <p className="muted">
             Sessions record a role and a short staff code (such as RBT-A), never a name. Use the codes you
-            already use in this app so supervision is counted per technician. The code is optional.
+            already use in this app so supervision is counted per technician. A code is needed for 97153
+            sessions; for other codes it is optional. When the file does not say what someone is, choose their
+            role.
           </p>
           <div className="table-wrap">
             <table>
@@ -523,7 +534,7 @@ export function SessionImport(props: {
                       <select
                         aria-label={`Role for ${s.label}`}
                         data-testid={`staff-role-${i}`}
-                        value={staffMatches[s.key]?.role ?? "by_code"}
+                        value={staffMatches[s.key]?.role ?? ""}
                         onChange={(e) =>
                           setStaffMatches({
                             ...staffMatches,
@@ -534,6 +545,11 @@ export function SessionImport(props: {
                           })
                         }
                       >
+                        {!staffMatches[s.key]?.role && (
+                          <option value="" disabled>
+                            Choose a role
+                          </option>
+                        )}
                         {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
                           <option key={r} value={r}>
                             {ROLE_LABEL[r]}
@@ -552,7 +568,7 @@ export function SessionImport(props: {
                           setStaffMatches({
                             ...staffMatches,
                             [s.key]: {
-                              role: staffMatches[s.key]?.role ?? "by_code",
+                              role: staffMatches[s.key]?.role ?? null,
                               code: e.target.value || null,
                             },
                           })
@@ -569,11 +585,21 @@ export function SessionImport(props: {
               Rows for clients left unmatched are listed on the next screen and not imported.
             </p>
           )}
+          {!allStaffChosen && (
+            <p className="muted" data-testid="staff-role-needed">
+              Choose a role for each staff member before checking the rows.
+            </p>
+          )}
           <div className="row">
             <button type="button" className="secondary" onClick={() => setStep("mapping")}>
               Back
             </button>
-            <button type="button" data-testid="check-rows" disabled={busy} onClick={() => void checkRows()}>
+            <button
+              type="button"
+              data-testid="check-rows"
+              disabled={busy || !allStaffChosen}
+              onClick={() => void checkRows()}
+            >
               {busy ? "Checking…" : "Confirm and check rows"}
             </button>
           </div>

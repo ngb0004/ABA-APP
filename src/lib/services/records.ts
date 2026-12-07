@@ -31,7 +31,7 @@ import { PLAN_TYPES, US_STATES, type PlanType } from "../payors/types";
 import { isDemo } from "../demo";
 import { isPracticeTimeZone } from "../time-format";
 import { requirePermission } from "../permissions";
-import { fieldAccess, redactClient, redactMemberIds } from "../sensitivity";
+import { canSeeGroup, fieldAccess, redactClient, redactMemberIds, requireGroup } from "../sensitivity";
 import { assertClientActive, assertGoalClientActive } from "./client-status";
 import { teamList } from "./members";
 
@@ -457,6 +457,10 @@ export async function updateClient(ctx: OrgCtx, clientId: string, input: unknown
   const v: z.infer<typeof ClientUpdateSchema> = isDemo()
     ? DemoUpdateSchema.parse(input)
     : ClientUpdateSchema.parse(input);
+  // Never a blind write: a role that cannot see the date of birth or the custody and signer flags
+  // (an admin BCaBA or RBT) cannot change them either. The BCBA or the auth coordinator does.
+  if (v.dob !== undefined) requireGroup(ctx.role, "birth_date");
+  if (v.guardians !== undefined) requireGroup(ctx.role, "custody");
   registerClientNames(v);
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
@@ -474,7 +478,17 @@ export async function updateClient(ctx: OrgCtx, clientId: string, input: unknown
 
 export async function saveClientPayor(ctx: OrgCtx, clientId: string, id: string | null, input: unknown) {
   requirePermission(ctx, "insurance:manage");
-  const v = ClientPayorSchema.parse(input);
+  requireGroup(ctx.role, "payor");
+  // A role that cannot read member IDs (an admin BCaBA) edits the rest of an insurance and keeps the
+  // stored member ID: it may type one for a new insurance, never overwrite one it cannot see.
+  const seesMemberId = canSeeGroup(ctx.role, "member_id");
+  const raw = (input ?? {}) as Record<string, unknown>;
+  if (id && !seesMemberId && raw.memberId !== undefined && raw.memberId !== null && raw.memberId !== "")
+    throw new HttpError(403, "Your role cannot see member IDs, so it cannot change one.");
+  const v =
+    id && !seesMemberId
+      ? ClientPayorSchema.omit({ memberId: true }).parse(input)
+      : ClientPayorSchema.parse(input);
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     await clientOf(tx, clientId);
@@ -489,7 +503,10 @@ export async function saveClientPayor(ctx: OrgCtx, clientId: string, id: string 
       throw new HttpError(422, "Add (or keep) a primary payor before a secondary one.");
     const row = id
       ? await tx.clientPayor.update({ where: { id }, data: v, select: { id: true } })
-      : await tx.clientPayor.create({ data: { orgId: ctx.orgId, clientId, ...v }, select: { id: true } });
+      : await tx.clientPayor.create({
+          data: { orgId: ctx.orgId, clientId, ...(v as z.infer<typeof ClientPayorSchema>) },
+          select: { id: true },
+        });
     await note(tx, id ? "insurance:update" : "insurance:create", "ClientPayor", row.id);
     return row;
   });

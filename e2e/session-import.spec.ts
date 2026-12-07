@@ -85,6 +85,14 @@ test("the practice-level import reads the Catalyst-like sample and lists every c
   await expect(matching).toContainText("Bravo Testchild");
   await expect(matching).toContainText("Alpha Testchild");
   await expect(matching).toContainText("Suggested by name");
+  // Morgan isn't on the team and the file gives no credential: the role is chosen, never guessed.
+  await expect(page.getByTestId("staff-role-1")).toHaveValue("");
+  await expect(page.getByTestId("staff-role-needed")).toBeVisible();
+  await expect(page.getByTestId("check-rows")).toBeDisabled();
+  await page.getByTestId("staff-role-1").selectOption("RBT");
+  // 97153 sessions need a staff code (supervision is counted per technician).
+  await page.getByTestId("staff-code-0").fill("RBT-A");
+  await page.getByTestId("staff-code-1").fill("RBT-M");
   await page.getByTestId("check-rows").click();
   await expect(page.getByTestId("import-counts")).toContainText("4 ready");
   await expect(page.getByTestId("import-counts")).toContainText("1 skipped");

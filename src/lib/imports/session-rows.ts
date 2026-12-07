@@ -7,6 +7,7 @@
  */
 import { addDays, type Day } from "../dates";
 import { CPT_CODES, CPT_PROVIDER_ROLES, SESSION_ROLES } from "../services/records";
+import { DIRECT_CODE } from "../supervision";
 import type { ColumnMapping, ImportField } from "./session-profiles";
 import type { SessionTable } from "./session-file";
 import {
@@ -19,6 +20,7 @@ import {
   parseTime,
   statusKept,
   unitsFromMinutes,
+  hasZoneOffset,
 } from "./session-units";
 
 type Cpt = (typeof CPT_CODES)[number];
@@ -133,7 +135,8 @@ export function parseRows(
     const hasClientColumn = !!(mapping.clientId || mapping.clientName || mapping.clientFirstName);
     if (!hasClientColumn) clientKey = "scope";
     else if (sourceId) clientKey = `id:${sourceId}`;
-    else if (name && nameKey(name)) clientKey = `name:${nameKey(name)}`;
+    // The key travels back from the browser (ImportOptionsSchema caps it): a very long name is cut.
+    else if (name && nameKey(name.slice(0, 200))) clientKey = `name:${nameKey(name.slice(0, 200))}`;
     else problems.push("No client on this row");
     if (clientKey && clientKey !== "scope") {
       const k = clients.get(clientKey) ?? {
@@ -154,6 +157,10 @@ export function parseRows(
     const dateText = get(cells, "date");
     let date = parseDay(dateText);
     if (!dateText) problems.push("No date of service");
+    else if (!date && hasZoneOffset(dateText))
+      problems.push(
+        `"${dateText}" is a time in another time zone (such as UTC), so its day may be wrong here. Export dates in the practice's own time.`,
+      );
     else if (!date)
       problems.push(`"${dateText}" is not a date this import reads (use YYYY-MM-DD or M/D/YYYY)`);
     if (date && opts.dateShiftDays) date = addDays(date, opts.dateShiftDays);
@@ -463,6 +470,12 @@ export function checkRows(rows: ParsedRow[], ctx: CheckContext): CheckedRow[] {
         messages.push(`${r.code} must be delivered by a ${allowed.join(" or ")}, not by an ${role}`);
       const p = choice.code ? staffCodeProblem(choice.code, role) : null;
       if (p) messages.push(p);
+      // Supervision is counted per technician by staff code: a 97153 without one would be merged with
+      // every other uncoded technician's hours (manual entry always asks for the code).
+      else if (!choice.code && r.code === DIRECT_CODE)
+        messages.push(
+          "Give this staff member a staff code (such as RBT-A): supervision is counted per technician",
+        );
       base.providerRole = role;
       base.providerId = choice.code || null;
     }

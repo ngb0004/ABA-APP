@@ -239,10 +239,22 @@ async function staffMember(tx: Tx, orgId: string, membershipId: string) {
   return m;
 }
 
-/** At least one admin must always remain: refuses taking the admin add-on from the last one. */
+/**
+ * At least one admin must always remain: refuses taking the admin add-on from the last one. A platform
+ * curator's account never counts (it is hidden from the team and has no admin powers in a practice).
+ *
+ * The practice's admin memberships are locked first (FOR UPDATE, in id order), so two admins taking
+ * the add-on from each other at the same moment are serialized: the second waits for the first to
+ * commit, then sees it and is refused. A plain count at READ COMMITTED would let both pass.
+ */
 async function assertKeepsAnAdmin(tx: Tx, orgId: string, membershipId: string, message: string) {
-  const others = await tx.membership.count({ where: { orgId, isAdmin: true, id: { not: membershipId } } });
-  if (!others) throw new HttpError(409, message);
+  const admins = await tx.$queryRaw<{ id: string; curator: boolean }[]>`
+    SELECT m.id::text AS id, u."isPlatformCurator" AS curator
+    FROM "membership" m JOIN "user" u ON u.id = m."userId"
+    WHERE m.org_id = ${orgId}::uuid AND m."isAdmin"
+    ORDER BY m.id
+    FOR UPDATE OF m`;
+  if (!admins.some((a) => a.id !== membershipId && !a.curator)) throw new HttpError(409, message);
 }
 
 export const LAST_ADMIN_MESSAGE = "The practice needs at least one admin. Make someone else an admin first.";

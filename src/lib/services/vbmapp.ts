@@ -18,6 +18,7 @@ import { carryForward, totalsFromScores, type GridScore } from "../vbmapp/carry-
 import { parseVbmappWorkbook, type ParsedWorkbook } from "../vbmapp/parse";
 import {
   adminConflicts,
+  chronologyProblem,
   placeAdministrations,
   replaceSummary,
   type AdminChoice,
@@ -176,14 +177,27 @@ export async function confirmImport(
     if (!plan.ok)
       throw new HttpError(
         409,
-        "This client already has an administration with the same number. Choose whether to replace it or import as a new administration.",
+        "This client already has an administration with the same number. Choose whether to replace it, keep the one on file, or import as a new administration.",
         plan.missing.map((c) => replaceSummary(c)),
         { conflicts: plan.missing.map((c) => c.adminNumber) },
       );
+    // A new number is the latest test: never for one dated before (or without a date beside) one on file.
+    const notNew = adminConflicts(incomingOf(parsed), existing).filter(
+      (c) => opts.choices?.[String(c.adminNumber)] === "new" && !c.newAllowed,
+    );
+    if (notNew.length)
+      throw new HttpError(
+        409,
+        `The workbook's administration ${notNew[0]!.adminNumber} is not dated after every administration on file, so it cannot be added as the newest one. Keep the one on file, or replace it.`,
+      );
+    const order = chronologyProblem(incomingOf(parsed), existing, plan.placements);
+    if (order) throw new HttpError(409, order);
     const numberOf = new Map(plan.placements.map((p) => [p.from, p.to]));
     const created: string[] = [];
     const replaced: { adminNumber: number; testDate: string | null; total: number | null }[] = [];
     for (const placement of plan.placements) {
+      // Kept on file: nothing saved (the workbook's carried-forward scores point at it by number).
+      if (placement.skip) continue;
       const a = parsed.administrations.find((x) => x.adminNumber === placement.from)!;
       const target = placement.to;
       if (placement.replaces) {
@@ -247,7 +261,12 @@ export async function confirmImport(
         phiStripped: imp.phiDetected,
       },
     });
-    const placements = plan.placements.map((p) => ({ from: p.from, to: p.to, replaced: !!p.replaces }));
+    const placements = plan.placements.map((p) => ({
+      from: p.from,
+      to: p.to,
+      replaced: !!p.replaces,
+      ...(p.skip ? { kept: true } : {}),
+    }));
     await audit(tx, {
       action: "vbmapp:confirm",
       entityType: "VbmappImport",

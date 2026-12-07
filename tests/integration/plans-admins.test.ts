@@ -11,7 +11,10 @@ import {
   verifyMfa,
 } from "@/lib/auth/session";
 import { VIEW_AS_MAX_MINUTES } from "@/lib/auth/view-as";
+import { PrismaClient } from "@prisma/client";
+import { setPlatformCurator } from "@/lib/auth/curator";
 import { db, withOrg, type OrgCtx } from "@/lib/db";
+import { saveClientPayor, updateClient } from "@/lib/services/records";
 import { assignStaff, careTeam, clientsNeedingCareTeam, unassignStaff } from "@/lib/services/assignments";
 import { listClients } from "@/lib/services/clients";
 import {
@@ -454,3 +457,155 @@ function apiRoutes() {
   walk(root);
   return out.sort((a, b) => a.route.localeCompare(b.route));
 }
+
+describe("the admin add-on never writes a field group the role cannot see", () => {
+  const c1 = clientId("client1");
+  const stored = () =>
+    withOrg(bcba, (tx) =>
+      tx.client.findUniqueOrThrow({
+        where: { id: c1 },
+        select: { dob: true, guardians: true, preferredName: true, payors: true },
+      }),
+    );
+
+  it("an admin BCaBA or RBT can't change the date of birth or the custody and signer flags", async () => {
+    await setMemberAdmin(bcba, membershipOf("BCaBA"), true);
+    await setMemberAdmin(bcba, membershipOf("RBT"), true);
+    const before = await stored();
+    try {
+      const bcabaAdmin = { ...ctxAs("BCaBA"), isAdmin: true };
+      const rbtAdmin = { ...ctxAs("RBT"), isAdmin: true };
+      const guardians = [{ name: "Pat Test", relationship: "parent", legalCustody: false, canSign: false }];
+      await expect(updateClient(bcabaAdmin, c1, { guardians })).rejects.toMatchObject({ status: 403 });
+      await expect(updateClient(rbtAdmin, c1, { dob: "2020-01-01" })).rejects.toMatchObject({ status: 403 });
+      await expect(updateClient(rbtAdmin, c1, { guardians })).rejects.toMatchObject({ status: 403 });
+      // Fields the role does see still save, and leave the hidden ones as they were.
+      await updateClient(bcabaAdmin, c1, { preferredName: "Admin edit" });
+      const after = await stored();
+      expect(after.preferredName).toBe("Admin edit");
+      expect(after.dob).toEqual(before.dob);
+      expect(after.guardians).toEqual(before.guardians);
+    } finally {
+      await updateClient(bcba, c1, { preferredName: before.preferredName });
+      await setMemberAdmin(bcba, membershipOf("BCaBA"), false);
+      await setMemberAdmin(bcba, membershipOf("RBT"), false);
+    }
+  });
+
+  it("an admin BCaBA edits insurance without touching the member ID; an admin RBT can't manage insurance", async () => {
+    await setMemberAdmin(bcba, membershipOf("BCaBA"), true);
+    await setMemberAdmin(bcba, membershipOf("RBT"), true);
+    const row = (await stored()).payors.find((p) => p.priority === "primary")!;
+    const body = {
+      payorId: row.payorId,
+      priority: row.priority,
+      planName: row.planName,
+      planType: row.planType === "unknown" ? null : row.planType,
+      planState: row.planState,
+      secondaryDocsSigned: row.secondaryDocsSigned,
+    };
+    try {
+      const bcabaAdmin = { ...ctxAs("BCaBA"), isAdmin: true };
+      const rbtAdmin = { ...ctxAs("RBT"), isAdmin: true };
+      await expect(
+        saveClientPayor(bcabaAdmin, c1, row.id, { ...body, memberId: "SYN-OVERWRITE" }),
+      ).rejects.toMatchObject({ status: 403 });
+      await saveClientPayor(bcabaAdmin, c1, row.id, { ...body, planName: "Edited by admin" });
+      const after = (await stored()).payors.find((p) => p.id === row.id)!;
+      expect(after.planName).toBe("Edited by admin");
+      expect(after.memberId).toBe(row.memberId);
+      await expect(saveClientPayor(rbtAdmin, c1, row.id, body)).rejects.toMatchObject({ status: 403 });
+    } finally {
+      await saveClientPayor(bcba, c1, row.id, { ...body, memberId: row.memberId });
+      await setMemberAdmin(bcba, membershipOf("BCaBA"), false);
+      await setMemberAdmin(bcba, membershipOf("RBT"), false);
+    }
+  });
+});
+
+describe("the last-admin rule holds under concurrent changes", () => {
+  it("two admins taking the add-on from each other at once: one is refused, one admin remains", async () => {
+    await setMemberAdmin(bcba, membershipOf("AUTH_COORDINATOR"), true);
+    const coordAdmin = { ...ctxAs("AUTH_COORDINATOR"), isAdmin: true };
+    try {
+      for (let i = 0; i < 3; i++) {
+        const results = await Promise.allSettled([
+          setMemberAdmin(bcba, membershipOf("AUTH_COORDINATOR"), false),
+          setMemberAdmin(coordAdmin, membershipOf("BCBA"), false),
+        ]);
+        expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+        const admins = await withOrg(system, (tx) =>
+          tx.membership.count({ where: { orgId: org.id, isAdmin: true } }),
+        );
+        expect(admins).toBe(1);
+        // Back to two admins for the next round.
+        await withOrg(system, (tx) =>
+          tx.membership.updateMany({
+            where: { id: { in: [membershipOf("BCBA"), membershipOf("AUTH_COORDINATOR")] } },
+            data: { isAdmin: true },
+          }),
+        );
+      }
+    } finally {
+      await withOrg(system, (tx) =>
+        tx.membership.update({ where: { id: membershipOf("BCBA") }, data: { isAdmin: true } }),
+      );
+      await setMemberAdmin(bcba, membershipOf("AUTH_COORDINATOR"), false);
+    }
+  });
+});
+
+describe("a platform curator is never a practice admin", () => {
+  const owner = new PrismaClient({ datasourceUrl: process.env.DIRECT_DATABASE_URL });
+  afterAll(() => owner.$disconnect());
+  const curatorMembership = () =>
+    withOrg(bcba, (tx) =>
+      tx.membership.findFirstOrThrow({ where: { orgId: org.id, userId: curatorUser.id } }),
+    );
+  /** An admin flag left on a curator's membership (as an older migration could leave it). */
+  const forceAdmin = (id: string, on: boolean) =>
+    withOrg(system, (tx) => tx.membership.update({ where: { id }, data: { isAdmin: on } }));
+
+  it("an admin flag on a curator's membership gives no admin powers and doesn't count as the last admin", async () => {
+    const m = await curatorMembership();
+    await forceAdmin(m.id, true);
+    try {
+      await expect(setMemberAdmin(bcba, membershipOf("BCBA"), false)).rejects.toMatchObject({
+        status: 409,
+        message: /last admin/,
+      });
+      const s = await signIn(curatorUser);
+      expect(await ctxFromRequest(req(s.token))).toMatchObject({ isAdmin: false, isPlatformCurator: true });
+    } finally {
+      await forceAdmin(m.id, false);
+    }
+  });
+
+  it("granting the curator flag takes the admin add-on off, and is refused for a practice's last admin", async () => {
+    const coord = userOf("AUTH_COORDINATOR");
+    await setMemberAdmin(bcba, membershipOf("AUTH_COORDINATOR"), true);
+    try {
+      await setPlatformCurator(owner, coord.email, true, "test");
+      const m = await withOrg(system, (tx) =>
+        tx.membership.findUniqueOrThrow({ where: { id: membershipOf("AUTH_COORDINATOR") } }),
+      );
+      expect(m.isAdmin).toBe(false);
+      const logged = await withOrg(bcba, (tx) =>
+        tx.auditEvent.findFirst({
+          where: { action: "member:admin", entityId: membershipOf("AUTH_COORDINATOR") },
+          orderBy: { createdAt: "desc" },
+        }),
+      );
+      expect(logged?.meta).toMatchObject({ from: true, to: false, reason: "platform_curator" });
+    } finally {
+      await setPlatformCurator(owner, coord.email, false, "test");
+      await setMemberAdmin(bcba, membershipOf("AUTH_COORDINATOR"), false).catch(() => undefined);
+    }
+    // The BCBA is the only admin: the flag is refused and nothing changes.
+    await expect(setPlatformCurator(owner, userOf("BCBA").email, true, "test")).rejects.toMatchObject({
+      status: 409,
+    });
+    const u = await db().user.findUniqueOrThrow({ where: { id: userOf("BCBA").id } });
+    expect(u.isPlatformCurator).toBe(false);
+  });
+});

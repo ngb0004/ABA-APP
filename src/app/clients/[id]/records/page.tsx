@@ -209,7 +209,12 @@ export default async function RecordsPage({
               url={base}
               method="PATCH"
               fields={
-                demo ? clientFields.filter((f) => f.name === "hasIep" || f.name === "events") : clientFields
+                demo
+                  ? clientFields.filter((f) => f.name === "hasIep" || f.name === "events")
+                  : // Only what this role may see: no blind overwrite of a date of birth or custody flags.
+                    clientFields.filter(
+                      (f) => (f.name !== "dob" || see.birthDate) && (f.name !== "guardians" || see.custody),
+                    )
               }
               submitLabel="Save details"
               testId="client-form"
@@ -220,12 +225,12 @@ export default async function RecordsPage({
                       firstName: c.firstName,
                       lastName: c.lastName,
                       preferredName: c.preferredName ?? "",
-                      dob: c.dob ? toDay(c.dob) : "",
+                      ...(see.birthDate && c.dob ? { dob: toDay(c.dob) } : {}),
                       sex: c.sex ?? "",
                       serviceAddress: { line1: "", city: "", state: "", zip: "", ...addr },
                       hasIep: c.hasIep,
                       events: c.events,
-                      guardians: c.guardians,
+                      ...(see.custody ? { guardians: c.guardians } : {}),
                     }
               }
             />
@@ -288,12 +293,15 @@ export default async function RecordsPage({
                         edit={{
                           url: `${base}/payors/${p.id}`,
                           method: "PUT",
-                          fields: payorFields,
+                          // A role without member IDs keeps the stored one (never a blind overwrite).
+                          fields: see.memberId
+                            ? payorFields
+                            : payorFields.filter((f) => f.name !== "memberId"),
                           submitLabel: "Save",
                           initial: {
                             payorId: p.payorId,
                             priority: p.priority,
-                            memberId: p.memberId ?? "",
+                            ...(see.memberId ? { memberId: p.memberId ?? "" } : {}),
                             planName: p.planName ?? "",
                             planType: p.planType === "unknown" ? "" : p.planType,
                             planState: p.planState ?? "",

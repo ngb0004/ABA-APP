@@ -81,6 +81,8 @@ describe("platform curator flag", () => {
         owner.$transaction((tx) =>
           fn({
             user: tx.user,
+            $queryRaw: tx.$queryRaw.bind(tx),
+            $executeRaw: tx.$executeRaw.bind(tx),
             auditEvent: {
               createMany: (args: Prisma.AuditEventCreateManyArgs) => {
                 written.push(args.data as Record<string, unknown>);

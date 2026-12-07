@@ -1,5 +1,6 @@
 import type { Role } from "@prisma/client";
 import { ForbiddenError } from "./log";
+import { ROLE_FIELD_GROUPS, type FieldGroup } from "./sensitivity";
 
 /**
  * The permission matrix: role × action, in one place.
@@ -85,6 +86,14 @@ export const ADMIN_ACTIONS: readonly Action[] = [
   "org:manage",
 ];
 
+/**
+ * Admin actions that only make sense for a role that can see the field group they write: managing
+ * insurance writes payors, plans and authorization numbers (the payor group), so an admin RBT (no payor
+ * group) does not get it. Field groups inside an allowed action (member IDs, custody, date of birth)
+ * are checked where they are written (src/lib/services/records.ts).
+ */
+const ADMIN_ACTION_GROUP: Partial<Record<Action, FieldGroup>> = { "insurance:manage": "payor" };
+
 export const PERMISSIONS: Record<Role, readonly Action[]> = {
   BCBA: ACTIONS.filter((a) => a !== "document:sign_assigned" && !ADMIN_ONLY.has(a)),
   // BCaBA scope is an open question (docs/QUESTIONS_FOR_BCBA.md). Safest default:
@@ -119,7 +128,10 @@ export function can(who: Who, action: Action): boolean {
   const { role, admin } = parts(who);
   if (!role) return false;
   if (ADMIN_ONLY.has(action)) return admin;
-  return PERMISSIONS[role].includes(action) || (admin && ADMIN_ACTIONS.includes(action));
+  if (PERMISSIONS[role].includes(action)) return true;
+  if (!admin || !ADMIN_ACTIONS.includes(action)) return false;
+  const group = ADMIN_ACTION_GROUP[action];
+  return !group || ROLE_FIELD_GROUPS[role].includes(group);
 }
 
 export function requirePermission(who: Who, action: Action): void {
