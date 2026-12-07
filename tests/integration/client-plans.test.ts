@@ -47,6 +47,9 @@ describe("the Treatment plan tab's list", () => {
     expect(r.current).toMatchObject({ id: second, type: "reauth", packet: "not_exported", approved: 0 });
     expect(r.current!.sections).toBeGreaterThan(0);
     expect(r.earlier.map((p) => p.id)).toEqual([first]);
+    // The older plan is not submitted: still open, and marked so on the list.
+    expect(r.current!.open).toBe(true);
+    expect(r.earlier[0]!.open).toBe(true);
     // Still no authorization on file: the initial plan stays the suggested one.
     expect(r.initialFirst).toBe(true);
   });
@@ -66,7 +69,7 @@ describe("the Treatment plan tab's list", () => {
     // The newest plan was submitted: the open one before it is current now.
     expect(r.current).toMatchObject({ id: first, type: "initial", approved: 1, packet: "not_exported" });
     expect(r.earlier).toHaveLength(1);
-    expect(r.earlier[0]).toMatchObject({ id: second, packet: "submitted" });
+    expect(r.earlier[0]).toMatchObject({ id: second, packet: "submitted", open: false });
 
     await withOrg(bcba, (tx) =>
       tx.packet.create({

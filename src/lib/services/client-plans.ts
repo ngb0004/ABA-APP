@@ -36,11 +36,14 @@ export type ClientPlanRow = {
   approved: number;
   sections: number;
   packet: PacketState;
+  /** Not yet submitted to the payor: the plan is still being worked on. */
+  open: boolean;
 };
 
 /**
  * A client's treatment plans for the Treatment plan tab: the current plan (the most recent one whose
- * packet is not yet submitted) and every other plan, newest first.
+ * packet is not yet submitted) and every other plan, newest first. Other plans can still be open (an
+ * initial plan left unsubmitted when a reauthorization was started); `open` marks them.
  */
 export async function clientPlans(ctx: OrgCtx, clientId: string) {
   requirePermission(ctx.role, "plan:read");
@@ -77,18 +80,22 @@ export async function clientPlans(ctx: OrgCtx, clientId: string) {
         sections: { select: { state: true } },
       },
     });
-    const rows: ClientPlanRow[] = plans.map((p) => ({
-      id: p.id,
-      type: p.type === "reauth" ? "reauth" : "initial",
-      status: p.status,
-      createdOn: toDay(p.createdOn),
-      authorization: p.authorization
-        ? { startDate: toDay(p.authorization.startDate), endDate: toDay(p.authorization.endDate) }
-        : null,
-      approved: p.sections.filter((s) => sectionDone(s.state)).length,
-      sections: p.sections.length,
-      packet: packetState(p.packet),
-    }));
+    const rows: ClientPlanRow[] = plans.map((p) => {
+      const packet = packetState(p.packet);
+      return {
+        id: p.id,
+        type: p.type === "reauth" ? "reauth" : "initial",
+        status: p.status,
+        createdOn: toDay(p.createdOn),
+        authorization: p.authorization
+          ? { startDate: toDay(p.authorization.startDate), endDate: toDay(p.authorization.endDate) }
+          : null,
+        approved: p.sections.filter((s) => sectionDone(s.state)).length,
+        sections: p.sections.length,
+        packet,
+        open: packet !== "submitted",
+      };
+    });
     const current = rows.find((r) => r.packet !== "submitted") ?? null;
     return {
       client,

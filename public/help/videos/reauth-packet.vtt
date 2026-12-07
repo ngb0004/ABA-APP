@@ -10,7 +10,7 @@ The packet is what you send the payor. Start from the client: click their name.
 
 3
 00:00:14.251 --> 00:00:20.325
-Treatment plans are listed near the bottom of the client page. Open the plan.
+Treatment plans have their own tab at the top of the client page. Open the plan.
 
 4
 00:00:20.325 --> 00:00:24.185
@@ -106,7 +106,7 @@ The weekly hours come from the units approved per week. Four units make one hour
 
 27
 00:02:41.891 --> 00:02:46.631
-Then go back to the plan. It is listed near the bottom of the client page.
+Then go back to the plan: it is on the client's Treatment plan tab.
 
 28
 00:02:46.631 --> 00:02:56.498

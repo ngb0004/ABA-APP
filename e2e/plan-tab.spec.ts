@@ -90,6 +90,23 @@ test("Treatment plan tab: from Records to the plan list, into the plan, and on t
   await page.waitForURL(new RegExp(`/clients/${id}/plans$`));
 });
 
+test("Treatment plan tab: an unsubmitted older plan is listed under Other plans as still open", async ({
+  page,
+}) => {
+  await login(page, "bcba@sample-practice.test");
+  const id = await newClient(page, "Mike");
+  const { planId: first } = await api(page, "POST", `/api/clients/${id}/plans`, { type: "initial" });
+  const { planId: second } = await api(page, "POST", `/api/clients/${id}/plans`, { type: "reauth" });
+  await page.goto(`/clients/${id}/plans`);
+  await expect(page.getByTestId("open-current-plan")).toHaveAttribute("href", `/plans/${second}`);
+  const other = page.getByTestId("earlier-plans");
+  await expect(other.getByRole("heading", { level: 2 })).toHaveText("Other plans");
+  const row = other.getByTestId("earlier-plan");
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole("link", { name: "Initial plan" })).toHaveAttribute("href", `/plans/${first}`);
+  await expect(row.getByTestId("plan-open")).toHaveText("open, not submitted");
+});
+
 test("Treatment plan tab: start the first plan from the empty state", async ({ page }) => {
   await login(page, "bcba@sample-practice.test");
   const id = await newClient(page, "India");
@@ -131,6 +148,11 @@ test("Treatment plan tab: read-only roles see the list without start buttons; RB
   await expect(coord.getByTestId("current-packet")).toBeVisible();
   await expect(coord.getByTestId("new-initial-plan")).toHaveCount(0);
   await expect(coord.getByTestId("new-reauth-plan")).toHaveCount(0);
+  // No Intake tab for the coordinator, and an old intake link lands on the overview with its tab current.
+  await expect(coord.getByTestId("intake-link")).toHaveCount(0);
+  await coord.goto(`/clients/${id}/intake`);
+  await coord.waitForURL(new RegExp(`/clients/${id}$`));
+  await expect(currentTab(coord)).toHaveText("Overview");
   await coord.close();
 
   const rbt = await browser.newPage();

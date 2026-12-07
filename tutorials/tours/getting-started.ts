@@ -79,7 +79,7 @@ export default defineTour({
     await t.caption("This is the client's page. It shows their insurance, authorization and alerts.");
     await t.point(page.getByRole("link", { name: "Intake" }), { holdMs: 300 });
     await t.caption(
-      "The buttons along the top open each part of the record: intake, assessments, goals and more.",
+      "The tabs along the top open each part of the record: intake, assessments, goals, plans and more.",
     );
     await t.point(page.getByTestId("watch-how"));
     await t.caption("On most pages, Watch how opens the video for that page.");

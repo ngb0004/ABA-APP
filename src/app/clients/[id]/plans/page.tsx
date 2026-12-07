@@ -78,7 +78,7 @@ export default async function ClientPlansPage({ params }: { params: Promise<{ id
         <div className="panel">
           <h2 style={{ marginTop: 0 }}>Start a new plan</h2>
           <p className="muted">
-            Earlier plans stay as they are. The client&apos;s goals that are not yet on a plan move to the new
+            Other plans stay as they are. The client&apos;s goals that are not yet on a plan move to the new
             one.
           </p>
           <StartPlanButtons clientId={id} initialFirst={initialFirst} />
@@ -88,7 +88,7 @@ export default async function ClientPlansPage({ params }: { params: Promise<{ id
 
       {earlier.length > 0 && (
         <section className="panel" data-testid="earlier-plans">
-          <h2 style={{ marginTop: 0 }}>Earlier plans</h2>
+          <h2 style={{ marginTop: 0 }}>Other plans</h2>
           <div className="table-wrap">
             <table className="stack">
               <thead>
@@ -106,6 +106,14 @@ export default async function ClientPlansPage({ params }: { params: Promise<{ id
                   <tr key={p.id} data-testid="earlier-plan">
                     <td data-label="Plan">
                       <Link href={`/plans/${p.id}`}>{typeLabel(p)} plan</Link>
+                      {p.open && (
+                        <>
+                          {" "}
+                          <span className="badge warn" data-testid="plan-open">
+                            open, not submitted
+                          </span>
+                        </>
+                      )}
                     </td>
                     <td data-label="Created">{p.createdOn}</td>
                     <td data-label="Authorization">{authLabel(p)}</td>
