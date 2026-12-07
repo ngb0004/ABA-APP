@@ -11,8 +11,11 @@
  */
 import type { BrowserContext, Locator, Page } from "playwright";
 import { tutorialByKey, type TutorialSection } from "./manifest";
+import { endSpeech, titleSpeech, type Clip, type Narrator } from "./narration";
+import { speechText } from "./speech";
 
-export type Cue = { startMs: number; endMs: number; text: string };
+/** A caption (or card) on screen, and the narrator's clip that starts with it. */
+export type Cue = { startMs: number; endMs: number; text: string; clip?: Clip };
 
 type OverlayState = {
   caption: string | null;
@@ -45,6 +48,15 @@ export function defineTour(
 /** Reading time for a caption: about 60 ms per character, never under 2.5 seconds. */
 export const readingMs = (text: string) => Math.max(2500, Math.round(text.length * 60));
 
+/**
+ * How long a caption (or card) stays up: its reading time, and never less than the narrator needs
+ * to finish speaking it plus 0.4 s, so the voice is never cut off and the screen never moves on
+ * mid-sentence.
+ */
+export const holdMs = (minMs: number, clipMs?: number) =>
+  Math.max(minMs, clipMs === undefined ? 0 : Math.ceil(clipMs) + NARRATION_TAIL_MS);
+export const NARRATION_TAIL_MS = 400;
+
 /** Two lines of 26px text across the caption bar. Longer captions must be split. */
 export const CAPTION_MAX_CHARS = 150;
 
@@ -57,10 +69,13 @@ export class Tour {
   /** Milliseconds of blank lead-in to cut from the front of the video. */
   leadMs = 0;
   private state: OverlayState = { caption: null, cursor: null, card: null };
-  private open: { startMs: number; minEndMs: number; text: string } | null = null;
+  private open: { startMs: number; minEndMs: number; text: string; clip?: Clip } | null = null;
   /** When the page first drew the title card, and when the end card went up (wall clock, from t0). */
   titleShownMs: number | null = null;
   endShownMs: number | null = null;
+
+  /** Speaks every caption when set (the recorder sets it); without it the tour is silent. */
+  narrator: Narrator | null = null;
 
   constructor(
     readonly page: Page,
@@ -100,7 +115,8 @@ export class Tour {
 
   private closeCue() {
     if (this.open) {
-      this.cues.push({ startMs: this.open.startMs, endMs: this.now(), text: this.open.text });
+      const { startMs, text, clip } = this.open;
+      this.cues.push({ startMs, endMs: this.now(), text, ...(clip ? { clip } : {}) });
       this.open = null;
     }
   }
@@ -111,11 +127,8 @@ export class Tour {
     if (left > 0) await this.pause(left);
   }
 
-  private async openCue(text: string) {
-    await this.settle();
-    this.closeCue();
-    const startMs = this.now();
-    this.open = { startMs, minEndMs: startMs + readingMs(text), text };
+  private clipFor(spoken: string): Clip | undefined {
+    return this.narrator?.clip(spoken);
   }
 
   /** Waits without doing anything (let the viewer look). */
@@ -124,21 +137,29 @@ export class Tour {
   }
 
   /**
-   * Shows a caption and waits long enough to read it. The caption stays up while the next actions
-   * happen, until the next caption replaces it (or clearCaption()). Pass { wait: false } to carry on
-   * at once (for example to narrate a slow page while it loads); the reading time is then yours to add.
+   * Shows a caption, speaks it, and waits until it has been read and spoken. The caption stays up
+   * while the next actions happen, until the next caption replaces it (or clearCaption()). Pass
+   * { wait: false } to carry on at once (for example to type while the narrator talks); the caption
+   * still stays up for its full time. `say` is what the narrator speaks instead of the caption, when
+   * the spoken form should differ (tutorials/speech.ts already handles abbreviations and dates).
    */
-  async caption(text: string, opts: { wait?: boolean; extraMs?: number } = {}) {
+  async caption(text: string, opts: { wait?: boolean; extraMs?: number; say?: string } = {}) {
     const clean = text.replace(/\s+/g, " ").trim();
     if (clean.length > CAPTION_MAX_CHARS)
       throw new Error(
         `Caption is ${clean.length} characters (max ${CAPTION_MAX_CHARS}); split it: "${clean}"`,
       );
     if (/\d{6}/.test(clean)) throw new Error("Captions must not show codes or long numbers");
-    await this.openCue(clean);
+    // The clip is ready before the caption goes up (normally it was spoken before recording began).
+    const clip = this.clipFor(speechText(opts.say ?? clean));
+    await this.settle();
+    this.closeCue();
     this.state.caption = clean;
     await this.render();
-    if (opts.wait !== false) await this.pause(readingMs(clean) + (opts.extraMs ?? 0));
+    const startMs = this.now();
+    const hold = holdMs(readingMs(clean), clip?.durationMs);
+    this.open = { startMs, minEndMs: startMs + hold, text: clean, clip };
+    if (opts.wait !== false) await this.pause(hold + (opts.extraMs ?? 0));
   }
 
   async clearCaption() {
@@ -163,23 +184,32 @@ export class Tour {
       body: this.def.summary,
       foot: "Yoma how-to video · fictional clients only",
     };
+    const clip = this.clipFor(titleSpeech(this.def.title, this.def.summary));
     await this.page.goto(this.def.start);
     await this.page.waitForLoadState("networkidle").catch(() => {});
     await this.render();
     this.titleShownMs ??= this.now();
     this.leadMs = Math.max(0, this.titleShownMs - 100);
     const titleText = `${this.def.title}. ${this.def.summary}`;
-    this.open = { startMs: this.titleShownMs, minEndMs: 0, text: titleText };
-    // Long enough to read the whole card, never under CARD_MS.
-    await this.pause(Math.max(CARD_MS, readingMs(titleText) + 500));
+    this.open = { startMs: this.titleShownMs, minEndMs: 0, text: titleText, clip };
+    // Long enough to read (and hear) the whole card, never under CARD_MS. The narrator starts when
+    // the card first shows, which may be before this point: hold from that moment.
+    const shownFor = this.now() - this.titleShownMs;
+    await this.pause(
+      Math.max(CARD_MS, readingMs(titleText) + 500, holdMs(0, clip?.durationMs) + 300) - shownFor,
+    );
     this.closeCue();
     this.state.card = null;
     await this.render();
     await this.pause(700);
   }
 
-  /** Shows the end card. `recap` is one short sentence on what the viewer can now do. */
-  async finish(recap: string) {
+  /**
+   * Shows the end card. `recap` is one short sentence on what the viewer can now do. The narrator
+   * says "That's it." and the recap (or `say`, when the spoken recap should differ).
+   */
+  async finish(recap: string, opts: { say?: string } = {}) {
+    const clip = this.clipFor(endSpeech(opts.say ?? recap));
     await this.clearCaption();
     this.state.card = {
       kind: "end",
@@ -191,9 +221,9 @@ export class Tour {
     await this.render();
     this.endShownMs = this.now();
     const endText = `That's it. ${recap} Find every how-to video under Help in the menu.`;
-    this.open = { startMs: this.endShownMs, minEndMs: 0, text: endText };
-    // Long enough to read the whole card, never under CARD_MS.
-    await this.pause(Math.max(CARD_MS, readingMs(endText) + 500));
+    this.open = { startMs: this.endShownMs, minEndMs: 0, text: endText, clip };
+    // Long enough to read (and hear) the whole card, never under CARD_MS.
+    await this.pause(Math.max(CARD_MS, readingMs(endText) + 500, holdMs(0, clip?.durationMs) + 300));
     this.closeCue();
   }
 

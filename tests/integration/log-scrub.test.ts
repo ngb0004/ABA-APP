@@ -53,6 +53,7 @@ describe("repository hygiene", () => {
       if (
         [
           "node_modules",
+          ".cache",
           ".next",
           ".next-e2e",
           ".git",
@@ -60,7 +61,9 @@ describe("repository hygiene", () => {
           "playwright-report",
           "exports",
           "fixtures",
-        ].includes(f)
+        ].includes(f) ||
+        // Build output (.next-tour, .next-dbg, ...): generated, not our source.
+        f.startsWith(".next")
       )
         continue;
       const p = path.join(dir, f);

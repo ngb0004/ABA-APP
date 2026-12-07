@@ -9,6 +9,7 @@ const config = [
       ".next-e2e/**",
       ".next-tour/**",
       "tutorials/.run/**",
+      ".cache/**",
       "exports/**",
       "node_modules/**",
       ".claude/worktrees/**",

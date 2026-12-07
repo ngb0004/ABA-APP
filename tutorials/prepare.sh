@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # One-time set-up for recording how-to videos:
+#   0. the narrator (tutorials/tts/setup.sh: Python packages and the Kokoro voice in .cache/tts),
 #   1. the template database aba_tour_tpl: migrated and seeded with synthetic data (today's date),
 #   2. a production build of the app in .next-tour (same env as the e2e server, mock LLM).
 # Each recording server (tutorials/serve.sh) then clones its own database from the template in a
@@ -7,6 +8,7 @@
 # Usage: bash tutorials/prepare.sh [--no-build]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash tutorials/tts/setup.sh
 TPL=aba_tour_tpl
 DB=$TPL . tutorials/env.sh
 bash scripts/db-up.sh

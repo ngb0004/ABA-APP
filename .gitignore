@@ -15,3 +15,6 @@ next-env.d.ts
 .next-tour/
 tutorials/.run/
 .next-dbg/
+
+# Narrator venv, model files and spoken clips (tutorials/tts/setup.sh)
+.cache/

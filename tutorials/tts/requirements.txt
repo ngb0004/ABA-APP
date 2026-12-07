@@ -1,0 +1,18 @@
+# Text-to-speech for the how-to video narration (tutorials/tts/setup.sh installs these into
+# .cache/tts/venv). Every package is pinned, including the indirect ones, so a fresh set-up gets
+# exactly the versions the narration was made and checked with (Python 3.13, Linux x86-64).
+kokoro-onnx==0.6.1
+onnxruntime==1.32.0
+soundfile==0.14.0
+numpy==2.5.5
+espeakng-loader==0.2.4
+phonemizer==3.6.0
+attrs==26.1.0
+dlinfo==2.0.0
+joblib==1.6.0
+typing_extensions==4.16.0
+cffi==2.1.1
+pycparser==3.12
+flatbuffers==25.12.19
+packaging==26.4
+protobuf==7.36.2

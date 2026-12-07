@@ -19,6 +19,9 @@ test("Help lists every how-to video and needs sign-in", async ({ page }) => {
     await expect(video, t.key).toHaveCount(1);
     // A recorded video: same-origin MP4, poster and a default captions track that all load.
     await expect(video).toHaveAttribute("preload", "none");
+    // The videos are narrated: the player must not start muted (and still shows captions).
+    await expect(video).not.toHaveAttribute("muted");
+    expect(await video.evaluate((v: HTMLVideoElement) => v.muted || v.defaultMuted)).toBe(false);
     await expect(video.locator("track[kind=captions]")).toHaveAttribute("default", "");
     for (const [sel, attr, type] of [
       ["source", "src", "video/mp4"],

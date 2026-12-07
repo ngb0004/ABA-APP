@@ -7,15 +7,19 @@
  *                                               record against a server you started yourself
  *                                               (bash tutorials/serve.sh 3301 aba_tour_clients)
  *
- * Output per tour, in public/help/videos/: <key>.mp4 (H.264, no audio), <key>.jpg (poster) and
- * <key>.vtt (captions, timed to the trimmed video). Raw recordings go to tutorials/.run/raw/.
- * Needs `pnpm videos:prepare` once (template database and the .next-tour build).
+ * Output per tour, in public/help/videos/: <key>.mp4 (H.264 with the narrator's voice as mono AAC),
+ * <key>.jpg (poster) and <key>.vtt (captions, timed to the trimmed video). Raw recordings go to
+ * tutorials/.run/raw/. Needs `pnpm videos:prepare` once (narrator, template database and the
+ * .next-tour build). Every line of a tour is spoken before its recording starts (tutorials/narration.ts),
+ * and the finished video's audio/caption timing is checked; a video that is out of sync fails.
  */
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdirSync, openSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, openSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { signInQuietly } from "./auth";
+import { addNarration, checkSync, durationSec, loudness, SYNC_TOLERANCE_MS, type Placement } from "./mix";
+import { collectTourLines, Narrator } from "./narration";
 import { Tour, toVtt, type TourDef } from "./tour";
 import { TOURS } from "./tours";
 
@@ -77,7 +81,7 @@ function ffmpeg(args: string[]) {
   execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { stdio: "inherit" });
 }
 
-async function recordTour(browser: Browser, def: TourDef, baseURL: string) {
+async function recordTour(browser: Browser, def: TourDef, baseURL: string, narrator: Narrator) {
   const rawDir = path.join(RAW, def.key);
   rmSync(rawDir, { recursive: true, force: true });
   mkdirSync(rawDir, { recursive: true });
@@ -93,6 +97,7 @@ async function recordTour(browser: Browser, def: TourDef, baseURL: string) {
   await Tour.install(context, () => tour!.overlayState());
   const page = await context.newPage();
   tour = new Tour(page, def);
+  tour.narrator = narrator;
   tour.t0 = Date.now();
   try {
     await def.run(tour);
@@ -126,6 +131,7 @@ async function recordTour(browser: Browser, def: TourDef, baseURL: string) {
     );
   } else console.log("Timing: title card not found in the video; using the tour clock");
   const lead = (trimMs / 1000).toFixed(3);
+  const silent = path.join(rawDir, "video-only.mp4");
   ffmpeg([
     "-i",
     rawFile,
@@ -144,22 +150,43 @@ async function recordTour(browser: Browser, def: TourDef, baseURL: string) {
     "25",
     "-movflags",
     "+faststart",
-    mp4,
+    silent,
   ]);
+  // The narrator: each caption's clip starts where the caption appears (the .vtt timing).
+  const spoken = tour.cues.filter((c) => c.clip);
+  const placements: Placement[] = spoken.map((c) => ({
+    file: c.clip!.file,
+    atMs: Math.max(0, toVideoMs(c.startMs)),
+    durationMs: c.clip!.durationMs,
+    text: c.text,
+  }));
+  // Built and checked next to the raw recording; it replaces the shipped video only if it is in sync.
+  const narrated = path.join(rawDir, "narrated.mp4");
+  addNarration(silent, placements, narrated, rawDir);
+  // Cards are found by black-frame timing above; captions are checked in the picture.
+  const cards = new Set([spoken[0], spoken[spoken.length - 1]]);
+  const sync = checkSync(
+    narrated,
+    placements,
+    spoken.map((c, i) => (cards.has(c) ? null : placements[i]!.atMs)),
+  );
+  const abs = (xs: (number | null)[]) => xs.filter((x): x is number => x !== null).map(Math.abs);
+  const worst = (xs: (number | null)[]) => Math.round(Math.max(0, ...abs(xs)));
+  console.log(
+    `Narration: ${placements.length} clips, ${loudness(narrated).toFixed(1)} LUFS; voice starts within ` +
+      `${worst(sync.audio)} ms of plan, captions within ${worst(sync.video)} ms of their voice ` +
+      `(${abs(sync.video).length} caption changes seen)`,
+  );
+  if (sync.problems.length)
+    throw new Error(
+      `${def.key}: narration is out of sync (tolerance ${SYNC_TOLERANCE_MS} ms):\n  ${sync.problems.join("\n  ")}`,
+    );
+  copyFileSync(narrated, mp4);
   ffmpeg(["-ss", "2", "-i", mp4, "-frames:v", "1", "-q:v", "3", path.join(OUT, `${def.key}.jpg`)]);
   writeFileSync(path.join(OUT, `${def.key}.vtt`), toVtt(tour.cues, trimMs, toVideoMs));
-  const seconds = execFileSync("ffprobe", [
-    "-v",
-    "error",
-    "-show_entries",
-    "format=duration",
-    "-of",
-    "default=nw=1:nk=1",
-    mp4,
-  ])
-    .toString()
-    .trim();
-  console.log(`Recorded ${def.key}: ${mp4} (${Math.round(Number(seconds))} s, ${tour.cues.length} captions)`);
+  console.log(
+    `Recorded ${def.key}: ${mp4} (${Math.round(durationSec(mp4))} s, ${tour.cues.length} captions)`,
+  );
 }
 
 async function main() {
@@ -172,12 +199,18 @@ async function main() {
   if (pending.length) throw new Error(`Not written yet: ${pending.map((t) => t.key).join(", ")}`);
   if (baseURL && chosen.length > 1)
     console.log("Note: these tours share one server and database; mutating tours may affect each other.");
+  // Speak every line before any recording starts, so the narrator never holds up a take.
+  const narrator = new Narrator();
+  for (const def of chosen)
+    narrator.synthesize(
+      collectTourLines(path.join(ROOT, `tutorials/tours/${def.key}.ts`), def.title, def.summary),
+    );
   const browser = await chromium.launch();
   try {
     for (const def of chosen) {
       if (baseURL) {
         await waitForServer(baseURL);
-        await recordTour(browser, def, baseURL);
+        await recordTour(browser, def, baseURL, narrator);
         continue;
       }
       // A fresh server and database for each tour, so tours that change data never collide.
@@ -185,7 +218,7 @@ async function main() {
       const child = startServer(AUTO_PORT, db);
       try {
         await waitForServer(`http://localhost:${AUTO_PORT}`, child);
-        await recordTour(browser, def, `http://localhost:${AUTO_PORT}`);
+        await recordTour(browser, def, `http://localhost:${AUTO_PORT}`, narrator);
       } finally {
         stopServer(AUTO_PORT);
       }
