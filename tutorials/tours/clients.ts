@@ -140,7 +140,9 @@ export default defineTour({
     // The client page
     await t.caption("This is the new client's page. Everything about this child starts here.");
     await t.point(page.getByRole("link", { name: "Intake" }));
-    await t.caption("These buttons open each part of the record: intake, assessments, goals and records.");
+    await t.caption(
+      "These tabs open each part of the record: intake, assessments, goals, treatment plan and records.",
+    );
     const clientPanel = page.locator(".panel").filter({ has: page.getByRole("heading", { name: "Client" }) });
     await t.point(clientPanel);
     await t.caption(

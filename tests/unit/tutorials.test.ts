@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { tutorialForPath, TUTORIAL_GROUPS, TUTORIALS } from "../../tutorials/manifest";
 import { CAPTION_MAX_CHARS, readingMs, toVtt } from "../../tutorials/tour";
@@ -60,5 +62,32 @@ describe("tour captions", () => {
     expect(vtt).toBe(
       "WEBVTT\n\n1\n00:00:00.500 --> 00:00:03.000\nFirst\n\n2\n00:00:03.000 --> 01:02:04.250\nSecond\n",
     );
+  });
+});
+
+describe("shipped video captions", () => {
+  // Plans moved from the bottom of the client page to their own tab, and the start buttons were renamed:
+  // captions that still describe the old page would send users looking for things that are gone.
+  const STALE = [
+    /near the bottom of the client/i,
+    /New initial plan/,
+    /New reauth plan/,
+    /buttons (along the top )?open/i,
+  ];
+  const dir = join(__dirname, "../../public/help/videos");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".vtt"));
+
+  it("exist for every tutorial", () => {
+    expect(files.sort()).toEqual(TUTORIALS.map((t) => `${t.key}.vtt`).sort());
+  });
+
+  it.each(files)("%s does not describe the old client page", (f) => {
+    const text = readFileSync(join(dir, f), "utf8");
+    for (const re of STALE) expect(text, `${f} matches ${re}`).not.toMatch(re);
+  });
+
+  it.each(TOURS.map((t) => t.key))("the %s tour does not describe the old client page", (key) => {
+    const text = readFileSync(join(__dirname, `../../tutorials/tours/${key}.ts`), "utf8");
+    for (const re of STALE) expect(text, `${key} matches ${re}`).not.toMatch(re);
   });
 });

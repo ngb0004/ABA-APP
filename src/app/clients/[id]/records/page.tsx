@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClientTabs } from "@/components/client-tabs";
 import { clientFields } from "@/components/client-fields";
 import { label, labeled } from "@/components/labels";
 import { planTypeLine } from "@/components/payor-display";
@@ -186,6 +187,7 @@ export default async function RecordsPage({
           ← {c.firstName} {c.lastName}
         </Link>
       </p>
+      <ClientTabs role={ctx.role} clientId={id} />
       <h1>Records</h1>
       <InactiveBanner client={status} />
       <p className="alert warn">

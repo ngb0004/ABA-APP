@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ClientTabs } from "@/components/client-tabs";
 import { IntakeForm } from "@/components/intake-form";
 import { applicableFields } from "@/lib/intake/schema";
 import { can } from "@/lib/permissions";
@@ -12,6 +14,8 @@ export const metadata: Metadata = { title: "Parent intake" };
 export default async function IntakePage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
+  // Roles without intake access have no Intake tab: an old link lands on the client's overview.
+  if (!can(ctx.role, "intake:read")) redirect(`/clients/${id}`);
   const asOf = asOfToday();
   const d = await orNotFound(() => clientDetail(ctx, id, asOf));
   // The age comes from the record even for roles that do not see the date of birth.
@@ -31,6 +35,7 @@ export default async function IntakePage({ params }: { params: Promise<{ id: str
           ← {d.client.firstName} {d.client.lastName}
         </Link>
       </p>
+      <ClientTabs role={ctx.role} clientId={id} />
       <h1>Parent intake</h1>
       <ClientInactiveBanner ctx={ctx} clientId={id} />
       <p className="muted">
@@ -38,11 +43,7 @@ export default async function IntakePage({ params }: { params: Promise<{ id: str
         must be answered or marked none / not applicable before submission. Age-conditional fields appear at
         the applicable age (client is {age}).
       </p>
-      {!can(ctx.role, "intake:read") ? (
-        <p className="alert warn" data-testid="intake-hidden">
-          Intake answers are visible to the clinical team only.
-        </p>
-      ) : can(ctx.role, "intake:write") ? (
+      {can(ctx.role, "intake:write") ? (
         <IntakeForm clientId={id} fields={fields} initial={initial} canSubmit />
       ) : (
         <p className="alert warn">Your role can view the client but cannot edit the intake.</p>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClientTabs } from "@/components/client-tabs";
 import { ActionButton, Html } from "@/components/actions";
 import { FlatExplanation, GoalActionButton, GoalMenu, GoalRecordEditor } from "@/components/goal-editor";
 import { RecordForm } from "@/components/record-form";
@@ -32,6 +33,7 @@ export default async function GoalsPage({ params }: { params: Promise<{ id: stri
             ← {n.client.firstName} {n.client.lastName}
           </Link>
         </p>
+        <ClientTabs role={ctx.role} clientId={id} />
         <h1>Goals</h1>
         <InactiveBanner client={st} />
         <div className="panel table-wrap">
@@ -80,6 +82,7 @@ export default async function GoalsPage({ params }: { params: Promise<{ id: stri
           ← {v.client.firstName} {v.client.lastName}
         </Link>
       </p>
+      <ClientTabs role={ctx.role} clientId={id} />
       <h1>Goals</h1>
       <InactiveBanner client={status} />
       <div className="grid2">

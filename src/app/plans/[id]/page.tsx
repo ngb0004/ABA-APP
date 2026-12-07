@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClientTabs } from "@/components/client-tabs";
 import { Html } from "@/components/actions";
 import { AuditPanel } from "@/components/audit-panel";
 import { PLAN_CONTENT_ID, PlanSectionNav } from "@/components/plan-section-nav";
@@ -29,6 +30,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
           ← {b.client.firstName} {b.client.lastName}
         </Link>
       </p>
+      <ClientTabs role={ctx.role} clientId={b.client.id} />
       <h1>{b.plan.type === "reauth" ? "Reauthorization" : "Initial"} treatment plan</h1>
       <InactiveBanner client={b.client} />
       <div className="plan-layout">

@@ -66,16 +66,19 @@ export default defineTour({
     // Start a plan
     await t.caption("A plan belongs to one client. Open the client.", { wait: false });
     await t.click(page.getByRole("link", { name: "Alpha Testchild" }));
-    const plans = page.getByRole("heading", { name: "Treatment plans" });
+    const plans = page.getByTestId("plans-link");
     await plans.waitFor();
-    await center(plans);
     await t.point(plans);
+    await t.caption("Plans have their own tab at the top of the client's page.", { wait: false });
+    await t.click(plans);
+    await page.getByRole("heading", { name: "Treatment plan", level: 1 }).waitFor();
+    await t.caption("Alpha is new to services and has no plan yet, so this is a first plan.");
     await t.caption(
-      "Plans are near the bottom of the client's page. Alpha is new to services, so this is a first plan.",
+      "Click Start initial plan. For a returning client you'd choose Start reauthorization plan.",
+      {
+        wait: false,
+      },
     );
-    await t.caption("Click New initial plan. For a returning client you'd choose New reauth plan.", {
-      wait: false,
-    });
     await t.click(page.getByTestId("new-initial-plan"));
     await page.waitForURL(/\/plans\//);
     await page.getByRole("heading", { name: "Initial treatment plan" }).waitFor();

@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ActionButton } from "@/components/actions";
 import { CareTeamPanel } from "@/components/care-team-panel";
+import { ClientTabs } from "@/components/client-tabs";
 import { ClientStatusMenu } from "@/components/client-status-menu";
 import { InactiveBanner } from "@/components/inactive-banner";
 import { label } from "@/components/labels";
 import { RuleSource, Status } from "@/components/status";
+import { StartPlanButtons } from "@/components/start-plan-buttons";
 import { toDay } from "@/lib/dates";
 import { can } from "@/lib/permissions";
+import { clientPlans, PACKET_STATE_LABEL } from "@/lib/services/client-plans";
 import { clientDetail, practiceTimeZone } from "@/lib/services/clients";
 import { recordAccessView } from "@/lib/services/record-export";
 import { RecordAccessPanel, RELATION_LABELS } from "@/components/record-access";
@@ -23,9 +25,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const d = await orNotFound(() => clientDetail(ctx, id, asOfToday()));
   const timeZone = await practiceTimeZone(ctx);
   const c = d.client;
-  // No authorization yet, or only an initial one and no plan written: the initial plan comes first.
-  // Otherwise the next plan is a reauthorization.
-  const initialFirst = !d.auth || (d.auth.kind === "initial" && c.plans.length === 0);
+  const plans = can(ctx.role, "plan:read") ? await clientPlans(ctx, id) : null;
   const pct = (n: number | null) => (n === null ? "n/a" : `${Math.round(n * 100)}%`);
   // "Today" for the inactive date: the pinned demo date, else today in the practice's time zone.
   const today = process.env.APP_AS_OF ?? dayInZone(new Date(), timeZone);
@@ -53,32 +53,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           />
         )}
       </div>
+      <ClientTabs role={ctx.role} clientId={id} />
       <InactiveBanner client={c} />
-      <div className="row" style={{ marginBottom: 12 }}>
-        {can(ctx.role, "intake:read") && (
-          <Link className="btn secondary" href={`/clients/${id}/intake`}>
-            Intake
-          </Link>
-        )}
-        <Link className="btn secondary" href={`/clients/${id}/assessments`} data-testid="assessments-link">
-          Assessments
-        </Link>
-        <Link className="btn secondary" href={`/clients/${id}/goals`}>
-          Goals
-        </Link>
-        <Link className="btn secondary" href={`/clients/${id}/records`} data-testid="records-link">
-          Records
-        </Link>
-        {can(ctx.role, "payor:read") && (
-          <Link
-            className="btn secondary"
-            href={`/clients/${id}/requirements`}
-            data-testid="requirements-link"
-          >
-            Payor requirements
-          </Link>
-        )}
-      </div>
 
       {access && (access.requests.length > 0 || access.exports.length > 0) && (
         <RecordAccessPanel
@@ -459,46 +435,30 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
 
       <CareTeamPanel ctx={ctx} clientId={id} />
 
-      {can(ctx.role, "plan:read") && (
-        <div className="panel">
-          <h2 style={{ marginTop: 0 }}>Treatment plans</h2>
-          {!c.plans.length && <p className="muted">No plans yet.</p>}
-          <ul>
-            {c.plans.map((p) => (
-              <li key={p.id}>
-                <Link href={`/plans/${p.id}`}>
-                  {p.type === "reauth" ? "Reauthorization" : "Initial"} plan
-                </Link>{" "}
-                <span className="muted">
-                  created {dayInZone(p.createdAt, timeZone)} · {p.status}
-                </span>
-              </li>
-            ))}
-          </ul>
+      {plans && (
+        <div className="panel" data-testid="overview-plan">
+          <h2 style={{ marginTop: 0 }}>Treatment plan</h2>
+          {plans.current ? (
+            <p>
+              <Link href={`/plans/${plans.current.id}`}>
+                {plans.current.type === "reauth" ? "Reauthorization" : "Initial"} plan
+              </Link>{" "}
+              <span className="muted">
+                created {plans.current.createdOn} · {plans.current.approved} of {plans.current.sections}{" "}
+                sections approved · packet {PACKET_STATE_LABEL[plans.current.packet]}
+              </span>
+            </p>
+          ) : (
+            <p className="muted">{plans.earlier.length ? "No open plan." : "No plans yet."}</p>
+          )}
+          <p>
+            <Link href={`/clients/${id}/plans`} data-testid="all-plans-link">
+              All plans
+            </Link>
+          </p>
           {d.inactive && <p className="muted">Reactivate the client to start a new plan.</p>}
           {can(ctx.role, "plan:create") && !d.inactive && (
-            <div className="row">
-              <ActionButton
-                url={`/api/clients/${id}/plans`}
-                body={{ type: "initial" }}
-                redirectKey="planId"
-                redirectPrefix="/plans/"
-                secondary={!initialFirst}
-                testId="new-initial-plan"
-              >
-                New initial plan
-              </ActionButton>
-              <ActionButton
-                url={`/api/clients/${id}/plans`}
-                body={{ type: "reauth" }}
-                redirectKey="planId"
-                redirectPrefix="/plans/"
-                secondary={initialFirst}
-                testId="new-reauth-plan"
-              >
-                New reauth plan
-              </ActionButton>
-            </div>
+            <StartPlanButtons clientId={id} initialFirst={plans.initialFirst} />
           )}
         </div>
       )}

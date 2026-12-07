@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClientTabs } from "@/components/client-tabs";
 import { sampleFilesAllowed } from "@/lib/env";
 import { AddAssessment } from "@/components/add-assessment";
 import { addOptions, assessmentFields, editValues } from "@/components/assessment-fields";
@@ -59,6 +60,7 @@ export default async function AssessmentsPage({ params }: { params: Promise<{ id
           ← {client.firstName} {client.lastName}
         </Link>
       </p>
+      <ClientTabs role={ctx.role} clientId={id} />
       <h1>Assessments</h1>
       <InactiveBanner client={status} />
       <p className="page-sub">

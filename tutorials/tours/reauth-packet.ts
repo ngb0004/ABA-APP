@@ -151,11 +151,12 @@ export default defineTour({
     await t.pause(2000);
     await t.click(page.getByRole("link", { name: "Bravo Testchild" }));
     await page.getByRole("heading", { level: 1 }).waitFor();
-    const planLink = page.locator(`a[href="/plans/${planId}"]`);
+    await t.caption("Treatment plans have their own tab at the top of the client page.", { wait: false });
+    await t.click(page.getByTestId("plans-link"));
+    await page.getByRole("heading", { name: "Treatment plan", level: 1 }).waitFor();
+    const planLink = page.locator(`a[href="/plans/${planId}"]`).first();
     await center(planLink);
-    await t.caption("Treatment plans are listed near the bottom of the client page. Open the plan.", {
-      wait: false,
-    });
+    await t.caption("Open the plan.", { wait: false });
     await t.pause(2000);
     await t.click(planLink);
     await page.getByText("22 of 23 sections approved").waitFor();
@@ -285,10 +286,11 @@ export default defineTour({
     await t.pause(1500);
     await pointBelow(t, authCard.locator("tr").filter({ hasText: "97153" }).first());
     await t.caption("The weekly hours come from the units approved per week. Four units make one hour.");
-    await t.caption("Then go back to the plan. It is listed near the bottom of the client page.", {
+    await t.caption("Then go back to the plan: it is on the client's Treatment plan tab.", {
       wait: false,
     });
-    const planLinkAgain = page.locator(`a[href="/plans/${planId}"]`);
+    await t.click(page.getByTestId("plans-link"));
+    const planLinkAgain = page.locator(`a[href="/plans/${planId}"]`).first();
     await center(planLinkAgain);
     await t.pause(1500);
     await t.click(planLinkAgain);
