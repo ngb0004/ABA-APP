@@ -184,6 +184,39 @@ async function seededAsOf(orgId: string): Promise<string | null> {
   }
 }
 
+/**
+ * Migrations that once failed on a hosted demo and were since made safe to run again. If one is
+ * recorded as failed, Prisma refuses every later migration (P3009) and the app never starts, so
+ * the failed attempt is marked rolled back and `migrate deploy` applies the fixed version.
+ * Only migrations listed here: any other failure still stops startup for a person to look at.
+ */
+const RETRYABLE_MIGRATIONS = [
+  // Its backfill ran under forced row-level security, saw no plans, and the NOT NULL step failed.
+  "20261206090000_plan_created_on",
+];
+
+async function clearRetryableFailedMigrations(shared: NodeJS.ProcessEnv) {
+  const pg = new PrismaClient({ datasourceUrl: ownerUrl });
+  let failed: { migration_name: string }[] = [];
+  try {
+    failed = await pg.$queryRaw<{ migration_name: string }[]>`
+      SELECT migration_name FROM "_prisma_migrations"
+      WHERE finished_at IS NULL AND rolled_back_at IS NULL`;
+  } catch {
+    return; // no migrations table yet: a fresh database
+  } finally {
+    await pg.$disconnect();
+  }
+  for (const { migration_name: name } of failed) {
+    if (!RETRYABLE_MIGRATIONS.includes(name)) continue;
+    say(`retrying migration ${name}, which failed on an earlier start`);
+    execSync(`pnpm exec prisma migrate resolve --rolled-back ${name}`, {
+      stdio: "inherit",
+      env: { ...shared, DATABASE_URL: ownerUrl, DIRECT_DATABASE_URL: ownerUrl },
+    });
+  }
+}
+
 /** Re-apply demo credentials without touching clinical data. */
 async function syncDemoCredentials() {
   const pg = new PrismaClient({ datasourceUrl: appUrl });
@@ -249,6 +282,7 @@ async function main() {
   say("setting up database roles");
   await setupRolesAndDatabase();
   say("applying migrations");
+  await clearRetryableFailedMigrations(shared);
   execSync("pnpm exec prisma migrate deploy", {
     stdio: "inherit",
     env: { ...shared, DATABASE_URL: ownerUrl, DIRECT_DATABASE_URL: ownerUrl },

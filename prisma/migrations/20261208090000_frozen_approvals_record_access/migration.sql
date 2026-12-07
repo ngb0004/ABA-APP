@@ -30,10 +30,16 @@ ALTER TABLE "packet_export" ADD CONSTRAINT "packet_export_org_id_fkey"
 ALTER TABLE "packet_export" ADD CONSTRAINT "packet_export_planId_fkey"
   FOREIGN KEY ("planId") REFERENCES "plan"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Exports made before this table existed.
+-- Exports made before this table existed. Both tables force row-level security even for their
+-- owner, so without lifting FORCE for this one statement the SELECT would see no packets and the
+-- history would silently stay empty on a database that already holds exports.
+ALTER TABLE "packet" NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE "packet_export" NO FORCE ROW LEVEL SECURITY;
 INSERT INTO "packet_export" ("id", "org_id", "planId", "sha256", "kind", "byteSize", "createdAt")
 SELECT gen_random_uuid(), "org_id", "planId", "pdfSha256", 'packet', 0, COALESCE("exportedAt", CURRENT_TIMESTAMP)
 FROM "packet" WHERE "pdfSha256" IS NOT NULL;
+ALTER TABLE "packet" FORCE ROW LEVEL SECURITY;
+ALTER TABLE "packet_export" FORCE ROW LEVEL SECURITY;
 
 -- A submitted packet's PDF and hash never change (the copy the payor received).
 CREATE OR REPLACE FUNCTION packet_submitted_is_final() RETURNS trigger
