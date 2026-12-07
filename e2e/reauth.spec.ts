@@ -39,8 +39,20 @@ test("Client 2 reauth: AI draft with source links, letter upload, export blocked
   await total.click();
   await expect(page).toHaveURL(new RegExp(`/clients/${clientId}/vbmapp#admin-2$`));
 
+  // The audit log names the AI call plainly and opens its full details, prompt hash included.
+  await page.goto("/audit");
+  const aiRow = page.locator("tr").filter({ has: page.getByRole("cell", { name: "AI call", exact: true }) });
+  await expect(aiRow.first().locator('td[data-label="Record"]')).toContainText("Plan section");
+  const details = aiRow.first().getByTestId("audit-details");
+  await details.locator("summary").click();
+  await expect(details.locator("pre")).toContainText(/"promptHash": "[0-9a-f]{64}"/);
+
   // Packet: upload and confirm the payor letter; export is blocked.
   await page.goto(`/plans/${planId}/packet`);
+  // Every "Done" box on the checklist is named by its item.
+  const doneBoxes = page.getByTestId("checklist-done");
+  expect(await doneBoxes.count()).toBeGreaterThan(0);
+  for (const box of await doneBoxes.all()) await expect(box).toHaveAccessibleName(/^Done: \S/);
   await page
     .getByTestId("letter-upload")
     .locator("input[type=file]")

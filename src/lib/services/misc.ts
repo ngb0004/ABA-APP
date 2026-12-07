@@ -1,5 +1,6 @@
 import { assertClientIdAccess } from "../access/clients";
 import type { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { audit } from "../audit";
 import { withOrg, type OrgCtx } from "../db";
 import { ageYears, toDay, type Day } from "../dates";
@@ -9,43 +10,90 @@ import { HttpError } from "../log";
 import { can, requirePermission } from "../permissions";
 import { assertClientActive } from "./client-status";
 
+/**
+ * Save intake answers. The payload covers the fields it names: a field sent with an answer is
+ * replaced by it, and a field sent as `null` was cleared and is removed (so an unticked safety
+ * answer stops raising its flag). Fields not named keep their stored answer (a role that cannot
+ * see restricted fields never sends them, and must not wipe them).
+ *
+ * A draft save keeps what is well-formed and reports the rest (a half-typed table row must not
+ * block every other answer from saving). A failed Submit still saves the draft, then refuses.
+ */
 export async function saveIntake(
   ctx: OrgCtx,
   clientId: string,
   answers: unknown,
   submit: boolean,
   asOf: Day,
-) {
+): Promise<{ status: string; issues: string[] }> {
   requirePermission(ctx, "intake:write");
-  return withOrg(ctx, async (tx) => {
+  const raw = z.record(z.string(), z.unknown()).safeParse(answers);
+  if (!raw.success) throw new HttpError(422, "Answers must be an object");
+  const cleared = Object.keys(raw.data).filter((k) => raw.data[k] === null);
+  const given = Object.fromEntries(Object.entries(raw.data).filter(([, v]) => v !== null));
+  const unknown = cleared.filter((k) => !FIELD_BY_ID.has(k));
+  if (unknown.length) throw new HttpError(422, unknown.map((k) => `${k}: Unknown field`).join("; "));
+  const draft = validateDraft(given);
+  // Unknown fields are a broken client, not a half-typed answer.
+  const bad = draft.issues.filter((i) => !FIELD_BY_ID.has(i.fieldId));
+  if (bad.length) throw new HttpError(422, bad.map((i) => `${i.fieldId}: ${i.message}`).join("; "));
+  // Restricted answers can only be written (or cleared) by roles that may read them.
+  if (
+    !can(ctx, "client:read_restricted") &&
+    Object.keys(raw.data).some((k) => FIELD_BY_ID.get(k)?.sensitivity === "restricted")
+  )
+    throw new HttpError(403, "Restricted fields are BCBA only");
+  const invalid = draft.issues.map((i) => `${FIELD_BY_ID.get(i.fieldId)?.label ?? i.fieldId}: ${i.message}`);
+  const result = await withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     const client = await tx.client.findUniqueOrThrow({ where: { id: clientId }, include: { intakes: true } });
     const existing = client.intakes[0];
-    const draft = validateDraft(answers);
-    if (!draft.ok) throw new HttpError(422, draft.issues.map((i) => `${i.fieldId}: ${i.message}`).join("; "));
-    // Restricted answers can only be written by roles that may read them.
-    if (
-      !can(ctx, "client:read_restricted") &&
-      Object.keys(draft.answers).some((k) => FIELD_BY_ID.get(k)?.sensitivity === "restricted")
-    )
-      throw new HttpError(403, "Restricted fields are BCBA only");
-    const merged = { ...((existing?.answers ?? {}) as IntakeAnswers), ...draft.answers };
+    const before = (existing?.answers ?? {}) as IntakeAnswers;
+    const merged: IntakeAnswers = { ...before, ...draft.answers };
+    for (const k of cleared) delete merged[k];
+    let refusal: string | null = null;
     if (submit) {
       const v = validateSubmission(merged, ageYears(toDay(client.dob), asOf));
-      if (!v.ok)
-        throw new HttpError(
-          422,
-          `Answer every field or mark it none / not applicable: ${v.issues.map((i) => FIELD_BY_ID.get(i.fieldId)?.label ?? i.fieldId).join("; ")}`,
-        );
+      if (!v.ok || invalid.length)
+        refusal = `Answer every field or mark it none / not applicable: ${[
+          ...new Set([
+            ...draft.issues.map((i) => FIELD_BY_ID.get(i.fieldId)?.label ?? i.fieldId),
+            ...v.issues.map((i) => FIELD_BY_ID.get(i.fieldId)?.label ?? i.fieldId),
+          ]),
+        ].join("; ")}`;
     }
+    const submitted = submit && !refusal;
+    const status = submitted ? "submitted" : (existing?.status ?? "draft");
     const data = {
       answers: merged as Prisma.InputJsonValue,
-      status: submit ? "submitted" : (existing?.status ?? "draft"),
-      ...(submit ? { submittedAt: new Date() } : {}),
+      status,
+      ...(submitted ? { submittedAt: new Date() } : {}),
     };
-    if (existing) await tx.intake.update({ where: { id: existing.id }, data });
-    else await tx.intake.create({ data: { orgId: ctx.orgId, clientId, ...data } });
+    const intakeId = existing
+      ? (await tx.intake.update({ where: { id: existing.id }, data, select: { id: true } })).id
+      : (await tx.intake.create({ data: { orgId: ctx.orgId, clientId, ...data }, select: { id: true } })).id;
+    // Which fields changed, by id only (never the answers themselves).
+    const changed = Object.keys(draft.answers).filter((k) => !sameJson(before[k], draft.answers[k]));
+    const removed = cleared.filter((k) => k in before);
+    await audit(tx, {
+      action: submitted ? "intake:submit" : "intake:save",
+      entityType: "Intake",
+      entityId: intakeId,
+      meta: {
+        clientId,
+        changedFields: changed,
+        clearedFields: removed,
+        ...(refusal ? { submitRefused: true } : {}),
+      },
+    });
+    return { status, refusal };
   });
+  if (result.refusal) throw new HttpError(422, result.refusal, undefined, { draftSaved: true });
+  return { status: result.status, issues: invalid };
+}
+
+function sameJson(a: unknown, b: unknown) {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 const DEFICIT_FOR: Record<string, string> = {

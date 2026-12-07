@@ -23,7 +23,7 @@ import {
   type RuleType,
 } from "@/lib/payors/types";
 import { clientRequirements } from "@/lib/services/requirements";
-import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
+import { practiceAsOf, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { ClientInactiveBanner } from "@/components/inactive-banner";
 
 export const metadata: Metadata = { title: "Payor requirements" };
@@ -38,7 +38,7 @@ const STATUS_CLASS: Record<RequirementStatus, string> = {
 export default async function RequirementsPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
-  const d = await orNotFound(() => clientRequirements(ctx, id, asOfToday()));
+  const d = await orNotFound(async () => clientRequirements(ctx, id, await practiceAsOf(ctx)));
 
   return (
     <>

@@ -19,7 +19,7 @@ import {
 import { effectivePlanState, evaluateRules, scopeFindings } from "../payors/evaluate";
 import type { PlanType, Rule, ScopeFinding } from "../payors/types";
 import { requirePermission } from "../permissions";
-import { dayInZone } from "../time-format";
+import { instantDay } from "../clock";
 import { historicalAsOf, historicalRuleResults } from "../inactive-view";
 import { orgSettings } from "./clients";
 import { applicableRules, buildEvalContext, loadRules } from "./payors";
@@ -209,7 +209,7 @@ export async function clientRequirements(ctx: OrgCtx, clientId: string, asOf: Da
       .filter((l) => l.status === "confirmed")
       .map((l) => ({
         id: l.id,
-        date: dayInZone(l.createdAt, timeZone),
+        date: instantDay(l.createdAt, timeZone),
         classification: l.classification,
         requirements:
           ((l.extracted as { requirements?: unknown }).requirements as string[] | undefined) ?? [],

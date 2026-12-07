@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { api, readJson } from "@/lib/server/api";
-import { asOfToday } from "@/lib/server/as-of";
+import { practiceAsOf } from "@/lib/server/as-of";
 import { DISCONTINUE_REASON_MAX, discontinueGoal } from "@/lib/services/plans";
 
 const Body = z.object({
@@ -13,5 +13,5 @@ const Body = z.object({
 });
 
 export const POST = api<{ id: string }>(async (req, ctx, { id }) =>
-  discontinueGoal(ctx, id, await readJson(req, Body), asOfToday()),
+  discontinueGoal(ctx, id, await readJson(req, Body), await practiceAsOf(ctx)),
 );

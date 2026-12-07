@@ -8,6 +8,7 @@
  * Permissions mirror the manual entry: upload and discard as `assessment:write`, confirm as
  * `assessment:confirm`, review as `client:read`.
  */
+import { asOfToday } from "../server/as-of";
 import { assertClientAccess, assertClientIdAccess } from "../access/clients";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -70,7 +71,7 @@ export async function uploadAssessmentImport(
   ctx: OrgCtx,
   clientId: string,
   input: { filename: string; data: Buffer; typeKey: unknown; module?: unknown },
-  asOf: string = toDay(new Date()),
+  asOf: string = asOfToday(),
   catalog: Catalog = assessmentCatalog(),
 ) {
   requirePermission(ctx, "assessment:write");
@@ -199,7 +200,7 @@ export async function confirmAssessmentImport(
   ctx: OrgCtx,
   importId: string,
   input: unknown,
-  asOf: string = toDay(new Date()),
+  asOf: string = asOfToday(),
   catalog: Catalog = assessmentCatalog(),
 ) {
   requirePermission(ctx, "assessment:confirm");

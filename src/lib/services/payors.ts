@@ -1,3 +1,4 @@
+import { asOfToday } from "../server/as-of";
 import { assessmentCatalog } from "../assessments/catalog";
 import { assessmentItem } from "../assessments/view";
 import type { Tx } from "../db";
@@ -68,7 +69,7 @@ const snapshotState = (s: {
 });
 
 /** Attach computed trust (evidence + source health) to rule rows, in a few batched queries. */
-export async function withTrust(tx: Tx, rows: RuleRow[], today: Day = toDay(new Date())): Promise<Rule[]> {
+export async function withTrust(tx: Tx, rows: RuleRow[], today: Day = asOfToday()): Promise<Rule[]> {
   if (!rows.length) return [];
   // A blank lineage (rows from before the library sync) never picks up anyone's evidence.
   const lineages = [...new Set(rows.map((r) => r.lineageKey).filter(Boolean))];

@@ -14,8 +14,8 @@ import { can } from "@/lib/permissions";
 import { packetView } from "@/lib/services/packets";
 import { planView } from "@/lib/services/plans";
 import { practiceTimeZone } from "@/lib/services/clients";
-import { formatDateTime } from "@/lib/time-format";
-import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
+import { formatInstant } from "@/lib/clock";
+import { practiceAsOf, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { InactiveBanner } from "@/components/inactive-banner";
 
 export const metadata: Metadata = { title: "Packet and export" };
@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "Packet and export" };
 export default async function PacketPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
-  const asOf = asOfToday();
+  const asOf = await practiceAsOf(ctx);
   const [pv, plan, timeZone] = await orNotFound(() =>
     Promise.all([packetView(ctx, id, asOf), planView(ctx, id, asOf), practiceTimeZone(ctx)]),
   );
@@ -76,7 +76,7 @@ export default async function PacketPage({ params }: { params: Promise<{ id: str
         {pv.packet?.exportedAt && (
           <span className="muted">
             {" "}
-            · exported {formatDateTime(pv.packet.exportedAt, timeZone)} · sha256{" "}
+            · exported {formatInstant(pv.packet.exportedAt, timeZone)} · sha256{" "}
             {pv.packet.pdfSha256?.slice(0, 12)}…
           </span>
         )}
@@ -174,7 +174,7 @@ export default async function PacketPage({ params }: { params: Promise<{ id: str
                   </td>
                   <td data-label="Done">
                     {i.source !== "auto" && can(role, "packet:manage") && (
-                      <ChecklistToggle planId={id} itemKey={i.key} done={!!i.done} />
+                      <ChecklistToggle planId={id} itemKey={i.key} done={!!i.done} label={i.label} />
                     )}
                   </td>
                 </tr>
@@ -263,7 +263,7 @@ export default async function PacketPage({ params }: { params: Promise<{ id: str
               <tbody>
                 {pv.exports.map((e) => (
                   <tr key={e.id}>
-                    <td data-label="">{formatDateTime(e.createdAt, timeZone)}</td>
+                    <td data-label="">{formatInstant(e.createdAt, timeZone)}</td>
                     <td data-label="Kind">
                       {e.kind === "copy" ? "read-only copy" : "packet"}
                       {pv.packet?.status === "submitted" && pv.packet.pdfSha256 === e.sha256 && (

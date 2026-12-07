@@ -15,7 +15,8 @@ import type { Catalog } from "../assessments/catalog";
 import type { Proposal } from "../assessments/extract";
 import { AssessmentValidationError, validateAssessment } from "../assessments/validate";
 import type { OrgCtx, Tx } from "../db";
-import { dayToDate, toDay } from "../dates";
+import { dayToDate } from "../dates";
+import { asOfToday } from "../server/as-of";
 import { HttpError } from "../log";
 import { afterAssessmentConfirmed } from "./plans";
 
@@ -91,7 +92,7 @@ export async function confirmGridImport(
     parsed: unknown;
   },
   input: unknown,
-  asOf: string = toDay(new Date()),
+  asOf: string = asOfToday(),
   catalog: Catalog,
   layout: AbllsLayout = abllsLayout(),
 ) {

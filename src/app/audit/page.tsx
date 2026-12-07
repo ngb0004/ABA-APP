@@ -4,21 +4,14 @@ import { db, withOrg } from "@/lib/db";
 import { requirePermission } from "@/lib/permissions";
 import { requirePageCtx } from "@/lib/server/page-session";
 import { orgSettings } from "@/lib/services/clients";
-import { formatDateTime } from "@/lib/time-format";
+import { formatInstant } from "@/lib/clock";
+import { actionLabel, auditDetails, recordLabel } from "@/lib/audit-labels";
 
 export const metadata: Metadata = { title: "Audit log" };
 
 const PAGE_SIZE = 300;
 /** Automatic per-query events ("read:findMany", "write:update"). Hidden unless asked for. */
 const AUTO_PREFIXES = ["read:", "write:"];
-
-/** "payor_rule:verify" -> "Payor rule: verify". The raw action stays in the tooltip. */
-function actionLabel(action: string): string {
-  const [head, ...rest] = action.split(":");
-  const h = (head ?? "").replace(/_/g, " ");
-  const title = h.charAt(0).toUpperCase() + h.slice(1);
-  return rest.length ? `${title}: ${rest.join(":").replace(/_/g, " ")}` : title;
-}
 
 export default async function AuditPage({
   searchParams,
@@ -89,6 +82,8 @@ export default async function AuditPage({
       <p className="muted">
         Append-only. Shows {PAGE_SIZE} events at a time for this organization, newest first. IDs only; no
         client details are stored in audit metadata.
+        {process.env.APP_AS_OF &&
+          ` This site's calendar is pinned to ${process.env.APP_AS_OF}: events recorded after that day are shown on it (hover a time for the recorded UTC time).`}
       </p>
       <p className="row">
         {showAll ? (
@@ -117,14 +112,14 @@ export default async function AuditPage({
               <th>User</th>
               <th>Action</th>
               <th>Record</th>
-              <th>Meta</th>
+              <th>Details</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td data-label="When" style={{ whiteSpace: "nowrap" }} title={r.createdAt.toISOString()}>
-                  {formatDateTime(r.createdAt, timeZone, { seconds: true })}
+                  {formatInstant(r.createdAt, timeZone, { seconds: true })}
                 </td>
                 <td data-label="User" className="muted">
                   {r.userId ? who(r.userId) : "system"}
@@ -133,13 +128,14 @@ export default async function AuditPage({
                 <td data-label="Action" title={r.action}>
                   {actionLabel(r.action)}
                 </td>
-                <td data-label="Record">
-                  {r.entityType} <span className="muted">{r.entityId?.slice(0, 8)}</span>
+                <td data-label="Record" title={r.entityType}>
+                  {recordLabel(r.entityType)}{" "}
+                  <span className="muted" title={r.entityId ?? undefined}>
+                    {r.entityId?.slice(0, 8)}
+                  </span>
                 </td>
-                <td data-label="Meta">
-                  <code style={{ fontSize: 11, overflowWrap: "anywhere" }}>
-                    {JSON.stringify(r.meta).slice(0, 160)}
-                  </code>
+                <td data-label="Details">
+                  <AuditDetails meta={r.meta} />
                 </td>
               </tr>
             ))}
@@ -162,5 +158,20 @@ export default async function AuditPage({
         )}
       </p>
     </>
+  );
+}
+
+/** An event's full details: a one-line preview that opens to show everything (e.g. an AI call's prompt hash). */
+function AuditDetails({ meta }: { meta: unknown }) {
+  const d = auditDetails(meta);
+  const code = { fontSize: 11, overflowWrap: "anywhere" } as const;
+  if (!d.long) return <code style={code}>{d.preview}</code>;
+  return (
+    <details data-testid="audit-details">
+      <summary>
+        <code style={code}>{d.preview}</code>
+      </summary>
+      <pre style={{ ...code, whiteSpace: "pre-wrap", margin: "4px 0 0" }}>{d.full}</pre>
+    </details>
   );
 }

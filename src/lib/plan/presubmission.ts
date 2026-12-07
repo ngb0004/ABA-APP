@@ -11,6 +11,7 @@ import { validateBcbaText, type SourcedContext } from "../firewall";
 import {
   diagnosisLinkIssues,
   duplicateRationales,
+  missingValues,
   requiredCategoryChecks,
   unresolvedPlaceholders,
 } from "../goals/checks";
@@ -35,6 +36,9 @@ export type AuditCheck = {
 };
 
 export const MIN_DATA_POINTS = 12;
+
+/** The evaluator's note on an unverified rule's result (src/lib/payors/evaluate.ts). */
+const UNVERIFIED_NOTE = /^Rule is unverified: check the source\.$/;
 
 export function runPresubmissionAudit(
   b: PlanBundle,
@@ -127,7 +131,11 @@ export function runPresubmissionAudit(
     details: unlinked.map((id) => nameOf(id)),
   });
   for (const g of b.goals) {
-    const ph = unresolvedPlaceholders(g.objective, g.rationale, g.sd, g.targetBehavior);
+    // Bracketed placeholders, and value references with nothing on record (a baseline with no data yet).
+    const ph = [
+      ...unresolvedPlaceholders(g.objective, g.rationale, g.sd, g.targetBehavior),
+      ...missingValues((k) => sourced.has(k), g.objective, g.rationale),
+    ];
     if (ph.length)
       push({
         id: `goals.placeholder.${g.ordinal}`,
@@ -380,21 +388,36 @@ export function runPresubmissionAudit(
       details: f.evidence,
       action: "Check the client's insurance on Records",
     });
+  // A rule an unverified rule would pass (a required document that is present) is a confirmation,
+  // not a warning: it is listed as met, and the unverified-rule caveat is said once for all of them.
+  const sourceLine = (r: RuleResult) =>
+    r.rule.source.name
+      ? `Source: ${r.rule.source.name}${r.rule.source.version ? ` (${r.rule.source.version})` : ""}${r.rule.source.section ? `, ${r.rule.source.section}` : ""}`
+      : "Source: none recorded";
+  const unverifiedMet: RuleResult[] = [];
   for (const r of ruleResults) {
     if (r.status === "n/a" || (r.status === "pass" && r.rule.verified)) continue;
+    const met = !r.rule.verified && r.rawStatus === "pass";
+    if (met) unverifiedMet.push(r);
     push({
       id: `payor.${r.rule.id}`,
       category: "Payor rules",
-      status: r.status === "fail" ? "fail" : r.status === "pass" ? "pass" : "warn",
-      message: `${r.rule.type.replace(/_/g, " ")}: ${r.message}`,
-      details: [
-        ...r.evidence,
-        r.rule.source.name
-          ? `Source: ${r.rule.source.name}${r.rule.source.version ? ` (${r.rule.source.version})` : ""}${r.rule.source.section ? `, ${r.rule.source.section}` : ""}`
-          : "Source: none recorded",
-      ],
+      status: met ? "pass" : r.status === "fail" ? "fail" : r.status === "pass" ? "pass" : "warn",
+      message: met
+        ? `Met: ${r.message} (${r.rule.type.replace(/_/g, " ")})`
+        : `${r.rule.type.replace(/_/g, " ")}: ${r.message}`,
+      details: [...(met ? r.evidence.filter((e) => !UNVERIFIED_NOTE.test(e)) : r.evidence), sourceLine(r)],
     });
   }
+  if (unverifiedMet.length)
+    push({
+      id: "payor.unverified_confirmations",
+      category: "Payor rules",
+      status: "warn",
+      message: `${unverifiedMet.length} payor requirement(s) listed as met come from rules not yet verified against the payor's documents`,
+      details: unverifiedMet.map((r) => `${r.rule.type.replace(/_/g, " ")}: ${r.message}`),
+      action: "Check these requirements against the payor's current documents (Payor rules page)",
+    });
 
   // ---- Universal checks
   const att = b.client.attachments;

@@ -6,6 +6,7 @@
  * `vbmapp:confirm`, reading as `client:read`. Every write goes through withOrg (RLS + audit)
  * and records a semantic audit event with ids and catalog keys only.
  */
+import { asOfToday } from "../server/as-of";
 import { assertClientIdAccess } from "../access/clients";
 import { audit } from "../audit";
 import { assessmentCatalog, type Catalog } from "../assessments/catalog";
@@ -66,7 +67,7 @@ export async function createAssessment(
   ctx: OrgCtx,
   clientId: string,
   input: unknown,
-  asOf: string = toDay(new Date()),
+  asOf: string = asOfToday(),
   catalog: Catalog = assessmentCatalog(),
 ) {
   requirePermission(ctx, "assessment:write");
@@ -101,7 +102,7 @@ export async function updateAssessment(
   clientId: string,
   id: string,
   input: unknown,
-  asOf: string = toDay(new Date()),
+  asOf: string = asOfToday(),
   catalog: Catalog = assessmentCatalog(),
 ) {
   requirePermission(ctx, "assessment:write");

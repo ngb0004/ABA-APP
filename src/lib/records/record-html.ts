@@ -6,7 +6,7 @@
 import { toDay } from "../dates";
 import { INTAKE_FIELDS, isNa, valueOf, type IntakeAnswer } from "../intake/schema";
 import { goalGraphSvg } from "../plan/graphs";
-import { dayInZone } from "../time-format";
+import { instantDay } from "../clock";
 import { renderMilestonesGridSvg } from "../vbmapp/grid-svg";
 
 type D = Date | null | undefined;
@@ -224,6 +224,8 @@ function intakeAnswer(a: IntakeAnswer | undefined): string {
 
 export function recordHtml(d: RecordData): string {
   const c = d.client;
+  // A stored instant (not a date-only field): its day in the practice's zone, like everywhere else.
+  const at = (x: D) => (x ? instantDay(x, d.timeZone) : "");
   const hhmm = (m: number) =>
     `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const parts: string[] = [];
@@ -247,7 +249,7 @@ export function recordHtml(d: RecordData): string {
       ["Inactive since", day(c.inactiveSince)],
       ["Reason inactive", words(c.inactiveReason)],
       ["Note while inactive", c.inactiveNote ?? ""],
-      ["Record created", day(c.createdAt)],
+      ["Record created", at(c.createdAt)],
     ])}`,
   );
   parts.push(
@@ -457,7 +459,7 @@ export function recordHtml(d: RecordData): string {
   for (const intake of c.intakes) {
     const answers = (intake.answers ?? {}) as Record<string, IntakeAnswer>;
     parts.push(
-      `<p class="muted">Intake ${esc(intake.status)}${intake.submittedAt ? `, submitted ${esc(day(intake.submittedAt))}` : ""}, last updated ${esc(day(intake.updatedAt))}.</p>${table(
+      `<p class="muted">Intake ${esc(intake.status)}${intake.submittedAt ? `, submitted ${esc(at(intake.submittedAt))}` : ""}, last updated ${esc(at(intake.updatedAt))}.</p>${table(
         ["Group", "Question", "Answer"],
         [
           ...INTAKE_FIELDS.filter((f) => f.id in answers).map((f) => [
@@ -480,7 +482,7 @@ export function recordHtml(d: RecordData): string {
   if (!d.plans.length) parts.push(`<p class="muted">None on record.</p>`);
   for (const p of d.plans) {
     parts.push(
-      `<h3>${p.type === "reauth" ? "Reauthorization" : "Initial"} treatment plan, created ${esc(p.createdOn)}</h3><p class="muted">Status: ${esc(p.status)}${p.finalizedAt ? `, finalized ${esc(dayInZone(p.finalizedAt, d.timeZone))}` : ""}. Packet: ${esc(p.packetStatus ?? "not exported")}. Sections are shown as the BCBA approved them; sections not yet approved are drafts and are not part of the approved record.</p>`,
+      `<h3>${p.type === "reauth" ? "Reauthorization" : "Initial"} treatment plan, created ${esc(p.createdOn)}</h3><p class="muted">Status: ${esc(p.status)}${p.finalizedAt ? `, finalized ${esc(instantDay(p.finalizedAt, d.timeZone))}` : ""}. Packet: ${esc(p.packetStatus ?? "not exported")}. Sections are shown as the BCBA approved them; sections not yet approved are drafts and are not part of the approved record.</p>`,
     );
     for (const s of p.sections) {
       const head = `<h4>${s.ordinal}. ${esc(s.title)}</h4>`;
@@ -490,7 +492,7 @@ export function recordHtml(d: RecordData): string {
         );
       else if (s.state === "approved" && s.text !== null)
         parts.push(
-          `${head}${paragraphs(s.text)}${s.restrictedStatement ? `<p><em>Additional history (written by the BCBA):</em> ${esc(s.restrictedStatement).replace(/\n/g, "<br>")}</p>` : ""}<p class="muted">Approved by the BCBA ${s.approvedAt ? esc(dayInZone(s.approvedAt, d.timeZone)) : ""}${s.frozen ? "" : " (values shown as currently on record)"}.</p>`,
+          `${head}${paragraphs(s.text)}${s.restrictedStatement ? `<p><em>Additional history (written by the BCBA):</em> ${esc(s.restrictedStatement).replace(/\n/g, "<br>")}</p>` : ""}<p class="muted">Approved by the BCBA ${s.approvedAt ? esc(instantDay(s.approvedAt, d.timeZone)) : ""}${s.frozen ? "" : " (values shown as currently on record)"}.</p>`,
         );
       else parts.push(`${head}<p class="muted">Not approved (${esc(s.state)}).</p>`);
     }
@@ -501,7 +503,7 @@ export function recordHtml(d: RecordData): string {
           p.exports.map((e) => [
             e.included ? e.file : `${e.file} (not available)`,
             e.kind === "copy" ? "read-only copy" : "packet",
-            dayInZone(e.createdAt, d.timeZone),
+            instantDay(e.createdAt, d.timeZone),
             e.sha256,
           ]),
         )}`,
@@ -515,8 +517,8 @@ export function recordHtml(d: RecordData): string {
         l.filename,
         words(l.classification),
         l.status,
-        day(l.createdAt),
-        day(l.confirmedAt),
+        at(l.createdAt),
+        at(l.confirmedAt),
       ]),
     )}<h2>Attachments</h2>${table(
       ["Title", "Kind", "Document date", "Caregiver signed", "Uploaded"],
@@ -525,7 +527,7 @@ export function recordHtml(d: RecordData): string {
         words(a.kind),
         day(a.documentDate),
         yesNo(a.caregiverSigned),
-        day(a.uploadedAt),
+        at(a.uploadedAt),
       ]),
     )}`,
   );

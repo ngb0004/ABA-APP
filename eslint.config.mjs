@@ -11,6 +11,7 @@ const config = [
       "tutorials/.run/**",
       "exports/**",
       "node_modules/**",
+      ".claude/worktrees/**",
       "test-results/**",
       "playwright-report/**",
       "next-env.d.ts",

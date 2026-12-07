@@ -20,6 +20,7 @@ import { assertClientIdAccess } from "../access/clients";
 import { audit, sha256 } from "../audit";
 import { withOrg, type OrgCtx, type Tx } from "../db";
 import { dayToDate, diffDays, toDay } from "../dates";
+import { asOfToday } from "../server/as-of";
 import { assertDemoUploadAllowed, isSessionSample, SESSION_SAMPLE_AS_OF } from "../demo";
 import { HttpError } from "../log";
 import { requirePermission } from "../permissions";
@@ -231,7 +232,7 @@ export async function previewSessionImport(
   ctx: OrgCtx,
   upload: Upload,
   options: unknown,
-  asOf: string = toDay(new Date()),
+  asOf: string = asOfToday(),
 ) {
   requirePermission(ctx, "session:import");
   const o = ImportOptionsSchema.parse(options);
@@ -361,7 +362,7 @@ export async function commitSessionImport(
   ctx: OrgCtx,
   upload: Upload,
   options: unknown,
-  asOf: string = toDay(new Date()),
+  asOf: string = asOfToday(),
 ) {
   requirePermission(ctx, "session:import");
   const o = ImportOptionsSchema.parse(options);

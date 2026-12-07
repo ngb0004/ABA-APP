@@ -109,6 +109,24 @@ describe("VB-MAPP import: input safety", () => {
   });
 });
 
+describe("VB-MAPP import: sample_G_two_admins.xlsm (second administration)", () => {
+  const r = parseVbmappWorkbook(load("sample_G_two_admins.xlsm"), { now: new Date("2026-12-01T12:00:00Z") });
+
+  it("has the first test of sample G and a second one tested 2026-11-30 totalling 9", () => {
+    expect(
+      r.administrations.map((a) => [a.adminNumber, a.testDate, a.testerInitials, a.totals.total]),
+    ).toEqual([
+      [1, "2026-10-31", "AW", 6.5],
+      [2, "2026-11-30", "AW", 9],
+    ]);
+    expect(r.administrations[1]!.workbookTotal).toBe(9);
+  });
+
+  it("only flags the name and birth date cells", () => {
+    expect(r.flags.map((f) => f.code)).toEqual(["phi_present"]);
+  });
+});
+
 describe("VB-MAPP import: sample_G_level1.xlsm (early learner)", () => {
   // Tested 2026-10-31; the parser accepts dates up to a day ahead of "now".
   const r = parseVbmappWorkbook(load("sample_G_level1.xlsm"), { now: new Date("2026-11-01T12:00:00Z") });
