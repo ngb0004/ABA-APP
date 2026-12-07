@@ -72,7 +72,7 @@ describe("synthetic seed", () => {
       );
       for (const c of rows) {
         expect(c.isSynthetic).toBe(true);
-        expect(c.lastName).toMatch(/^(Testchild|Otherorg)$/);
+        expect(c.lastName).toMatch(/^(Testchild|Otherorg|Solotest)$/);
         for (const p of c.payors) expect(p.memberId).toMatch(/^SYN-/);
       }
     }

@@ -33,7 +33,7 @@ export default async function GoalsPage({ params }: { params: Promise<{ id: stri
             ← {n.client.firstName} {n.client.lastName}
           </Link>
         </p>
-        <ClientTabs role={ctx.role} clientId={id} />
+        <ClientTabs who={ctx} clientId={id} />
         <h1>Goals</h1>
         <InactiveBanner client={st} />
         <div className="panel table-wrap">
@@ -82,7 +82,7 @@ export default async function GoalsPage({ params }: { params: Promise<{ id: stri
           ← {v.client.firstName} {v.client.lastName}
         </Link>
       </p>
-      <ClientTabs role={ctx.role} clientId={id} />
+      <ClientTabs who={ctx} clientId={id} />
       <h1>Goals</h1>
       <InactiveBanner client={status} />
       <div className="grid2">

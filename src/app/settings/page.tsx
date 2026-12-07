@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { RoleSelect } from "@/components/row-menu";
 import { label } from "@/components/labels";
 import { RecordForm, type FieldSpec } from "@/components/record-form";
-import { AddMember, InviteMenu, MemberMenu } from "@/components/team-access";
+import { AddMember, AdminToggle, InviteMenu, MemberMenu, UpgradePrompt } from "@/components/team-access";
+import { VIEW_AS_MAX_MINUTES, viewAsRefusal } from "@/lib/auth/view-as";
+import { PLAN_LABEL, upgradeMode } from "@/lib/services/practice-plan";
 import { formatDateTime } from "@/lib/time-format";
 import { MEMBER_ROLES, practiceSettings } from "@/lib/services/records";
 import { orgSettings } from "@/lib/services/clients";
-import { requirePageCtx } from "@/lib/server/page-session";
+import { orNotFound, requirePageCtx } from "@/lib/server/page-session";
 import { STATE_NAMES, US_STATES } from "@/lib/payors/types";
 import { timeZoneGroups } from "@/lib/time-format";
 
@@ -55,11 +57,24 @@ const settingsFields: FieldSpec[] = [
 
 export default async function SettingsPage() {
   const ctx = await requirePageCtx();
-  const { org, members, invites } = await practiceSettings(ctx);
+  // Someone who may not manage the practice (a member being viewed as, read only) gets "not found".
+  const { org, members, invites } = await orNotFound(() => practiceSettings(ctx));
   const s = orgSettings(org.settings);
   const raw = org.settings as { npi?: string; taxId?: string };
   const tz = s.timeZone;
   const bcbaCount = members.filter((m) => m.role === "BCBA").length;
+  const solo = org.plan === "solo";
+  const adminCount = members.filter((m) => m.isAdmin).length;
+  const roleLabels = Object.fromEntries(MEMBER_ROLES.map((r) => [r, label(r)]));
+  // Read only while viewing as someone: no controls (the server refuses changes anyway).
+  const editable = !ctx.viewAs;
+  const mayViewAs = (m: (typeof members)[number]) =>
+    editable &&
+    !viewAsRefusal(
+      { userId: ctx.userId!, role: ctx.role, isAdmin: !!ctx.isAdmin },
+      { userId: m.userId, role: m.role, isAdmin: m.isAdmin, name: m.name, isPlatformCurator: false },
+      solo ? "solo" : "organization",
+    );
   return (
     <>
       <h1>Practice settings</h1>
@@ -84,7 +99,12 @@ export default async function SettingsPage() {
         />
       </div>
       <div className="panel" data-testid="team">
-        <h2 style={{ marginTop: 0 }}>Team</h2>
+        <h2 style={{ marginTop: 0 }}>
+          Team
+          <span className="badge info plan-badge" data-testid="practice-plan">
+            {PLAN_LABEL[solo ? "solo" : "organization"]} plan
+          </span>
+        </h2>
         <div className="table-wrap">
           <table className="stack">
             <thead>
@@ -92,6 +112,7 @@ export default async function SettingsPage() {
                 <th>Name</th>
                 <th>Email</th>
                 <th>Role</th>
+                {!solo && <th>Admin</th>}
                 <th>Sign-in</th>
                 <th />
               </tr>
@@ -102,7 +123,7 @@ export default async function SettingsPage() {
                   <td data-label="Name">{m.name}</td>
                   <td data-label="Email">{m.email}</td>
                   <td data-label="Role">
-                    {m.userId !== ctx.userId && m.role !== "PARENT" ? (
+                    {editable && !solo && m.userId !== ctx.userId && m.role !== "PARENT" ? (
                       <RoleSelect
                         url={`/api/settings/members/${m.id}`}
                         name={m.name}
@@ -113,6 +134,22 @@ export default async function SettingsPage() {
                       label(m.role)
                     )}
                   </td>
+                  {!solo && (
+                    <td data-label="Admin">
+                      {editable && m.role !== "PARENT" ? (
+                        <AdminToggle
+                          url={`/api/settings/members/${m.id}`}
+                          name={m.name}
+                          isAdmin={m.isAdmin}
+                          lastAdmin={m.isAdmin && adminCount <= 1}
+                        />
+                      ) : m.isAdmin ? (
+                        "Admin"
+                      ) : (
+                        ""
+                      )}
+                    </td>
+                  )}
                   <td data-label="Sign-in">
                     {m.locked ? (
                       <span className="badge warn">locked</span>
@@ -125,13 +162,16 @@ export default async function SettingsPage() {
                     )}
                   </td>
                   <td data-label="">
-                    {m.userId !== ctx.userId && (
+                    {editable && m.userId !== ctx.userId && (
                       <MemberMenu
                         id={m.id}
                         name={m.name}
                         email={m.email}
                         locked={m.locked}
                         canReset={ctx.role === "BCBA" && !(m.role === "BCBA" && bcbaCount <= 1)}
+                        canViewAs={mayViewAs(m)}
+                        viewAsMinutes={VIEW_AS_MAX_MINUTES}
+                        roleLabels={roleLabels}
                       />
                     )}
                   </td>
@@ -142,6 +182,7 @@ export default async function SettingsPage() {
                   <td data-label="Name">{i.name}</td>
                   <td data-label="Email">{i.email}</td>
                   <td data-label="Role">{label(i.role)}</td>
+                  {!solo && <td data-label="Admin" />}
                   <td data-label="Sign-in">
                     {i.expired ? (
                       <span className="badge stale">invite expired</span>
@@ -151,15 +192,17 @@ export default async function SettingsPage() {
                       </span>
                     )}
                   </td>
-                  <td data-label="">
-                    <InviteMenu id={i.id} name={i.name} email={i.email} />
-                  </td>
+                  <td data-label="">{editable && <InviteMenu id={i.id} name={i.name} email={i.email} />}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <AddMember roles={MEMBER_ROLES.map((r) => ({ value: r, label: label(r) }))} />
+        {solo ? (
+          <UpgradePrompt selfServe={editable && upgradeMode() === "self_serve"} />
+        ) : (
+          editable && <AddMember roles={MEMBER_ROLES.map((r) => ({ value: r, label: label(r) }))} />
+        )}
       </div>
     </>
   );

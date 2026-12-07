@@ -143,6 +143,10 @@ export async function seedOrg(fullOrg: SynOrg, asOf: Day) {
         settings: { ...org.settings, seededAsOf: asOf, seedVersion: SEED_VERSION } as Prisma.InputJsonValue,
       },
     });
+    // The plan is set once the dataset's own team is back (a Solo practice has exactly one account).
+    // Organization first, so the team can be rebuilt; members added in Settings keep a Solo reseed
+    // from applying (the database refuses a second account on Solo).
+    await tx.org.update({ where: { id: org.id }, data: { plan: "organization" } });
     // Dataset users get their dataset roles back; team members someone added in Settings stay.
     await tx.membership.deleteMany({ where: { orgId: org.id, userId: { in: org.users.map((u) => u.id) } } });
     await tx.membership.createMany({
@@ -151,8 +155,10 @@ export async function seedOrg(fullOrg: SynOrg, asOf: Day) {
         orgId: org.id,
         userId: u.id,
         role: u.role,
+        isAdmin: !!u.admin,
       })),
     });
+    if (org.plan === "solo") await tx.org.update({ where: { id: org.id }, data: { plan: "solo" } });
     // Payors, documents and rules are synced (not recreated), so evidence and snapshots survive a reseed.
     const { payorIds } = await syncPayorLibrary(tx, org.id);
     await seedGoalTemplates(tx, org.id);

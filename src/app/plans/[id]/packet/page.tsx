@@ -62,7 +62,7 @@ export default async function PacketPage({ params }: { params: Promise<{ id: str
       <p>
         <Link href={`/plans/${id}`}>← Plan</Link>
       </p>
-      <ClientTabs role={ctx.role} clientId={b.client.id} />
+      <ClientTabs who={ctx} clientId={b.client.id} />
       <h1>
         {initial ? "Initial request packet" : "Reauthorization packet"}: {b.client.firstName}{" "}
         {b.client.lastName}
@@ -249,7 +249,7 @@ export default async function PacketPage({ params }: { params: Promise<{ id: str
             </ActionButton>
           )}
         </div>
-        {pv.exports.length > 0 && can(ctx.role, "export:pdf") && (
+        {pv.exports.length > 0 && can(ctx, "export:pdf") && (
           <div className="table-wrap">
             <table className="stack" data-testid="export-versions">
               <thead>

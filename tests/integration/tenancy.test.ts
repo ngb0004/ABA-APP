@@ -5,8 +5,8 @@ import { clientDetail } from "@/lib/services/clients";
 import { dataset } from "../helpers/synthetic-eval";
 
 const [orgA, orgB] = dataset.orgs as [(typeof dataset.orgs)[0], (typeof dataset.orgs)[0]];
-const ctxA = { orgId: orgA.id, userId: orgA.users[0]!.id, role: "BCBA" as const };
-const ctxB = { orgId: orgB.id, userId: orgB.users[0]!.id, role: "BCBA" as const };
+const ctxA = { orgId: orgA.id, userId: orgA.users[0]!.id, role: "BCBA" as const, isAdmin: true };
+const ctxB = { orgId: orgB.id, userId: orgB.users[0]!.id, role: "BCBA" as const, isAdmin: true };
 
 describe("RLS isolation", () => {
   it("org A cannot read org B's rows, even with a raw query", async () => {

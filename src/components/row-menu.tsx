@@ -25,6 +25,11 @@ export function RowMenu(props: {
     label: string;
     /** Dialog title, when it should differ from "label: name". */
     title?: string;
+    /**
+     * Refresh the page when the dialog closes, not before: for a dialog that shows a result the
+     * refresh would otherwise unmount (a resent invite's new one-time link replaces the row).
+     */
+    refreshOnClose?: boolean;
   } & (
     | { form: FormProps; content?: never; request?: never; href?: never }
     | { content: (close: () => void) => ReactNode; form?: never; request?: never; href?: never }
@@ -74,14 +79,19 @@ export function RowMenu(props: {
 
   useEffect(() => {
     if (!editing) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setDialog(null);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [editing]);
 
   const action = typeof dialog === "number" ? props.actions?.[dialog] : undefined;
+  const closeRef = useRef<() => void>(() => setDialog(null));
   const form = dialog === "edit" ? props.edit : action?.form;
-  const close = () => setDialog(null);
+  const close = () => {
+    const refresh = action?.refreshOnClose;
+    setDialog(null);
+    if (refresh) router.refresh();
+  };
   const titleFor = (d: "edit" | number) => {
     const a = typeof d === "number" ? props.actions?.[d] : undefined;
     return a ? (a.title ?? `${a.label}: ${props.name}`) : `Edit ${props.name}`;
@@ -96,6 +106,9 @@ export function RowMenu(props: {
     setDialog(d);
   };
   const title = openTitle || (dialog !== null ? titleFor(dialog) : "");
+  useEffect(() => {
+    closeRef.current = close;
+  });
 
   async function request(r: { url: string; method?: "POST" | "DELETE"; confirm?: string }) {
     setOpen(false);
@@ -177,11 +190,11 @@ export function RowMenu(props: {
         </div>
       )}
       {editing && (
-        <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setDialog(null)}>
+        <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
           <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
             <div className="modal-head">
               <h3>{title}</h3>
-              <button type="button" className="icon-btn" aria-label="Close" onClick={() => setDialog(null)}>
+              <button type="button" className="icon-btn" aria-label="Close" onClick={close}>
                 ×
               </button>
             </div>

@@ -30,7 +30,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
           ← {b.client.firstName} {b.client.lastName}
         </Link>
       </p>
-      <ClientTabs role={ctx.role} clientId={b.client.id} />
+      <ClientTabs who={ctx} clientId={b.client.id} />
       <h1>{b.plan.type === "reauth" ? "Reauthorization" : "Initial"} treatment plan</h1>
       <InactiveBanner client={b.client} />
       <div className="plan-layout">
@@ -67,7 +67,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
             canEdit={can(role, "section:edit") && b.plan.status !== "finalized"}
           />
           <div className="row" style={{ marginBottom: 12 }}>
-            {can(ctx.role, "packet:manage") && (
+            {can(ctx, "packet:manage") && (
               <Link className="btn" href={`/plans/${id}/packet`}>
                 {b.plan.type === "reauth"
                   ? "Reauthorization packet and export"

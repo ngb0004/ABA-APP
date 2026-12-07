@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { send } from "./actions";
 import { RecordForm, type FieldSpec } from "./record-form";
 import { RowMenu } from "./row-menu";
+import { StartViewAs } from "./view-as";
 
 /** What the server returns after creating an invite or recovery link. */
 type Delivery = { link?: string; expiresInHours?: number };
@@ -205,13 +206,26 @@ function ResetSignIn(props: { url: string; name: string; email: string; close: (
   );
 }
 
-/** "Resend invite…": a new link; the previous one stops working. */
+/**
+ * "Resend invite…": a new link; the previous one stops working. The page refreshes only when this
+ * dialog closes (refreshOnClose): the new link replaces the invite's row, and refreshing first would
+ * unmount the dialog before the one-time link could be copied.
+ */
 function ResendInvite(props: { url: string; name: string; email: string; close: () => void }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Delivery | null>(null);
-  if (done) return <Delivered delivery={done} kind="invite" who={props.name} email={props.email} />;
+  if (done)
+    return (
+      <div data-testid="resend-result">
+        <Delivered delivery={done} kind="invite" who={props.name} email={props.email} />
+        <div className="row" style={{ marginTop: 8 }}>
+          <button type="button" className="secondary" onClick={props.close}>
+            Done
+          </button>
+        </div>
+      </div>
+    );
   return (
     <div>
       <p style={{ marginTop: 0 }}>
@@ -228,7 +242,6 @@ function ResendInvite(props: { url: string; name: string; email: string; close: 
             setBusy(false);
             if (!r.ok) return setError(String(r.data.error ?? "Could not resend the invite"));
             setDone(r.data as Delivery);
-            router.refresh();
           }}
         >
           {busy ? "Sending…" : "Send new link"}
@@ -243,19 +256,141 @@ function ResendInvite(props: { url: string; name: string; email: string; close: 
   );
 }
 
-/** The ⋯ menu for a member: reset sign-in (BCBA, not their own), unlock when locked, remove. */
+type Caseload = {
+  name: string;
+  clients: { clientId: string; name: string; caseRole: string | null }[];
+  candidates: { membershipId: string; name: string; role: string }[];
+};
+
+/**
+ * "Remove from practice…": lists the person's clients, each with who takes it over (or "Leave for
+ * later": the client then shows "Needs a care team" to admins). No reason is asked. They are signed
+ * out everywhere at once; their past work stays under their name.
+ */
+function RemoveMember(props: {
+  base: string;
+  name: string;
+  close: () => void;
+  roleLabel: (r: string) => string;
+}) {
+  const router = useRouter();
+  const [load, setLoad] = useState<Caseload | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [choice, setChoice] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    void send(`${props.base}/caseload`, "GET").then((r) => {
+      if (!live) return;
+      if (!r.ok) return setError(String(r.data.error ?? "Could not load their clients"));
+      setLoad(r.data as unknown as Caseload);
+    });
+    return () => {
+      live = false;
+    };
+  }, [props.base]);
+  if (!load && !error) return <p className="muted">Loading their clients…</p>;
+  return (
+    <form
+      data-testid="remove-member"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError(null);
+        const reassign = Object.fromEntries(
+          (load?.clients ?? []).map((c) => [c.clientId, choice[c.clientId] || null]),
+        );
+        const r = await send(`${props.base}/remove`, "POST", { reassign });
+        setBusy(false);
+        if (!r.ok) return setError(String(r.data.error ?? "Could not remove them"));
+        props.close();
+        router.refresh();
+      }}
+    >
+      <p style={{ marginTop: 0 }}>
+        {props.name} will be signed out everywhere right away and lose access to the practice. Everything they
+        did stays in the record under their name.
+      </p>
+      {load && load.clients.length > 0 ? (
+        <>
+          <p>Who takes over each of their clients?</p>
+          <table>
+            <tbody>
+              {load.clients.map((c) => (
+                <tr key={c.clientId} data-testid="reassign-row">
+                  <td>{c.name}</td>
+                  <td>
+                    <select
+                      className="inline-select"
+                      aria-label={`Who takes over ${c.name}`}
+                      value={choice[c.clientId] ?? ""}
+                      onChange={(e) => setChoice({ ...choice, [c.clientId]: e.target.value })}
+                    >
+                      <option value="">Leave for later</option>
+                      {load.candidates.map((m) => (
+                        <option key={m.membershipId} value={m.membershipId}>
+                          {m.name} ({props.roleLabel(m.role)})
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted">
+            A client left for later shows &quot;Needs a care team&quot; on the caseload until someone is
+            assigned.
+          </p>
+        </>
+      ) : (
+        load && <p className="muted">They aren&apos;t on any client&apos;s care team.</p>
+      )}
+      <div className="row" style={{ marginTop: 8 }}>
+        <button className="danger" disabled={busy || !load} data-testid="remove-member-confirm">
+          {busy ? "Removing…" : `Remove ${props.name}`}
+        </button>
+      </div>
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
+    </form>
+  );
+}
+
+/**
+ * The ⋯ menu for a member: view as (admins, read only), reset sign-in (BCBA, not their own), unlock
+ * when locked, remove (with reassignment of their clients).
+ */
 export function MemberMenu(props: {
   id: string;
   name: string;
   email: string;
   locked: boolean;
   canReset: boolean;
+  /** Offered only when this admin may view as them (see src/lib/auth/view-as.ts). */
+  canViewAs: boolean;
+  viewAsMinutes: number;
+  roleLabels: Record<string, string>;
 }) {
   const base = `/api/settings/members/${props.id}`;
   return (
     <RowMenu
       name={props.name}
       actions={[
+        ...(props.canViewAs
+          ? [
+              {
+                label: "View as…",
+                title: `View as ${props.name} (read only)`,
+                content: () => (
+                  <StartViewAs membershipId={props.id} name={props.name} maxMinutes={props.viewAsMinutes} />
+                ),
+              },
+            ]
+          : []),
         ...(props.canReset
           ? [
               {
@@ -278,13 +413,108 @@ export function MemberMenu(props: {
               },
             ]
           : []),
+        {
+          label: "Remove from practice…",
+          title: `Remove ${props.name} from the practice`,
+          content: (close: () => void) => (
+            <RemoveMember
+              base={base}
+              name={props.name}
+              close={close}
+              roleLabel={(r) => props.roleLabels[r] ?? r}
+            />
+          ),
+        },
       ]}
-      remove={{
-        url: base,
-        label: "Remove from practice",
-        confirm: `Remove ${props.name} from the practice?`,
-      }}
     />
+  );
+}
+
+/** The admin add-on as a checkbox. The last admin's box is locked (someone must stay admin). */
+export function AdminToggle(props: { url: string; name: string; isAdmin: boolean; lastAdmin: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <span>
+      <label
+        className="inline-check"
+        title={props.lastAdmin ? "The practice needs at least one admin" : undefined}
+      >
+        <input
+          type="checkbox"
+          aria-label={`Admin: ${props.name}`}
+          checked={props.isAdmin}
+          disabled={busy || props.lastAdmin}
+          onChange={async (e) => {
+            const on = e.target.checked;
+            const q = on
+              ? `Make ${props.name} an admin? Admins see every client and can change any client, the team, and practice settings.`
+              : `Remove admin from ${props.name}?`;
+            if (!window.confirm(q)) return;
+            setBusy(true);
+            setError(null);
+            const r = await send(props.url, "PATCH", { isAdmin: on });
+            setBusy(false);
+            if (!r.ok) setError(String(r.data.error ?? "Could not change admin"));
+            router.refresh();
+          }}
+        />{" "}
+        Admin
+      </label>
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Settings > Team on the Solo plan: one account, so no invites. Instead of "Add a team member", the
+ * upgrade prompt: a button where this deployment allows self-serve upgrades (local, the demo),
+ * "contact us" elsewhere (production, until billing exists).
+ */
+export function UpgradePrompt(props: { selfServe: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="panel" data-testid="upgrade-prompt">
+      <h3 style={{ marginTop: 0 }}>Upgrade to Organization to add your team</h3>
+      <p>
+        Your practice is on the Solo plan: one account, and you are the whole care team for every client. The
+        Organization plan adds team members (BCaBAs, RBTs, office staff), care teams, and admins.
+      </p>
+      {props.selfServe ? (
+        <button
+          type="button"
+          data-testid="upgrade-plan"
+          disabled={busy}
+          onClick={async () => {
+            if (!window.confirm("Move this practice to the Organization plan?")) return;
+            setBusy(true);
+            setError(null);
+            const r = await send("/api/settings/plan", "POST", {});
+            setBusy(false);
+            if (!r.ok) return setError(String(r.data.error ?? "Could not upgrade"));
+            router.refresh();
+          }}
+        >
+          {busy ? "Upgrading…" : "Upgrade to Organization"}
+        </button>
+      ) : (
+        <p data-testid="upgrade-contact">
+          <strong>Contact us to upgrade.</strong> We&apos;ll move your practice to the Organization plan.
+        </p>
+      )}
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -298,6 +528,7 @@ export function InviteMenu(props: { id: string; name: string; email: string }) {
         {
           label: "Resend invite…",
           title: `Resend invite: ${props.name}`,
+          refreshOnClose: true,
           content: (close: () => void) => (
             <ResendInvite url={`${base}/resend`} name={props.name} email={props.email} close={close} />
           ),

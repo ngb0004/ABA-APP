@@ -46,7 +46,7 @@ export type ClientPlanRow = {
  * initial plan left unsubmitted when a reauthorization was started); `open` marks them.
  */
 export async function clientPlans(ctx: OrgCtx, clientId: string) {
-  requirePermission(ctx.role, "plan:read");
+  requirePermission(ctx, "plan:read");
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     const client = await tx.client.findUniqueOrThrow({

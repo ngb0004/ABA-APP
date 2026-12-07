@@ -4,7 +4,9 @@ import "@fontsource/poppins/500.css";
 import "@fontsource/poppins/600.css";
 import "@fontsource/poppins/700.css";
 import { IDLE_WARNING_SECONDS } from "@/lib/auth/idle";
-import { authConfig } from "@/lib/auth/session";
+import { authConfig, ctxFromSession } from "@/lib/auth/session";
+import { can } from "@/lib/permissions";
+import { ViewAsBanner } from "@/components/view-as";
 import { currentSession } from "@/lib/server/current-session";
 import { LogoutButton } from "@/components/actions";
 import { AppShell } from "@/components/app-shell";
@@ -45,14 +47,28 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </body>
       </html>
     );
+  // While an admin views as someone, the menus are that member's (and the banner says so).
+  const ctx = ctxFromSession({ ...session, orgId: session.orgId });
   // Identity rows are global (no org data): only the display name is read.
   const user = await db().user.findUnique({ where: { id: session.userId }, select: { name: true } });
   return (
     <html lang="en">
       <body>
         <AppShell
-          user={{ name: user?.name ?? "Signed in", role: label(session.role) }}
-          bcba={session.role === "BCBA"}
+          user={{
+            name: user?.name ?? "Signed in",
+            role: `${label(session.role)}${session.isAdmin ? " · Admin" : ""}`,
+          }}
+          menu={{ audit: can(ctx, "audit:read"), settings: can(ctx, "org:manage") }}
+          banner={
+            ctx.viewAs ? (
+              <ViewAsBanner
+                name={ctx.viewAs.targetName}
+                role={`${label(ctx.role)}${ctx.isAdmin ? ", admin" : ""}`}
+                endsAt={ctx.viewAs.endsAt.toISOString()}
+              />
+            ) : null
+          }
           demo={demo}
           logout={<LogoutButton />}
           idle={{ timeoutSeconds: authConfig().idleMinutes * 60, warningSeconds: IDLE_WARNING_SECONDS }}

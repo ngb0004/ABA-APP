@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { withOrg } from "@/lib/db";
+import { db, withOrg } from "@/lib/db";
 import { requirePermission } from "@/lib/permissions";
 import { requirePageCtx } from "@/lib/server/page-session";
 import { orgSettings } from "@/lib/services/clients";
@@ -26,7 +26,7 @@ export default async function AuditPage({
   searchParams: Promise<{ all?: string; before?: string; beforeId?: string }>;
 }) {
   const ctx = await requirePageCtx();
-  requirePermission(ctx.role, "audit:read");
+  requirePermission(ctx, "audit:read");
   const sp = await searchParams;
   const showAll = sp.all === "1";
   const before = sp.before && !Number.isNaN(Date.parse(sp.before)) ? new Date(sp.before) : null;
@@ -57,6 +57,23 @@ export default async function AuditPage({
       users: new Map(members.map((m) => [m.userId, m.user.name || m.user.email])),
     };
   });
+  // People no longer on the team keep their name on what they did (identity rows are global).
+  const viewedAs = (m: unknown) =>
+    m && typeof m === "object" && typeof (m as { viewedAs?: unknown }).viewedAs === "string"
+      ? (m as { viewedAs: string }).viewedAs
+      : null;
+  const missing = [
+    ...new Set(
+      rows.flatMap((r) => [r.userId, viewedAs(r.meta)]).filter((id): id is string => !!id && !users.has(id)),
+    ),
+  ];
+  if (missing.length)
+    for (const u of await db().user.findMany({
+      where: { id: { in: missing } },
+      select: { id: true, name: true },
+    }))
+      users.set(u.id, `${u.name} (former member)`);
+  const who = (id: string) => users.get(id) ?? `former member ${id.slice(0, 8)}`;
   const href = (q: { all?: boolean; before?: string; beforeId?: string }) => {
     const p = new URLSearchParams();
     if (q.all) p.set("all", "1");
@@ -110,7 +127,8 @@ export default async function AuditPage({
                   {formatDateTime(r.createdAt, timeZone, { seconds: true })}
                 </td>
                 <td data-label="User" className="muted">
-                  {r.userId ? (users.get(r.userId) ?? `former member ${r.userId.slice(0, 8)}`) : "system"}
+                  {r.userId ? who(r.userId) : "system"}
+                  {viewedAs(r.meta) && <div>viewing as {who(viewedAs(r.meta)!)}</div>}
                 </td>
                 <td data-label="Action" title={r.action}>
                   {actionLabel(r.action)}

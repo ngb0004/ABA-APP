@@ -41,16 +41,16 @@ function Meta({ i }: { i: AssessmentItem }) {
 export default async function AssessmentsPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   const catalog = assessmentCatalog();
   const [{ client, groups, pendingImports, scores }, status] = await orNotFound(() =>
     Promise.all([listAssessments(ctx, id, catalog), clientStatusSummary(ctx, id)]),
   );
   // An inactive client takes no new or changed assessments until it is reactivated.
   const inactive = status.status === "inactive";
-  const mayWrite = can(ctx.role, "assessment:write");
+  const mayWrite = can(ctx, "assessment:write");
   const canWrite = !inactive && mayWrite;
-  const canConfirm = !inactive && can(ctx.role, "assessment:confirm");
+  const canConfirm = !inactive && can(ctx, "assessment:confirm");
   const base = `/api/clients/${id}/assessments`;
 
   return (
@@ -60,7 +60,7 @@ export default async function AssessmentsPage({ params }: { params: Promise<{ id
           ← {client.firstName} {client.lastName}
         </Link>
       </p>
-      <ClientTabs role={ctx.role} clientId={id} />
+      <ClientTabs who={ctx} clientId={id} />
       <h1>Assessments</h1>
       <InactiveBanner client={status} />
       <p className="page-sub">

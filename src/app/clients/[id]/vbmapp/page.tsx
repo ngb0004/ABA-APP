@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "VB-MAPP" };
 export default async function VbmappPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   const status = await orNotFound(() => clientStatusSummary(ctx, id));
   const { client, admins, pending, timeZone } = await orNotFound(() => {
     // The milestone grid is scores: the clinical group (src/lib/sensitivity.ts).
@@ -55,11 +55,11 @@ export default async function VbmappPage({ params }: { params: Promise<{ id: str
           ← Assessments ({client.firstName} {client.lastName})
         </Link>
       </p>
-      <ClientTabs role={ctx.role} clientId={id} />
+      <ClientTabs who={ctx} clientId={id} />
       <h1>VB-MAPP Milestones</h1>
       <InactiveBanner client={status} />
       {/* A pending import can still be discarded while the client is inactive. */}
-      {can(ctx.role, "vbmapp:import") && (status.status !== "inactive" || pending.length > 0) && (
+      {can(ctx, "vbmapp:import") && (status.status !== "inactive" || pending.length > 0) && (
         <div className="panel">
           {status.status !== "inactive" && (
             <>

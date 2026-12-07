@@ -1,7 +1,12 @@
 import { audit } from "../audit";
 import { db, withOrg, withUser } from "../db";
 import { HttpError } from "../log";
+import { practicePlan } from "../services/practice-plan";
 import { findOpenLinkByHash, LINK_INVALID_MESSAGE } from "./links";
+
+/** The practice is on the Solo plan (one account). Shown only to someone who has already signed in. */
+export const SOLO_PRACTICE_FULL =
+  "This practice is on the Solo plan, which has one account, so this invite can't be used. Ask the practice to contact Yoma.";
 
 /** v1.0: an account belongs to one practice. Shown only to someone who has already signed in. */
 export const ACCOUNT_IN_OTHER_PRACTICE =
@@ -33,6 +38,9 @@ export async function acceptInvite(inviteHash: string, userId: string, now = new
     throw new HttpError(409, ACCOUNT_IN_OTHER_PRACTICE, undefined, { restart: true });
   const role = link.role;
   return withOrg({ orgId: link.orgId, userId, role }, async (tx) => {
+    // A practice that moved to the Solo plan after inviting has room for no one else.
+    if ((await practicePlan(tx, link.orgId)) === "solo")
+      throw new HttpError(409, SOLO_PRACTICE_FULL, undefined, { restart: true });
     const used = await tx.accountLink.updateMany({
       where: { id: link.id, usedAt: null, revokedAt: null, expiresAt: { gt: now } },
       data: { usedAt: now, userId },

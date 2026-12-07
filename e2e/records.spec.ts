@@ -390,9 +390,11 @@ test("goal data entry by an RBT, and practice settings and team by a BCBA", asyn
   await reset.getByRole("button", { name: "Done" }).click();
   await expect(row).toContainText("reset: link sent");
 
-  page.once("dialog", (d) => void d.accept());
+  // Removal opens a dialog listing their clients to hand over (none here); no reason is asked.
   await row.getByRole("button", { name: "Actions for Echo Newhire" }).click();
-  await row.getByRole("menuitem", { name: "Remove from practice" }).click();
+  await row.getByRole("menuitem", { name: "Remove from practice…" }).click();
+  await expect(page.getByTestId("remove-member")).toContainText("aren't on any client's care team");
+  await page.getByTestId("remove-member-confirm").click();
   await expect(page.getByTestId("team")).not.toContainText("echo.newhire@sample-practice.test");
 });
 

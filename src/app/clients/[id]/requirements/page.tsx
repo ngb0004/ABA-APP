@@ -47,7 +47,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
           ← {d.client.firstName} {d.client.lastName}
         </Link>
       </p>
-      <ClientTabs role={ctx.role} clientId={id} />
+      <ClientTabs who={ctx} clientId={id} />
       <h1>Payor requirements</h1>
       <ClientInactiveBanner ctx={ctx} clientId={id} />
       <p className="muted">

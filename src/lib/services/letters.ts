@@ -132,7 +132,7 @@ export function markUnverifiedFigures(requirement: string, letterText: string): 
 }
 
 export async function uploadLetter(ctx: OrgCtx, clientId: string, filename: string, data: Buffer) {
-  requirePermission(ctx.role, "letter:upload");
+  requirePermission(ctx, "letter:upload");
   assertDemoUploadAllowed(data);
   // Refuse an inactive client before the slow read, not after it.
   await precheckClientActive(ctx, clientId);
@@ -198,7 +198,7 @@ export async function confirmLetter(
   letterId: string,
   edits?: { classification?: (typeof LETTER_CLASSES)[number]; requirements?: string[] },
 ) {
-  requirePermission(ctx.role, "letter:confirm");
+  requirePermission(ctx, "letter:confirm");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "PayorLetter", letterId);
     const l = await tx.payorLetter.findUniqueOrThrow({ where: { id: letterId } });

@@ -1,25 +1,58 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { audit } from "../audit";
 import { ctxFromRequest } from "../auth/session";
-import type { OrgCtx } from "../db";
+import { ViewAsReadOnlyError } from "../auth/view-as";
+import { withOrg, type OrgCtx } from "../db";
 import { HttpError, log } from "../log";
-import { DENIED_STATUSES, recordAccessDenied } from "./access-denied";
+import { DENIED_STATUSES, recordAccessDenied, routePattern } from "./access-denied";
 import { formatIssues } from "./zod-messages";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Handler<P> = (req: Request, ctx: OrgCtx, params: P) => Promise<Response | unknown>;
 
+export const isMutating = (method: string) => method !== "GET" && method !== "HEAD";
+
+/**
+ * While an admin views as someone, a mutating request is refused before it runs (403, audited as
+ * view_as:refused under the admin) and a read is audited as view_as:read. Every transaction is also
+ * read only (src/lib/db.ts withOrg), so a write slipping past this check fails in the database.
+ */
+export async function guardViewAs(ctx: OrgCtx, req: Request) {
+  if (!ctx.viewAs) return;
+  const { route, targetIds } = routePattern(new URL(req.url).pathname);
+  const refused = isMutating(req.method);
+  try {
+    await withOrg(ctx, (tx) =>
+      audit(tx, {
+        action: refused ? "view_as:refused" : "view_as:read",
+        entityType: "Route",
+        entityId: targetIds[0] ?? null,
+        meta: { method: req.method, route, targetIds, ...(refused ? { status: 403 } : {}) },
+      }),
+    );
+  } catch {
+    log.error("Could not record a view-as request", { route });
+  }
+  if (refused) {
+    log.warn("View-as mutation refused", { method: req.method, route });
+    throw new ViewAsReadOnlyError(ctx.viewAs.targetName);
+  }
+}
+
 /**
  * Wraps a route handler: authenticates (password + MFA + org), rejects
- * cross-origin mutations, and maps errors to JSON without leaking details.
+ * cross-origin mutations, refuses every mutation while viewing as someone, and maps errors to JSON
+ * without leaking details.
  */
 export function api<P = Record<string, string>>(fn: Handler<P>) {
   return async (req: Request, route: { params: Promise<P> }) => {
     let ctx: OrgCtx | null = null;
     try {
-      if (req.method !== "GET" && req.method !== "HEAD") assertSameOrigin(req);
+      if (isMutating(req.method)) assertSameOrigin(req);
       ctx = await ctxFromRequest(req);
+      await guardViewAs(ctx, req);
       const params = await route.params;
       // Record ids are UUIDs; anything else is a 404, not a database error.
       for (const [k, v] of Object.entries((params ?? {}) as Record<string, unknown>))
@@ -137,6 +170,12 @@ export function errorResponse(e: unknown, req?: Request) {
       { status: 502 },
     );
   }
+  // A write inside a view-as (read only) transaction: the database refused it.
+  if (e instanceof Error && /read-only transaction/.test(e.message))
+    return NextResponse.json(
+      { error: "You're viewing as someone else, which is read only. Nothing was changed.", viewAs: true },
+      { status: 403 },
+    );
   if (e instanceof Error && /Record to update not found|No .* found/.test(e.message))
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   // Never echo internal errors: they can contain query data.

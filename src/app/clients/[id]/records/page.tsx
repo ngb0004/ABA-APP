@@ -52,11 +52,11 @@ export default async function RecordsPage({
   const [{ client: c, sessions, months, month, payors, see, age }, status] = await orNotFound(() =>
     Promise.all([clientRecords(ctx, id, { month: requestedMonth }), clientStatusSummary(ctx, id)]),
   );
-  const canClient = can(ctx.role, "client:write");
-  const canIns = can(ctx.role, "insurance:manage");
-  const canDocs = can(ctx.role, "document:manage");
+  const canClient = can(ctx, "client:write");
+  const canIns = can(ctx, "insurance:manage");
+  const canDocs = can(ctx, "document:manage");
   // Sessions wait while the client is inactive; insurance, authorizations, and documents stay editable.
-  const canData = status.status !== "inactive" && can(ctx.role, "data:enter");
+  const canData = status.status !== "inactive" && can(ctx, "data:enter");
   // On the demo the identity is generated: only the IEP flag and payor events can change.
   const demo = isDemo();
   const payorOptions = payors.map((p) => ({ value: p.id, label: p.name }));
@@ -187,7 +187,7 @@ export default async function RecordsPage({
           ← {c.firstName} {c.lastName}
         </Link>
       </p>
-      <ClientTabs role={ctx.role} clientId={id} />
+      <ClientTabs who={ctx} clientId={id} />
       <h1>Records</h1>
       <InactiveBanner client={status} />
       <p className="alert warn">

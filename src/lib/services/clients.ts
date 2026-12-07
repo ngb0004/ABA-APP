@@ -61,7 +61,7 @@ export const displayName = (c: { preferredName: string | null; firstName: string
  * The clients page: one tab per status (inactive clients are the separate folder), with both counts.
  */
 export async function listClients(ctx: OrgCtx, status: ClientStatus = "active") {
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   const see = fieldAccess(ctx.role);
   const visible = visibleClientsWhere(ctx);
   return withOrg(ctx, async (tx) => {
@@ -91,7 +91,7 @@ export async function listClients(ctx: OrgCtx, status: ClientStatus = "active") 
 export type ClientAlert = { level: "info" | "warn" | "danger"; message: string; source?: string };
 
 export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   const see = fieldAccess(ctx.role);
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
@@ -116,7 +116,7 @@ export async function clientDetail(ctx: OrgCtx, clientId: string, asOf: Day) {
         ? full.authorizations
         : full.authorizations.map((a) => ({ ...a, authNumber: "", payor: { ...a.payor, name: "" } })),
       intakes: see.intake ? full.intakes : [],
-      plans: can(ctx.role, "plan:read") ? full.plans : [],
+      plans: can(ctx, "plan:read") ? full.plans : [],
     };
     const org = await tx.org.findUniqueOrThrow({ where: { id: client.orgId } });
     const settings = orgSettings(org.settings);
@@ -266,7 +266,7 @@ const canSeeRestricted = (role: Role | null) => role === "BCBA";
 
 /** The caseload dashboard: active clients' due dates (and, via clientDetail, their alerts). */
 export async function caseload(ctx: OrgCtx, asOf: Day, days = 60) {
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   const see = fieldAccess(ctx.role);
   // BCaBAs and RBTs see their own caseload: the clients assigned to them.
   const visible = visibleClientsWhere(ctx);

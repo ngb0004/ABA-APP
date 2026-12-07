@@ -25,12 +25,12 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const d = await orNotFound(() => clientDetail(ctx, id, asOfToday()));
   const timeZone = await practiceTimeZone(ctx);
   const c = d.client;
-  const plans = can(ctx.role, "plan:read") ? await clientPlans(ctx, id) : null;
+  const plans = can(ctx, "plan:read") ? await clientPlans(ctx, id) : null;
   const pct = (n: number | null) => (n === null ? "n/a" : `${Math.round(n * 100)}%`);
   // "Today" for the inactive date: the pinned demo date, else today in the practice's time zone.
   const today = process.env.APP_AS_OF ?? dayInZone(new Date(), timeZone);
   // Right of access (BCBA only): open requests show their due date until delivered.
-  const access = can(ctx.role, "record:export") ? await recordAccessView(ctx, id, asOfToday()) : null;
+  const access = can(ctx, "record:export") ? await recordAccessView(ctx, id, asOfToday()) : null;
   const openRequests = (access?.requests ?? [])
     .filter((r) => !r.deliveredOn)
     .map((r) => ({
@@ -44,7 +44,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           {c.firstName} {c.lastName} {c.isSynthetic && <span className="badge info">synthetic</span>}{" "}
           {d.inactive && <span className="badge na">inactive</span>}
         </h1>
-        {can(ctx.role, "client:status") && (
+        {can(ctx, "client:status") && (
           <ClientStatusMenu
             clientId={id}
             inactive={d.inactive}
@@ -53,7 +53,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           />
         )}
       </div>
-      <ClientTabs role={ctx.role} clientId={id} />
+      <ClientTabs who={ctx} clientId={id} />
       <InactiveBanner client={c} />
 
       {access && (access.requests.length > 0 || access.exports.length > 0) && (
@@ -457,7 +457,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             </Link>
           </p>
           {d.inactive && <p className="muted">Reactivate the client to start a new plan.</p>}
-          {can(ctx.role, "plan:create") && !d.inactive && (
+          {can(ctx, "plan:create") && !d.inactive && (
             <StartPlanButtons clientId={id} initialFirst={plans.initialFirst} />
           )}
         </div>

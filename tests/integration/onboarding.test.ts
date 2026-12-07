@@ -27,7 +27,7 @@ import { dataset } from "../helpers/synthetic-eval";
 
 const bcba = ctxAs("BCBA");
 const other = dataset.orgs[1]!;
-const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const };
+const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const, isAdmin: true };
 const ORIGIN = "http://localhost:3000";
 const PASSWORD = "my-own-password-123";
 

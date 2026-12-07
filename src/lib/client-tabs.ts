@@ -1,5 +1,4 @@
-import type { Role } from "@prisma/client";
-import { can, type Action } from "./permissions";
+import { can, type Action, type Who } from "./permissions";
 
 /**
  * The tabs at the top of every client page, in one place: their order, who sees each one, and
@@ -35,9 +34,9 @@ const TABS: readonly TabDef[] = [
 
 export type ClientTab = { key: ClientTabKey; label: string; href: string; testId?: string };
 
-/** The tabs this role sees for a client, in display order. */
-export function clientTabs(role: Role | null | undefined, clientId: string): ClientTab[] {
-  return TABS.filter((t) => can(role, t.needs)).map((t) => ({
+/** The tabs this member (or role) sees for a client, in display order; an admin sees theirs too. */
+export function clientTabs(who: Who, clientId: string): ClientTab[] {
+  return TABS.filter((t) => can(who, t.needs)).map((t) => ({
     key: t.key,
     label: t.label,
     href: `/clients/${clientId}${t.path}`,

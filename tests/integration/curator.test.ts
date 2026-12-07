@@ -17,7 +17,7 @@ import { freshCode } from "../helpers/totp";
 
 const bcba = ctxAs("BCBA");
 const other = dataset.orgs[1]!;
-const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const };
+const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const, isAdmin: true };
 const owner = new PrismaClient({ datasourceUrl: process.env.DIRECT_DATABASE_URL });
 afterAll(() => owner.$disconnect());
 

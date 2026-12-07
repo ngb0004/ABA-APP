@@ -1348,3 +1348,30 @@ details.collapsible[open] > summary {
   box-shadow: 0 0 0 3px rgba(0, 155, 58, 0.35);
   scroll-margin-top: 16px;
 }
+/* "Viewing as <name> — read only": shown on every page while an admin views the app as someone. */
+.view-as-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  justify-content: space-between;
+  background: #1f2937;
+  color: #fff;
+  border-left: 6px solid var(--gold);
+  padding: 10px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.view-as-banner .view-as-note {
+  color: #d1d5db;
+}
+.view-as-banner .error {
+  color: #fecaca;
+}
+.plan-badge {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 0.8rem;
+  vertical-align: middle;
+}

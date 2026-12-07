@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { inactiveReasonLabel, statusFromParam } from "@/lib/client-status";
 import { toDay } from "@/lib/dates";
-import { clientScope } from "@/lib/access/clients";
+import { ctxClientScope } from "@/lib/access/clients";
 import { can } from "@/lib/permissions";
 import { listClients } from "@/lib/services/clients";
 import { requirePageCtx } from "@/lib/server/page-session";
@@ -20,13 +20,13 @@ export default async function ClientsPage({
   const { clients, counts, see } = await listClients(ctx, status);
   const inactive = status === "inactive";
   // BCaBAs and RBTs see the clients assigned to them (src/lib/access/clients.ts).
-  const assignedOnly = clientScope(ctx.role) === "assigned";
+  const assignedOnly = ctxClientScope(ctx) === "assigned";
   const columns = 1 + (see.payor ? 3 : 0) + (inactive ? 2 : 0);
   return (
     <>
       <h1>Clients</h1>
       {assignedOnly && <p className="page-sub">The clients you are assigned to.</p>}
-      {can(ctx.role, "client:write") && (
+      {can(ctx, "client:write") && (
         <p>
           <Link className="btn" href="/clients/new" data-testid="new-client">
             New client

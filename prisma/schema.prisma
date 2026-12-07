@@ -32,6 +32,9 @@ model Org {
   name      String
   /// Practice-specific details (NPI, tax ID, addresses, form names). Per-org only.
   settings  Json     @default("{}")
+  /// solo | organization. Solo: one account, a BCBA, who is the whole care team. Organization: a
+  /// team with admins. Changed only through src/lib/services/practice-plan.ts (the billing seam).
+  plan      String   @default("organization")
   createdAt DateTime @default(now())
 
   memberships       Membership[]
@@ -70,10 +73,13 @@ model User {
 }
 
 model Membership {
-  id     String @id @default(uuid()) @db.Uuid
-  orgId  String @map("org_id") @db.Uuid
-  userId String @db.Uuid
-  role   Role
+  id      String  @id @default(uuid()) @db.Uuid
+  orgId   String  @map("org_id") @db.Uuid
+  userId  String  @db.Uuid
+  role    Role
+  /// The admin add-on (any staff role, never a parent): sees every client, manages the team, may
+  /// view the app as another member (read only). At least one admin always remains.
+  isAdmin Boolean @default(false)
 
   org         Org                @relation(fields: [orgId], references: [id])
   user        User               @relation(fields: [userId], references: [id])
@@ -84,21 +90,24 @@ model Membership {
 }
 
 model AuthSession {
-  id                String   @id @default(uuid()) @db.Uuid
-  tokenHash         String   @unique
-  userId            String   @db.Uuid
-  orgId             String?  @map("org_id") @db.Uuid
+  id                String    @id @default(uuid()) @db.Uuid
+  tokenHash         String    @unique
+  userId            String    @db.Uuid
+  orgId             String?   @map("org_id") @db.Uuid
   role              Role?
-  mfaVerified       Boolean  @default(false)
+  mfaVerified       Boolean   @default(false)
   /// Authenticator secret being set up in this sign-in; moved to the user only on confirmation.
   pendingTotpSecret String?
   /// Keyed hash of an invite token this sign-in is accepting. The membership is created only once
   /// the authenticator step passes (completeSignIn).
   pendingInviteHash String?
-  createdAt         DateTime @default(now())
+  createdAt         DateTime  @default(now())
   /// Last user activity (written at most once a minute). Idle longer than the idle timeout: signed out.
-  lastSeenAt        DateTime @default(now())
+  lastSeenAt        DateTime  @default(now())
   expiresAt         DateTime
+  /// An admin viewing the app as this member (read only), and since when. src/lib/auth/view-as.ts.
+  viewAsUserId      String?   @db.Uuid
+  viewAsStartedAt   DateTime?
 
   user User @relation(fields: [userId], references: [id])
 

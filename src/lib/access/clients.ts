@@ -9,6 +9,10 @@ import { HttpError, log } from "../log";
  *   BCBA, auth coordinator: every client in the practice.
  *   BCaBA, RBT:             only the clients they are assigned to (client_assignment).
  *   Parent:                 none (parents have no client pages).
+ *   An admin (any staff role with membership.isAdmin): every client in the practice.
+ *
+ * While an admin views the app as someone (src/lib/auth/view-as.ts), the context is that member's,
+ * so this rule gives exactly their clients.
  *
  * The database enforces the same rule (RLS policies `client_access` on `client` and every
  * client-child table; migration 20261207090000_client_assignments, function app_client_visible).
@@ -31,12 +35,18 @@ export function clientScope(role: Role | null | undefined): ClientScope {
   return role ? CLIENT_SCOPE[role] : "none";
 }
 
+/** The scope of a member: their role's, or every client for an admin (never a parent). */
+export function ctxClientScope(ctx: Pick<OrgCtx, "role" | "isAdmin">): ClientScope {
+  if (ctx.isAdmin && ctx.role && ctx.role !== "PARENT") return "all";
+  return clientScope(ctx.role);
+}
+
 /** Roles a client can be assigned to (staff; a parent's link to their child is a different thing). */
 export const ASSIGNABLE_ROLES: readonly Role[] = ["BCBA", "BCaBA", "RBT", "AUTH_COORDINATOR"];
 
 /** Prisma filter for client lists: everything, the caller's assigned clients, or nothing. */
 export function visibleClientsWhere(ctx: OrgCtx): Prisma.ClientWhereInput {
-  const scope = clientScope(ctx.role);
+  const scope = ctxClientScope(ctx);
   if (scope === "all") return {};
   if (scope === "none" || !ctx.userId) return { id: { in: [] } };
   return { assignments: { some: { membership: { userId: ctx.userId, orgId: ctx.orgId, role: ctx.role! } } } };
@@ -100,7 +110,7 @@ export async function assertClientAccess(
   kind: ClientRecordKind,
   id: string,
 ): Promise<string | null> {
-  const scope = clientScope(ctx.role);
+  const scope = ctxClientScope(ctx);
   if (scope === "all") return null;
   let clientId: string | null = null;
   if (scope === "assigned") {
@@ -128,7 +138,7 @@ export async function recordClientDenied(ctx: OrgCtx, kind: ClientRecordKind, id
         action: "access:denied",
         entityType: kind,
         entityId: id,
-        meta: { status: 404, reason: "client_not_assigned", role: ctx.role, scope: clientScope(ctx.role) },
+        meta: { status: 404, reason: "client_not_assigned", role: ctx.role, scope: ctxClientScope(ctx) },
       }),
     );
   } catch {

@@ -19,8 +19,8 @@ export default async function ClientPlansPage({ params }: { params: Promise<{ id
   const ctx = await requirePageCtx();
   const { client, current, earlier, initialFirst } = await orNotFound(() => clientPlans(ctx, id));
   const inactive = client.status === "inactive";
-  const mayStart = can(ctx.role, "plan:create") && !inactive;
-  const packets = can(ctx.role, "packet:manage");
+  const mayStart = can(ctx, "plan:create") && !inactive;
+  const packets = can(ctx, "packet:manage");
   const none = !current && !earlier.length;
   return (
     <>
@@ -29,7 +29,7 @@ export default async function ClientPlansPage({ params }: { params: Promise<{ id
           ← {client.firstName} {client.lastName}
         </Link>
       </p>
-      <ClientTabs role={ctx.role} clientId={id} />
+      <ClientTabs who={ctx} clientId={id} />
       <h1>Treatment plan</h1>
       <InactiveBanner client={client} />
 

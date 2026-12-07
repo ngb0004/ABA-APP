@@ -15,10 +15,12 @@ import { authProvider } from "../auth/local";
 import { identifierHash } from "../auth/rate-limit";
 import { stepUpCode } from "../auth/session";
 import { APP_NAME } from "../brand";
+import { ASSIGNABLE_ROLES } from "../access/clients";
 import { withOrg, withUser, type OrgCtx, type Tx } from "../db";
 import { emailLinkShownToAdmin, emailProvider, EmailNotConfiguredError } from "../email";
 import { HttpError } from "../log";
 import { requirePermission } from "../permissions";
+import { assertOrganizationPlan, SOLO_NO_ADMINS, SOLO_NO_TEAM } from "./practice-plan";
 
 export const MEMBER_ROLES = ["BCBA", "BCaBA", "RBT", "AUTH_COORDINATOR"] as const;
 
@@ -105,9 +107,10 @@ export async function addMember(
   input: unknown,
   origin: string,
 ): Promise<LinkDelivery & { name: string; email: string }> {
-  requirePermission(ctx.role, "org:manage");
+  requirePermission(ctx, "org:manage");
   const v = NewMemberSchema.parse(input);
   return withOrg(ctx, async (tx) => {
+    await assertOrganizationPlan(tx, ctx.orgId, SOLO_NO_TEAM);
     const existing = await tx.user.findUnique({ where: { email: v.email }, select: { id: true } });
     if (existing) {
       // Only this practice's own team is told apart here. Any other account (one in another
@@ -161,8 +164,9 @@ async function findInvite(tx: Tx, orgId: string, inviteId: string) {
 
 /** A new link for a pending (or expired) invite. The previous link stops working. */
 export async function resendInvite(ctx: OrgCtx, inviteId: string, origin: string): Promise<LinkDelivery> {
-  requirePermission(ctx.role, "org:manage");
+  requirePermission(ctx, "org:manage");
   return withOrg(ctx, async (tx) => {
+    await assertOrganizationPlan(tx, ctx.orgId, SOLO_NO_TEAM);
     const inv = await findInvite(tx, ctx.orgId, inviteId);
     const { link, token, revokedIds } = await createLink(tx, {
       orgId: ctx.orgId,
@@ -183,7 +187,7 @@ export async function resendInvite(ctx: OrgCtx, inviteId: string, origin: string
 }
 
 export async function revokeInvite(ctx: OrgCtx, inviteId: string) {
-  requirePermission(ctx.role, "org:manage");
+  requirePermission(ctx, "org:manage");
   return withOrg(ctx, async (tx) => {
     const inv = await findInvite(tx, ctx.orgId, inviteId);
     await tx.accountLink.update({ where: { id: inv.id }, data: { revokedAt: new Date() } });
@@ -199,11 +203,11 @@ export async function revokeInvite(ctx: OrgCtx, inviteId: string) {
 // ---------------------------------------------------------------- roles and removal
 
 export async function changeMemberRole(ctx: OrgCtx, membershipId: string, role: unknown) {
-  requirePermission(ctx.role, "org:manage");
+  requirePermission(ctx, "org:manage");
   const r = z.enum(MEMBER_ROLES).parse(role);
   return withOrg(ctx, async (tx) => {
-    const m = await tx.membership.findFirst({ where: { id: membershipId, orgId: ctx.orgId } });
-    if (!m) throw new HttpError(404, "Not found");
+    await assertOrganizationPlan(tx, ctx.orgId, "On the Solo plan the one account is a BCBA.");
+    const m = await staffMember(tx, ctx.orgId, membershipId);
     if (m.userId === ctx.userId) throw new HttpError(409, "You cannot change your own role");
     // Parent accounts are linked to their own child's documents, never staff.
     if (m.role === "PARENT") throw new HttpError(409, "A parent account cannot be given a staff role");
@@ -220,28 +224,189 @@ export async function changeMemberRole(ctx: OrgCtx, membershipId: string, role: 
   });
 }
 
-export async function removeMember(ctx: OrgCtx, membershipId: string) {
-  requirePermission(ctx.role, "org:manage");
+/**
+ * A member of this practice who is on its team: never a platform curator's account (Yoma support,
+ * shown nowhere on the team and changed only by Yoma).
+ */
+async function staffMember(tx: Tx, orgId: string, membershipId: string) {
+  const m = await tx.membership.findFirst({
+    where: { id: membershipId, orgId },
+    include: { user: { select: { isPlatformCurator: true, name: true } } },
+  });
+  if (!m) throw new HttpError(404, "Not found");
+  if (m.user.isPlatformCurator)
+    throw new HttpError(409, "This is a Yoma support account. It is managed by Yoma, not from a practice.");
+  return m;
+}
+
+/** At least one admin must always remain: refuses taking the admin add-on from the last one. */
+async function assertKeepsAnAdmin(tx: Tx, orgId: string, membershipId: string, message: string) {
+  const others = await tx.membership.count({ where: { orgId, isAdmin: true, id: { not: membershipId } } });
+  if (!others) throw new HttpError(409, message);
+}
+
+export const LAST_ADMIN_MESSAGE = "The practice needs at least one admin. Make someone else an admin first.";
+
+/**
+ * Turns the admin add-on on or off for a member (Organization plan; any staff role, never a parent).
+ * The last admin keeps it. Audited as member:admin. The change applies on the person's next request;
+ * a "view as" they have on ends then.
+ */
+export async function setMemberAdmin(ctx: OrgCtx, membershipId: string, isAdmin: unknown) {
+  requirePermission(ctx, "org:manage");
+  const on = z.boolean().parse(isAdmin);
   return withOrg(ctx, async (tx) => {
-    const m = await tx.membership.findFirst({ where: { id: membershipId, orgId: ctx.orgId } });
-    if (!m) throw new HttpError(404, "Not found");
+    await assertOrganizationPlan(tx, ctx.orgId, SOLO_NO_ADMINS);
+    const m = await staffMember(tx, ctx.orgId, membershipId);
+    if (m.role === "PARENT") throw new HttpError(409, "A parent account cannot be an admin");
+    if (m.isAdmin === on) return { isAdmin: on, changed: false };
+    if (!on)
+      await assertKeepsAnAdmin(
+        tx,
+        ctx.orgId,
+        m.id,
+        m.userId === ctx.userId ? `You're the last admin. ${LAST_ADMIN_MESSAGE}` : LAST_ADMIN_MESSAGE,
+      );
+    await tx.membership.update({ where: { id: m.id }, data: { isAdmin: on } });
+    await audit(tx, {
+      action: "member:admin",
+      entityType: "Membership",
+      entityId: m.id,
+      meta: { userId: m.userId, role: m.role, from: m.isAdmin, to: on },
+    });
+    return { isAdmin: on, changed: true };
+  });
+}
+
+export const RemoveMemberInput = z
+  .object({
+    /** clientId -> the member who takes this person's place on that client's care team (null: later). */
+    reassign: z.record(z.uuid(), z.uuid().nullable()).default({}),
+  })
+  .strict();
+
+/** The clients a member is assigned to, and who could take each over, for the removal dialog. */
+export async function memberCaseload(ctx: OrgCtx, membershipId: string) {
+  requirePermission(ctx, "org:manage");
+  return withOrg(ctx, async (tx) => {
+    const m = await staffMember(tx, ctx.orgId, membershipId);
+    const rows = await tx.clientAssignment.findMany({
+      where: { membershipId: m.id },
+      include: { client: { select: { id: true, firstName: true, lastName: true, preferredName: true } } },
+    });
+    const others = await tx.membership.findMany({
+      where: {
+        orgId: ctx.orgId,
+        id: { not: m.id },
+        role: { in: [...ASSIGNABLE_ROLES] },
+        user: { isPlatformCurator: false },
+      },
+      include: { user: { select: { name: true } } },
+    });
+    return {
+      name: m.user.name,
+      clients: rows
+        .map((r) => ({
+          clientId: r.clientId,
+          name: `${r.client.preferredName || r.client.firstName} ${r.client.lastName}`,
+          caseRole: r.caseRole,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      candidates: others
+        .map((o) => ({ membershipId: o.id, name: o.user.name, role: o.role }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    };
+  });
+}
+
+/**
+ * Removes a member (no reason asked). Their care-team places can each go to another member (same
+ * case role) or be left for later; a client left with no care team shows "Needs a care team" to the
+ * admins. Every session of theirs ends now, and a "view as" of them ends too. Their past work stays
+ * attributed to them (records keep their user id). The last admin and the last BCBA stay.
+ */
+export async function removeMember(ctx: OrgCtx, membershipId: string, input: unknown = {}) {
+  requirePermission(ctx, "org:manage");
+  const { reassign } = RemoveMemberInput.parse(input ?? {});
+  return withOrg(ctx, async (tx) => {
+    const m = await staffMember(tx, ctx.orgId, membershipId);
     if (m.userId === ctx.userId) throw new HttpError(409, "You cannot remove yourself");
     await assertKeepsABcba(tx, ctx.orgId, m.id);
+    if (m.isAdmin) await assertKeepsAnAdmin(tx, ctx.orgId, m.id, LAST_ADMIN_MESSAGE);
+    const places = await tx.clientAssignment.findMany({ where: { membershipId: m.id } });
+    const unknown = Object.keys(reassign).filter((c) => !places.some((p) => p.clientId === c));
+    if (unknown.length) throw new HttpError(422, "A client in the list isn't on this person's caseload.");
+    // Who takes over each client, checked before anything changes.
+    const takers = new Map<string, { id: string; role: (typeof ASSIGNABLE_ROLES)[number] }>();
+    for (const to of new Set(Object.values(reassign).filter((x): x is string => !!x))) {
+      if (to === m.id) throw new HttpError(422, "Choose someone other than the person being removed.");
+      const t = await tx.membership.findFirst({
+        where: { id: to, orgId: ctx.orgId, user: { isPlatformCurator: false } },
+        select: { id: true, role: true },
+      });
+      if (!t || !ASSIGNABLE_ROLES.includes(t.role))
+        throw new HttpError(422, "Only staff of this practice can take over a client.");
+      takers.set(to, t as { id: string; role: (typeof ASSIGNABLE_ROLES)[number] });
+    }
+    const reassigned: { clientId: string; to: string; assignmentId: string }[] = [];
+    for (const p of places) {
+      const to = reassign[p.clientId];
+      if (!to) continue;
+      if (await tx.clientAssignment.count({ where: { clientId: p.clientId, membershipId: to } })) continue;
+      const row = await tx.clientAssignment.create({
+        data: {
+          orgId: ctx.orgId,
+          clientId: p.clientId,
+          membershipId: to,
+          caseRole: p.caseRole,
+          assignedById: ctx.userId,
+        },
+        select: { id: true },
+      });
+      reassigned.push({ clientId: p.clientId, to, assignmentId: row.id });
+      await audit(tx, {
+        action: "client_assignment:create",
+        entityType: "ClientAssignment",
+        entityId: row.id,
+        meta: {
+          clientId: p.clientId,
+          membershipId: to,
+          memberRole: takers.get(to)!.role,
+          caseRole: p.caseRole,
+          reassignedFrom: m.id,
+        },
+      });
+    }
     // Their care-team places go with the membership (deleted here, so the audit hook records them).
     await tx.clientAssignment.deleteMany({ where: { membershipId: m.id } });
     await tx.membership.delete({ where: { id: m.id } });
-    await tx.authSession.deleteMany({ where: { userId: m.userId, orgId: ctx.orgId } });
+    const sessions = await tx.authSession.deleteMany({ where: { userId: m.userId, orgId: ctx.orgId } });
+    // An admin viewing the app as them stops now.
+    await tx.authSession.updateMany({
+      where: { orgId: ctx.orgId, viewAsUserId: m.userId },
+      data: { viewAsUserId: null, viewAsStartedAt: null },
+    });
     // A recovery link this practice issued stops working with the membership.
     await tx.accountLink.updateMany({
       where: { orgId: ctx.orgId, userId: m.userId, kind: "recovery", usedAt: null, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    const left = places.filter((p) => !reassign[p.clientId]).map((p) => p.clientId);
     await audit(tx, {
       action: "member:remove",
       entityType: "Membership",
       entityId: m.id,
-      meta: { role: m.role, userId: m.userId },
+      meta: {
+        role: m.role,
+        userId: m.userId,
+        wasAdmin: m.isAdmin,
+        sessionsEnded: sessions.count,
+        clientIds: places.map((p) => p.clientId),
+        reassigned: reassigned.map((r) => ({ clientId: r.clientId, to: r.to })),
+        leftForLater: left,
+      },
     });
+    return { reassigned: reassigned.length, leftForLater: left.length };
   });
 }
 
@@ -296,7 +461,7 @@ export async function resetMemberSignIn(
   input: unknown,
   origin: string,
 ): Promise<LinkDelivery> {
-  requirePermission(ctx.role, "org:manage");
+  requirePermission(ctx, "org:manage");
   if (ctx.role !== "BCBA" || !ctx.userId) throw new HttpError(403, "Only a BCBA can reset a sign-in");
   const { code } = ResetSignInSchema.parse(input);
   // Checked before the code, so a refusal does not cost the BCBA an attempt.
@@ -341,7 +506,7 @@ export async function resetMemberSignIn(
 
 /** Ends a member's lockout early (they still need their password and authenticator). */
 export async function unlockMember(ctx: OrgCtx, membershipId: string, now = new Date()) {
-  requirePermission(ctx.role, "org:manage");
+  requirePermission(ctx, "org:manage");
   return withOrg(ctx, async (tx) => {
     const m = await tx.membership.findFirst({
       where: { id: membershipId, orgId: ctx.orgId },
@@ -372,6 +537,8 @@ export type TeamMember = {
   id: string;
   userId: string;
   role: Role;
+  /** The admin add-on. */
+  isAdmin: boolean;
   name: string;
   email: string;
   mfaEnabled: boolean;
@@ -396,8 +563,9 @@ export async function teamList(
   now = new Date(),
 ): Promise<{ members: TeamMember[]; invites: PendingInvite[] }> {
   // RLS also shows the caller's own memberships elsewhere (for sign-in): scope to this practice.
+  // Platform curators (Yoma support) are not the practice's team: never listed or editable here.
   const members = await tx.membership.findMany({
-    where: { orgId },
+    where: { orgId, user: { isPlatformCurator: false } },
     include: { user: true },
     orderBy: { role: "asc" },
   });
@@ -413,6 +581,7 @@ export async function teamList(
       id: m.id,
       userId: m.userId,
       role: m.role,
+      isAdmin: m.isAdmin,
       name: m.user.name,
       email: m.user.email,
       mfaEnabled: m.user.mfaEnabled,

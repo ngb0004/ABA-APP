@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "New client" };
 
 export default async function NewClientPage() {
   const ctx = await requirePageCtx();
-  requirePermission(ctx.role, "client:write");
+  requirePermission(ctx, "client:write");
   if (isDemo())
     return (
       <>

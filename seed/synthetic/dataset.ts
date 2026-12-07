@@ -44,6 +44,8 @@ export type SynUser = {
    * synthetic curator is a BCBA member of the sample practice. Not created on the hosted demo.
    */
   platformCurator?: boolean;
+  /** The admin add-on (sees every client, manages the team). */
+  admin?: boolean;
 };
 export type SynSession = {
   id: string;
@@ -101,7 +103,7 @@ export type SynGoal = {
 };
 export type SynClient = {
   id: string;
-  key: "client1" | "client2" | "client3" | "client4" | "other1";
+  key: "client1" | "client2" | "client3" | "client4" | "other1" | "solo1";
   firstName: string;
   lastName: string;
   preferredName: string;
@@ -173,6 +175,8 @@ export type SynClient = {
 export type SynOrg = {
   id: string;
   name: string;
+  /** solo: one account, a BCBA. organization (default): a team with admins. */
+  plan?: "solo" | "organization";
   settings: Record<string, unknown>;
   users: SynUser[];
   clients: SynClient[];
@@ -360,12 +364,14 @@ export const DEMO_PASSWORD = "synthetic-demo-only";
  * 6: an inactive (discontinued) client, Golf Testchild.
  * 7: the assessmentDueDays practice setting (30) replaces reassessmentLeadDays (45).
  * 8: care teams (client assignments) and a synthetic BCaBA.
+ * 9: plans and admins: the BCBAs are admins, and a third practice on the Solo plan.
  */
-export const SEED_VERSION = 8;
+export const SEED_VERSION = 9;
 
 export function buildDataset(asOf: Day): SynDataset {
   const orgId = sid("org:sample-practice");
   const otherOrgId = sid("org:other-sample-practice");
+  const soloOrgId = sid("org:solo-sample-practice");
 
   const users: SynUser[] = [
     {
@@ -375,6 +381,7 @@ export function buildDataset(asOf: Day): SynDataset {
       password: DEMO_PASSWORD,
       totpSecret: "KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD",
       role: "BCBA",
+      admin: true,
     },
     {
       id: sid("user:rbt"),
@@ -1757,6 +1764,26 @@ export function buildDataset(asOf: Day): SynDataset {
     goals: [],
   };
 
+  const solo: SynClient = {
+    ...other,
+    id: sid("client:solo1"),
+    key: "solo1",
+    firstName: "Echo",
+    lastName: "Solotest",
+    preferredName: "Echo",
+    payors: [{ ...other.payors[0]!, id: sid("s1:payor"), memberId: "SYN-AET-009902" }],
+    diagnoses: [{ ...other.diagnoses[0]!, id: sid("s1:dx") }],
+    benefitsChecks: [
+      {
+        ...other.benefitsChecks[0]!,
+        id: sid("s1:vob"),
+        clientPayorId: sid("s1:payor"),
+        checkedByUserId: sid("user:solo-bcba"),
+      },
+    ],
+    authorization: { ...other.authorization, id: sid("s1:auth"), authNumber: "SYN-AUTH-9902" },
+  };
+
   return {
     asOf,
     orgs: [
@@ -1800,9 +1827,29 @@ export function buildDataset(asOf: Day): SynDataset {
             password: DEMO_PASSWORD,
             totpSecret: "ONSWG4TFOQYTEMZUGU3DOOBZONSWG4TF",
             role: "BCBA",
+            admin: true,
           },
         ],
         clients: [other],
+      },
+      {
+        // A one-person practice on the Solo plan: the BCBA is the whole care team.
+        id: soloOrgId,
+        name: "Solo Sample Practice",
+        plan: "solo",
+        settings: { city: "Example Town", state: "GA", offices: [] },
+        users: [
+          {
+            id: sid("user:solo-bcba"),
+            email: "solo@solo-practice.test",
+            name: "Morgan Solo, BCBA",
+            password: DEMO_PASSWORD,
+            totpSecret: "MZXW6YTBOI3DEMRSGQ2TMNRXHA4DSMBR",
+            role: "BCBA",
+            admin: true,
+          },
+        ],
+        clients: [solo],
       },
     ],
   };

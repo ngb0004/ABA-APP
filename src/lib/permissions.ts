@@ -57,8 +57,31 @@ export const ACTIONS = [
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
+/**
+ * Actions only an admin may take, whatever their role (the admin add-on, membership.isAdmin): the
+ * practice's settings, its team and its plan. On the Solo plan the one BCBA is the admin.
+ */
+export const ADMIN_ONLY: ReadonlySet<Action> = new Set<Action>(["org:manage"]);
+
+/**
+ * What the admin add-on grants on top of the member's own role: every client (src/lib/access/
+ * clients.ts), editing any client's record, insurance, status and care team, payor rules and the
+ * audit log. Never clinical sign-off (approve, sign, finalize) and never field groups the role does
+ * not have (restricted history, clinical data): those stay with the role (src/lib/sensitivity.ts).
+ */
+export const ADMIN_ACTIONS: readonly Action[] = [
+  "client:read",
+  "client:write",
+  "client:status",
+  "client:assign",
+  "insurance:manage",
+  "payor:read",
+  "audit:read",
+  "org:manage",
+];
+
 export const PERMISSIONS: Record<Role, readonly Action[]> = {
-  BCBA: ACTIONS.filter((a) => a !== "document:sign_assigned"),
+  BCBA: ACTIONS.filter((a) => a !== "document:sign_assigned" && !ADMIN_ONLY.has(a)),
   // BCaBA scope is an open question (docs/QUESTIONS_FOR_BCBA.md). Safest default:
   // may read and enter data, may not approve/sign/finalize or see restricted fields.
   BCaBA: ["client:read", "intake:read", "plan:read", "data:enter", "payor:read"],
@@ -76,10 +99,23 @@ export const PERMISSIONS: Record<Role, readonly Action[]> = {
   PARENT: ["document:sign_assigned"],
 };
 
-export function can(role: Role | null | undefined, action: Action): boolean {
-  return !!role && PERMISSIONS[role].includes(action);
+/** A role alone, or a member (role plus the admin add-on), e.g. an OrgCtx. */
+export type Who = Role | null | undefined | { role: Role | null; isAdmin?: boolean };
+
+function parts(who: Who): { role: Role | null; admin: boolean } {
+  if (who && typeof who === "object")
+    return { role: who.role, admin: !!who.isAdmin && who.role !== "PARENT" };
+  return { role: who ?? null, admin: false };
 }
 
-export function requirePermission(role: Role | null | undefined, action: Action): void {
-  if (!can(role, action)) throw new ForbiddenError(action);
+/** Is this action allowed? Pass the context (not just its role) wherever the admin add-on matters. */
+export function can(who: Who, action: Action): boolean {
+  const { role, admin } = parts(who);
+  if (!role) return false;
+  if (ADMIN_ONLY.has(action)) return admin;
+  return PERMISSIONS[role].includes(action) || (admin && ADMIN_ACTIONS.includes(action));
+}
+
+export function requirePermission(who: Who, action: Action): void {
+  if (!can(who, action)) throw new ForbiddenError(action);
 }
