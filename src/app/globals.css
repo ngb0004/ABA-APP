@@ -197,6 +197,63 @@ a:hover {
 .menu-toggle {
   display: none;
 }
+/* "Watch how": a quiet link to this page's how-to video (src/app/help). */
+.watch-how {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 5px 12px 5px 8px;
+  background: var(--panel);
+}
+.watch-how:hover,
+.watch-how:focus-visible {
+  border-color: var(--green);
+  color: var(--green-600);
+}
+.watch-how svg {
+  width: 18px;
+  height: 18px;
+}
+/* Help page: one card per how-to video. */
+.help-list {
+  display: grid;
+  gap: 18px;
+}
+.help-video {
+  scroll-margin-top: 16px;
+}
+.help-video:target {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.help-video h3 {
+  margin: 0 0 4px;
+}
+.help-video video,
+.help-video .video-soon {
+  display: block;
+  width: 100%;
+  max-width: 880px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  margin-top: 10px;
+}
+.help-video .video-soon {
+  display: grid;
+  place-items: center;
+  aspect-ratio: auto;
+  min-height: 88px;
+  background: var(--info-bg);
+  color: var(--muted);
+  font-weight: 500;
+}
 main {
   max-width: 1240px;
 }
@@ -737,7 +794,8 @@ svg {
     gap: 8px;
   }
   .who .role,
-  .demo-pill {
+  .demo-pill,
+  .watch-how-text {
     display: none;
   }
   h1 {

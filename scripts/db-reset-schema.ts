@@ -11,10 +11,10 @@ const u = new URL(url);
 const db = u.pathname.replace(/^\//, "");
 if (
   !["localhost", "127.0.0.1"].includes(u.hostname) ||
-  !/^(aba|aba_test(_[a-z0-9]+)?|aba_e2e(_[a-z0-9]+)?)$/.test(db)
+  !/^(aba|aba_test(_[a-z0-9]+)?|aba_e2e(_[a-z0-9]+)?|aba_tour_tpl)$/.test(db)
 ) {
   throw new Error(
-    `Refusing to reset ${u.hostname}/${db}: only local aba / aba_test(_suffix) / aba_e2e databases may be reset`,
+    `Refusing to reset ${u.hostname}/${db}: only local aba / aba_test(_suffix) / aba_e2e(_suffix) / aba_tour_tpl databases may be reset`,
   );
 }
 

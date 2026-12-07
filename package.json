@@ -22,7 +22,11 @@
     "payors:sync": "tsx scripts/payor-sync.ts",
     "rules:watch": "tsx scripts/rules-watch.ts",
     "curator:set": "tsx scripts/set-curator.ts",
-    "recover:account": "tsx scripts/recover-account.ts"
+    "recover:account": "tsx scripts/recover-account.ts",
+    "videos:prepare": "bash tutorials/prepare.sh",
+    "videos:serve": "bash tutorials/serve.sh",
+    "videos:stop": "bash tutorials/stop.sh",
+    "videos:record": "tsx tutorials/record.ts"
   },
   "dependencies": {
     "@anthropic-ai/bedrock-sdk": "1.1.3",

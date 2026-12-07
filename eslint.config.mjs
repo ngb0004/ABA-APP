@@ -7,6 +7,8 @@ const config = [
     ignores: [
       ".next/**",
       ".next-e2e/**",
+      ".next-tour/**",
+      "tutorials/.run/**",
       "exports/**",
       "node_modules/**",
       "test-results/**",
@@ -23,7 +25,7 @@ const config = [
     },
   },
   {
-    files: ["scripts/**", "seed/**", "src/lib/log.ts", "e2e/**", "tests/**"],
+    files: ["scripts/**", "seed/**", "src/lib/log.ts", "e2e/**", "tests/**", "tutorials/**"],
     rules: { "no-console": "off" },
   },
   {

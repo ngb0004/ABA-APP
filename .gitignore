@@ -12,3 +12,5 @@ next-env.d.ts
 
 # Temporary agent worktrees
 .claude/worktrees/
+.next-tour/
+tutorials/.run/
