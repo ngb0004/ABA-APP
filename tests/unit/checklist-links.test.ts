@@ -13,6 +13,8 @@ import {
   payorDocumentLink,
 } from "@/lib/services/checklist-links";
 import { buildChecklist, linkChecklist } from "@/lib/services/packets";
+import { documentPresent } from "@/lib/payors/evaluate";
+import type { EvalContext } from "@/lib/payors/context";
 
 const ids = { planId: "plan-1", clientId: "client-1" };
 
@@ -58,17 +60,35 @@ describe("checklist link decisions", () => {
     expect(documentTarget("PA cover sheet (Appendix D)")).toEqual({
       to: "attachment",
       attachmentKind: "payor_form",
+      title: "PA cover sheet (Appendix D)",
     });
     expect(documentTarget("Fictional payor cover page")).toEqual({
       to: "attachment",
       attachmentKind: "payor_form",
+      title: "Fictional payor cover page",
     });
     expect(documentTarget("Letter of medical necessity")).toEqual({
       to: "attachment",
       attachmentKind: "other",
+      title: "Letter of medical necessity",
     });
     expect(documentTarget("Treatment plan")).toEqual({ to: "plan" });
     expect(documentTarget("Updated data and graphs")).toEqual({ to: "goal", goalId: null });
+    // A payor's requirements reference is read via the payor document link, not attached.
+    expect(documentTarget("Fictional Payor ABA Documentation Requirements")).toBeUndefined();
+  });
+
+  it("prefills the payor's document name as the title, so the recorded attachment satisfies the rule", () => {
+    const t = documentTarget("PA cover sheet (Appendix D)")!;
+    const link = checklistLink(t, ids, "BCBA")!;
+    expect(link.href).toBe(
+      "/clients/client-1/records?attach=payor_form&title=PA%20cover%20sheet%20(Appendix%20D)#attachments",
+    );
+    const title = new URL(link.href, "http://x").searchParams.get("title")!;
+    const ctx = {
+      attachments: [{ kind: "payor_form", title, documentDate: null }],
+    } as unknown as EvalContext;
+    expect(documentPresent("PA cover sheet (Appendix D)", ctx).present).toBe(true);
   });
 });
 
@@ -93,6 +113,12 @@ describe("checklistLink", () => {
     expect(checklistLink({ to: "attachment", attachmentKind: "iep" }, ids, "BCBA")).toEqual({
       label: "Record the IEP under Attachments",
       href: "/clients/client-1/records?attach=iep#attachments",
+    });
+    expect(
+      checklistLink({ to: "attachment", attachmentKind: "diagnostic_evaluation", review: true }, ids, "BCBA"),
+    ).toEqual({
+      label: "Review the diagnostic evaluation under Attachments",
+      href: "/clients/client-1/records#attachments",
     });
     expect(checklistLink({ to: "insurance" }, ids, "AUTH_COORDINATOR")?.href).toBe(
       "/clients/client-1/records#insurance",
@@ -133,12 +159,13 @@ const rule = (type: Rule["type"], params: Record<string, unknown>, url: string |
     notes: null,
   }) as unknown as Rule;
 
-const result = (r: Rule, rawStatus: RuleResult["rawStatus"]): RuleResult => ({
+const result = (r: Rule, rawStatus: RuleResult["rawStatus"], documentOnFile?: boolean): RuleResult => ({
   rule: r,
   status: rawStatus,
   rawStatus,
   message: `${r.type} message`,
   evidence: [],
+  ...(documentOnFile !== undefined ? { documentOnFile } : {}),
 });
 
 function bundle(): PlanBundle {
@@ -175,7 +202,7 @@ describe("buildChecklist targets", () => {
     result(rule("required_document", { doc: "Diagnostic evaluation" }, "https://example.org/m.pdf"), "fail"),
     result(rule("outcome_measure_schedule", {}), "warn"),
     result(rule("signature_type", {}), "warn"),
-    result(rule("event_trigger", { event: "x", requires: "PA cover sheet" }), "fail"),
+    result(rule("event_trigger", { event: "x", requires: "PA cover sheet" }), "fail", false),
     result(rule("submission_channel", {}, "https://example.org/s.pdf"), "pass"),
   ];
   const scope: ScopeFinding[] = [{ id: "scope:state", status: "warn", message: "Wrong state", evidence: [] }];
@@ -210,6 +237,66 @@ describe("buildChecklist targets", () => {
     ).find((i) => i.kind === "rule:event_trigger")!;
     expect(guidance.status).toBe("todo");
     expect(guidance.target).toBeUndefined();
+    // warn_only: the event occurred and the recommended document is missing.
+    const recommended = buildChecklist(
+      bundle(),
+      [
+        result(
+          rule("event_trigger", { event: "x", requires: "Diagnostic evaluation", warn_only: true }),
+          "warn",
+          false,
+        ),
+      ],
+      {},
+    ).find((i) => i.kind === "rule:event_trigger")!;
+    expect(recommended.status).toBe("todo");
+    expect(recommended.target).toEqual({ to: "attachment", attachmentKind: "diagnostic_evaluation" });
+  });
+
+  it("asks to review, not record, a document already on file that needs a manual check", () => {
+    const row = buildChecklist(
+      bundle(),
+      [
+        result(
+          rule("required_document", { doc: "Diagnostic evaluation", must_include: ["x"] }),
+          "warn",
+          true,
+        ),
+      ],
+      {},
+    ).find((i) => i.kind === "rule:required_document")!;
+    expect(row.target).toEqual({ to: "attachment", attachmentKind: "diagnostic_evaluation", review: true });
+    expect(linkChecklist([row], ids, "BCBA")[0]!.goTo?.label).toBe(
+      "Review the diagnostic evaluation under Attachments",
+    );
+  });
+
+  it("anchors a missing updated-data row on the first goal without data", () => {
+    const row = buildChecklist(
+      bundle(),
+      [result(rule("required_document", { doc: "Updated data from previous authorization" }), "fail")],
+      {},
+    ).find((i) => i.kind === "rule:required_document")!;
+    expect(row.target).toEqual({ to: "goal", goalId: "g2" });
+  });
+
+  it("gives a payor requirements reference only the payor document link", () => {
+    const row = buildChecklist(
+      bundle(),
+      [
+        result(
+          rule(
+            "required_document",
+            { doc: "Fictional ABA Documentation Requirements" },
+            "https://example.org/r.pdf",
+          ),
+          "fail",
+        ),
+      ],
+      {},
+    ).find((i) => i.kind === "rule:required_document")!;
+    expect(row.target).toBeUndefined();
+    expect(row.payorSource).toEqual({ name: "Fictional payor manual", url: "https://example.org/r.pdf" });
   });
 
   it("resolves links for the viewer and keeps ok and done rows unchanged", () => {

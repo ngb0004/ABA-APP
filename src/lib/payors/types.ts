@@ -257,6 +257,11 @@ export type RuleResult = {
   evidence: string[];
   /** Outcome measures: "Vineland-3 last given 2026-04-13: due by 2027-04-13", one line per measure. */
   schedule?: string[];
+  /**
+   * Whether the one document the result is about is on file: true when it is present but needs a
+   * manual check, false when an event occurred and its document is missing. Unset otherwise.
+   */
+  documentOnFile?: boolean;
 };
 
 /** A finding about the payor choice itself (wrong state, plan type unknown). Always a warning. */

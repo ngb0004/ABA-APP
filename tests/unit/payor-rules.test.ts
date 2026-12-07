@@ -403,6 +403,36 @@ describe("review fixes: rules the app cannot fully decide warn instead of failin
     expect(r.message).toMatch(/if applicable \(manual check\)/);
   });
 
+  it("marks whether the one document a result is about is on file (for checklist links)", () => {
+    const base = { ...byDoc("ga_medicaid", /updated data/i), verified: true };
+    const confirm = { ...base, params: { doc: "Progress data export", must_include: ["dates"] } };
+    const withDoc = {
+      ...ctx2,
+      attachments: [...ctx2.attachments, att("other", "Progress data export", null)],
+    };
+    const onFile = evaluateRule(confirm, withDoc);
+    expect(onFile.rawStatus).toBe("warn");
+    expect(onFile.documentOnFile).toBe(true);
+    expect(evaluateRule(confirm, ctx2).documentOnFile).toBeUndefined();
+    const event = (params: Record<string, unknown>) =>
+      evaluateRule(
+        { ...base, type: "event_trigger", params },
+        { ...ctx2, client: { ...ctx2.client, events: ["bcba_transfer"] } },
+      );
+    const recommended = event({
+      event: "bcba_transfer",
+      requires: "Fictional transfer note",
+      warn_only: true,
+    });
+    expect(recommended.rawStatus).toBe("warn");
+    expect(recommended.documentOnFile).toBe(false);
+    expect(event({ event: "bcba_transfer", requires: "Fictional transfer note" }).documentOnFile).toBe(false);
+    // Whether an event applies at all is guidance, not a missing document.
+    expect(
+      event({ event: "unknown_event", requires: "Fictional transfer note" }).documentOnFile,
+    ).toBeUndefined();
+  });
+
   it("checks authorized supervision on an initial request with no sessions yet", () => {
     const r = verified(find("aetna", "supervision_ratio", (x) => x.params.basis === "authorization"));
     const ctx = {

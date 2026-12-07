@@ -29,7 +29,14 @@ import {
   type ScopeFinding,
 } from "./types";
 
-type Outcome = { status: RuleStatus; message: string; evidence?: string[]; schedule?: string[] };
+type Outcome = {
+  status: RuleStatus;
+  message: string;
+  evidence?: string[];
+  schedule?: string[];
+  /** See RuleResult.documentOnFile. */
+  documentOnFile?: boolean;
+};
 type Evaluator = (p: Record<string, unknown>, ctx: EvalContext, rule: Rule) => Outcome;
 
 const num = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
@@ -245,6 +252,7 @@ const EVALUATORS: Record<RuleType, Evaluator> = {
           status: "warn",
           message: `${doc}: present; confirm it is no more than ${age} months older than the requested effective date (manual check)`,
           evidence: [how],
+          documentOnFile: true,
         };
       return documentDate >= addMonths(effective, -age)
         ? { status: "pass", message: `${doc}: present and current`, evidence: [how, `Dated ${documentDate}`] }
@@ -260,6 +268,7 @@ const EVALUATORS: Record<RuleType, Evaluator> = {
             status: "warn",
             message: `${doc}: present; confirm its contents (manual check)`,
             evidence: [how, ...checklist],
+            documentOnFile: true,
           }
         : { status: "pass", message: `${doc}: present`, evidence: [how] };
     if (p.optional === true) return NA(`${doc}: optional, not attached`);
@@ -754,8 +763,9 @@ const EVALUATORS: Record<RuleType, Evaluator> = {
           status: "warn",
           message: `Event "${event}": ${req} recommended`,
           evidence: [str(p.recommendation) ?? ""].filter(Boolean),
+          documentOnFile: false,
         }
-      : { status: "fail", message: `Event "${event}" requires: ${req}` };
+      : { status: "fail", message: `Event "${event}" requires: ${req}`, documentOnFile: false };
   },
 
   plan_content(p, ctx) {
@@ -901,6 +911,7 @@ export function evaluateRule(rule: Rule, ctx: EvalContext): RuleResult {
     message: out.message,
     evidence,
     ...(out.schedule?.length ? { schedule: out.schedule } : {}),
+    ...(out.documentOnFile !== undefined ? { documentOnFile: out.documentOnFile } : {}),
   };
 }
 

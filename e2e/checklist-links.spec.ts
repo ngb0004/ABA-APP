@@ -31,11 +31,22 @@ test("packet checklist items link to where the work is done", async ({ page }) =
   await expect(payorDoc).toHaveAttribute("target", "_blank");
   await expect(payorDoc).toHaveAttribute("rel", /noopener/);
   await formRow.getByTestId("checklist-go-rule:required_document").click();
-  await expect(page).toHaveURL(new RegExp(`/clients/${clientId}/records\\?attach=payor_form#attachments$`));
+  await expect(page).toHaveURL(
+    new RegExp(`/clients/${clientId}/records\\?attach=payor_form&title=[^#]+#attachments$`),
+  );
   const attachments = page.getByTestId("records-attachments");
   await expect(attachments).toBeFocused();
   await expect(attachments).toBeInViewport();
-  await expect(page.getByTestId("attachment-form").getByLabel("Kind")).toHaveValue("payor_form");
+  const form = page.getByTestId("attachment-form");
+  await expect(form.getByLabel("Kind")).toHaveValue("payor_form");
+  // The payor's document name is prefilled, so recording it satisfies the row.
+  await expect(form.getByLabel("Title")).toHaveValue(/PA cover sheet \(Appendix D\)$/);
+  await form.getByTestId("attachment-form-submit").click();
+  await expect(
+    attachments.locator("td", { hasText: "PA cover sheet (Appendix D) (Payor form)" }),
+  ).toBeVisible();
+  await page.goto(packet);
+  await expect(page.locator("tr", { hasText: "PA cover sheet (Appendix D): missing" })).toHaveCount(0);
 
   // Ok rows carry no link.
   await page.goto(packet);

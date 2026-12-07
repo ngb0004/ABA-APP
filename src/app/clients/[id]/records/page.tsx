@@ -41,10 +41,10 @@ export default async function RecordsPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ month?: string; attach?: string }>;
+  searchParams: Promise<{ month?: string; attach?: string; title?: string }>;
 }) {
   const id = await uuidParam(params);
-  const { month: requestedMonth, attach } = await searchParams;
+  const { month: requestedMonth, attach, title: attachTitle } = await searchParams;
   // A packet checklist link names the kind of document to record: open the form with it chosen.
   const attachKind = ATTACHMENT_KINDS.find((k) => k === attach);
   const ctx = await requirePageCtx();
@@ -490,7 +490,17 @@ export default async function RecordsPage({
             <RecordForm
               url={`${base}/attachments`}
               fields={attFields}
-              initial={attachKind ? { kind: attachKind } : undefined}
+              initial={
+                attachKind
+                  ? {
+                      kind: attachKind,
+                      // The payor's document name, so the recorded title satisfies the rule.
+                      ...(typeof attachTitle === "string" && attachTitle.trim()
+                        ? { title: attachTitle.trim().slice(0, 120) }
+                        : {}),
+                    }
+                  : undefined
+              }
               submitLabel="Record attachment"
               testId="attachment-form"
             />

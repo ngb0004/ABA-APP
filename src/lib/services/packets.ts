@@ -158,7 +158,7 @@ export function buildChecklist(
           : undefined,
       done: done[key],
       ...(r.schedule ? { notes: r.schedule } : {}),
-      ...(status === "ok" ? {} : ruleTargets(type, r)),
+      ...(status === "ok" ? {} : ruleTargets(type, r, noData?.id ?? null)),
     });
   }
   for (const f of scope)
@@ -204,19 +204,28 @@ export function buildChecklist(
 function ruleTargets(
   type: (typeof CHECKLIST_RULE_TYPES)[number],
   r: RuleResult,
+  firstGoalWithoutData: string | null,
 ): Pick<ChecklistItem, "target" | "payorSource"> {
   const { params, source } = r.rule;
   const param = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : undefined);
   const requires = param("requires");
-  const target: ChecklistTarget | undefined =
+  const doc =
     type === "required_document"
       ? documentTarget(param("doc") ?? "document")
-      : type === "outcome_measure_schedule"
-        ? { to: "assessments" }
-        : // Only an event that occurred and needs a missing document; whether an event applies is a manual check.
-          type === "event_trigger" && requires && r.rawStatus === "fail"
-          ? documentTarget(requires)
-          : undefined;
+      : // Only an event that occurred and needs a missing document (required or recommended);
+        // whether an event applies at all is a manual check.
+        type === "event_trigger" && requires && r.documentOnFile === false
+        ? documentTarget(requires)
+        : undefined;
+  const target: ChecklistTarget | undefined =
+    type === "outcome_measure_schedule"
+      ? { to: "assessments" }
+      : doc?.to === "attachment" && r.documentOnFile
+        ? // On file and only needs checking: review it, never record it again.
+          { to: "attachment", attachmentKind: doc.attachmentKind, review: true }
+        : doc?.to === "goal"
+          ? { to: "goal", goalId: firstGoalWithoutData }
+          : doc;
   return {
     ...(target ? { target } : {}),
     ...(source.url ? { payorSource: { name: source.name, url: source.url } } : {}),

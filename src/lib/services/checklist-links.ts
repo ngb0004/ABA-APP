@@ -45,7 +45,14 @@ export type ChecklistTarget =
   | { to: "plan" }
   | { to: "goal"; goalId: string | null }
   | { to: "assessments" }
-  | { to: "attachment"; attachmentKind: AttachmentKind }
+  | {
+      to: "attachment";
+      attachmentKind: AttachmentKind;
+      /** The payor's document name, prefilled as the title when the kind alone does not match it. */
+      title?: string;
+      /** The document is on file and only needs a manual check. */
+      review?: true;
+    }
   | { to: "insurance" };
 export type ChecklistTargetType = ChecklistTarget["to"];
 
@@ -72,15 +79,21 @@ export const CHECKLIST_LINK_DECISIONS: Record<ChecklistKind, readonly ChecklistT
   letter_deadline: [],
 };
 
-/** Where a document a payor rule names is recorded: matched on the rule's own document name. */
-export function documentTarget(doc: string): ChecklistTarget {
+/**
+ * Where a document a payor rule names is recorded: matched on the rule's own document name.
+ * Undefined for a payor's requirements reference, which is read (the payor document link), not attached.
+ */
+export function documentTarget(doc: string): ChecklistTarget | undefined {
   const kind = documentKind(doc);
   if (kind) return { to: "attachment", attachmentKind: kind as AttachmentKind };
   const n = doc.toLowerCase();
   if (/\bplan of care\b|\btreatment plan\b/.test(n)) return { to: "plan" };
   if (/\bupdated data\b|\bgraphs?\b/.test(n)) return { to: "goal", goalId: null };
-  if (/\bform\b|\bcover (?:sheet|page)\b/.test(n)) return { to: "attachment", attachmentKind: "payor_form" };
-  return { to: "attachment", attachmentKind: "other" };
+  if (/\brequirements\b/.test(n)) return undefined;
+  // Without a matching kind, an attachment satisfies the rule by its title (documentPresent).
+  if (/\bform\b|\bcover (?:sheet|page)\b/.test(n))
+    return { to: "attachment", attachmentKind: "payor_form", title: doc };
+  return { to: "attachment", attachmentKind: "other", title: doc };
 }
 
 export type ChecklistLink = { label: string; href: string };
@@ -123,12 +136,20 @@ export function checklistLink(
     case "assessments":
       if (!can(role, "client:read")) return undefined;
       return { label: "Go to the client's assessments", href: `/clients/${ids.clientId}/assessments` };
-    case "attachment":
+    case "attachment": {
       if (!can(role, "document:manage")) return undefined;
+      const name = KIND_NAMES[target.attachmentKind];
+      if (target.review)
+        return {
+          label: `Review the ${name} under Attachments`,
+          href: `/clients/${ids.clientId}/records#attachments`,
+        };
+      const title = target.title ? `&title=${encodeURIComponent(target.title)}` : "";
       return {
-        label: `Record the ${KIND_NAMES[target.attachmentKind]} under Attachments`,
-        href: `/clients/${ids.clientId}/records?attach=${target.attachmentKind}#attachments`,
+        label: `Record the ${name} under Attachments`,
+        href: `/clients/${ids.clientId}/records?attach=${target.attachmentKind}${title}#attachments`,
       };
+    }
     case "insurance":
       if (!can(role, "insurance:manage")) return undefined;
       return { label: "Go to the client's insurance", href: `/clients/${ids.clientId}/records#insurance` };
