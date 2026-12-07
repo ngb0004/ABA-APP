@@ -628,14 +628,63 @@ svg {
   max-width: 100%;
   height: auto;
 }
-.tokens {
-  max-height: 180px;
-  overflow: auto;
-  font-size: 12px;
-  font-family: ui-monospace, Menlo, monospace;
-  border: 1px solid var(--border);
+/* The "What goes in this section" info button beside a section title, and its panel. */
+button.info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font:
+    italic 700 14px/1 Georgia,
+    "Times New Roman",
+    serif;
+  vertical-align: middle;
+}
+button.info-btn:hover,
+button.info-btn[aria-expanded="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+button.info-btn:focus-visible {
+  outline: 3px solid rgba(0, 155, 58, 0.6);
+  outline-offset: 2px;
+}
+.section-info {
+  background: var(--info-bg);
   border-radius: var(--radius-sm);
-  padding: 6px 8px;
+  padding: 10px 14px;
+  margin: 0 0 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.section-info h3 {
+  font-size: 14px;
+  margin: 12px 0 4px;
+}
+.section-info p {
+  margin: 6px 0;
+}
+.info-checklist {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+.info-template {
+  margin: 4px 0;
+}
+.info-template dt {
+  font-weight: 600;
+  margin-top: 6px;
+}
+.info-template dd {
+  margin: 0 0 0 12px;
+  color: var(--muted);
 }
 
 .progress {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { SECTION_TEMPLATES, templateText, type SectionTemplate } from "@/lib/plan/templates";
 import { Html, send } from "./actions";
 import { requestDraft } from "./draft-request";
 
@@ -37,7 +38,6 @@ export function SectionCard(props: {
       changes: { key: string; label: string; old: string | null; new: string | null }[];
     } | null;
   };
-  tokens: { key: string; label: string; display: string }[];
   canDraft: boolean;
   canEdit: boolean;
   canApprove: boolean;
@@ -64,6 +64,18 @@ export function SectionCard(props: {
   // Approved and not-applicable sections are closed until reopened.
   const approved = shown.state === "approved" || na;
   const openItems = items.filter((i) => i.status === null).length;
+  const template = SECTION_TEMPLATES[s.key as keyof typeof SECTION_TEMPLATES] as SectionTemplate | undefined;
+  const skeleton = templateText(s.key);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const infoId = useId();
+
+  /** Open the editor with the template; existing text is replaced only after a confirm. */
+  function startFromTemplate(current: string) {
+    if (!skeleton) return;
+    if (current.trim() && !window.confirm("Replace the text in the editor with the template?")) return;
+    setText(skeleton);
+    setEditing(true);
+  }
 
   async function call(label: string, url: string, method: string, body?: unknown) {
     setBusy(label);
@@ -105,10 +117,38 @@ export function SectionCard(props: {
     <div className="panel" id={`section-${s.key}`} data-testid={`section-${s.key}`}>
       <h2 style={{ marginTop: 0 }}>
         {s.ordinal}. {s.title}{" "}
+        {template && !na && (
+          <button
+            type="button"
+            className="info-btn"
+            aria-label={`What goes in this section: ${s.title}`}
+            aria-expanded={infoOpen}
+            aria-controls={infoId}
+            data-testid={`info-${s.key}`}
+            onClick={() => setInfoOpen(!infoOpen)}
+          >
+            i
+          </button>
+        )}{" "}
         <span className={`badge ${na ? "na" : shown.state}`} data-testid={`state-${s.key}`}>
           {na ? "not applicable" : shown.state}
         </span>
       </h2>
+      {template && !na && infoOpen && (
+        <SectionInfo
+          id={infoId}
+          sectionKey={s.key}
+          template={template}
+          items={items}
+          bcbaOnly={s.bcbaOnly}
+          onStart={
+            props.canEdit && !approved && skeleton
+              ? () => startFromTemplate(editing ? text : shown.content)
+              : undefined
+          }
+          onClose={() => setInfoOpen(false)}
+        />
+      )}
       {shown.state === "approved" && s.drift && s.drift.status !== "unchanged" && (
         <div className="alert warn" data-testid={`drift-${s.key}`}>
           <strong>Values changed since approval.</strong>{" "}
@@ -178,28 +218,33 @@ export function SectionCard(props: {
       )}
       {editing && !approved && (
         <div style={{ marginTop: 8 }}>
-          <textarea data-testid={`editor-${s.key}`} value={text} onChange={(e) => setText(e.target.value)} />
-          <details>
-            <summary className="muted">
-              Available sourced values ({props.tokens.length}). Insert as {"{{key}}"}.
-            </summary>
-            <div className="tokens">
-              {props.tokens.map((t) => (
-                <div key={t.key}>
-                  <code>{`{{${t.key}}}`}</code>: {t.label} = {t.display}
-                </div>
-              ))}
-            </div>
-          </details>
-          <button
-            data-testid={`save-${s.key}`}
-            disabled={!!busy}
-            onClick={async () => {
-              if (await call("save", base, "PUT", { content: text })) setEditing(false);
-            }}
-          >
-            Save edits
-          </button>
+          <textarea
+            data-testid={`editor-${s.key}`}
+            aria-label={`${s.title} text`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <div className="row">
+            <button
+              data-testid={`save-${s.key}`}
+              disabled={!!busy}
+              onClick={async () => {
+                if (await call("save", base, "PUT", { content: text })) setEditing(false);
+              }}
+            >
+              Save edits
+            </button>
+            {skeleton && !text.trim() && (
+              <button
+                type="button"
+                className="secondary"
+                data-testid={`template-${s.key}`}
+                onClick={() => setText(skeleton)}
+              >
+                Start from template
+              </button>
+            )}
+          </div>
         </div>
       )}
       {!na && (
@@ -294,6 +339,73 @@ export function SectionCard(props: {
           {error}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * What a section must contain: its purpose, the information needed (the section's own
+ * required items for this plan, so it always matches the checklist), and the fill-in template.
+ */
+export function SectionInfo(props: {
+  id: string;
+  sectionKey: string;
+  template: SectionTemplate;
+  items: Item[];
+  bcbaOnly: boolean;
+  onStart?: () => void;
+  onClose: () => void;
+}) {
+  const { template: t } = props;
+  return (
+    <div
+      className="section-info"
+      id={props.id}
+      role="region"
+      aria-label="What goes in this section"
+      data-testid={`info-panel-${props.sectionKey}`}
+    >
+      <p>{t.purpose}</p>
+      {props.bcbaOnly && (
+        <p className="muted">
+          <strong>You write this section.</strong> It is not drafted with AI.
+        </p>
+      )}
+      <h3>Information needed</h3>
+      <ul className="info-checklist" data-testid={`info-items-${props.sectionKey}`}>
+        {props.items.map((i) => (
+          <li key={i.key}>{i.label}</li>
+        ))}
+      </ul>
+      <h3>Template</h3>
+      <dl className="info-template">
+        {t.outline.map((o) => (
+          <div key={o.heading}>
+            <dt>{o.heading}</dt>
+            <dd>{o.prompt}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="muted">
+        Bracketed prompts must be replaced with your own text before the section can be approved.
+      </p>
+      <div className="row">
+        {props.onStart && (
+          <button
+            type="button"
+            data-testid={`info-template-${props.sectionKey}`}
+            onClick={() => {
+              props.onStart?.();
+              props.onClose();
+            }}
+          >
+            Start from template
+          </button>
+        )}
+        <button type="button" className="secondary" onClick={props.onClose}>
+          Close
+        </button>
+      </div>
     </div>
   );
 }

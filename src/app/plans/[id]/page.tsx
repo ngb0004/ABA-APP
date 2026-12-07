@@ -17,7 +17,6 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const ctx = await requirePageCtx();
   const v = await orNotFound(() => planView(ctx, id, asOfToday()));
   const b = v.bundle;
-  const tokens = v.sourced.map((t) => ({ key: t.key, label: t.label, display: t.display }));
   const approved = v.sections.filter((s) => sectionDone(s.state)).length;
   // An inactive client's plan is read-only (drafting, editing, approving, reopening) until reactivated.
   const role = b.client.status === "inactive" ? null : ctx.role;
@@ -112,7 +111,6 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
             redraftReason: s.redraftReason,
             drift: s.drift,
           }}
-          tokens={tokens}
           canDraft={can(role, "section:draft")}
           canEdit={can(role, "section:edit")}
           canApprove={can(role, "section:approve")}
