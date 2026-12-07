@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { send } from "./actions";
 
 export type FieldSpec = {
@@ -243,11 +243,24 @@ export function RecordForm(props: {
   onDone?: () => void;
   /** After success, with the server's response (e.g. a link to show once). */
   onSaved?: (data: Record<string, unknown>) => void;
+  /**
+   * For "add another" forms (a session, a data point): after a save, clear the form back to its
+   * starting values, except these fields (e.g. the date), and show "Saved" briefly, so a second
+   * click cannot record the same entry twice.
+   */
+  resetAfterSave?: { keep?: string[] };
 }) {
   const router = useRouter();
-  const [values, setValues] = useState<Values>({ ...blankFor(props.fields), ...(props.initial ?? {}) });
+  const start = () => ({ ...blankFor(props.fields), ...(props.initial ?? {}) });
+  const [values, setValues] = useState<Values>(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), 4000);
+    return () => clearTimeout(t);
+  }, [saved]);
   const prefix = props.testId ?? "form";
   return (
     <form
@@ -257,6 +270,7 @@ export function RecordForm(props: {
         e.preventDefault();
         setBusy(true);
         setError(null);
+        setSaved(false);
         const r = await send(props.url, props.method ?? "POST", {
           ...normalize(props.fields, values),
           ...props.extra,
@@ -271,6 +285,12 @@ export function RecordForm(props: {
             ].join("\n"),
           );
         props.onSaved?.(r.data);
+        if (props.resetAfterSave) {
+          let next = start();
+          for (const k of props.resetAfterSave.keep ?? []) next = set(next, k, get(values, k));
+          setValues(next);
+          setSaved(true);
+        }
         props.onDone?.();
         if (props.redirectKey && r.data[props.redirectKey])
           router.push(
@@ -353,6 +373,15 @@ export function RecordForm(props: {
         <button disabled={busy} data-testid={props.testId ? `${props.testId}-submit` : undefined}>
           {busy ? "Saving…" : props.submitLabel}
         </button>
+        {saved && (
+          <span
+            role="status"
+            className="saved-note"
+            data-testid={props.testId ? `${props.testId}-saved` : undefined}
+          >
+            Saved
+          </span>
+        )}
       </div>
       {error && (
         <div className="error" role="alert" style={{ whiteSpace: "pre-line" }}>

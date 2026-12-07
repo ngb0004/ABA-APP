@@ -53,6 +53,7 @@ export default async function RecordsPage({
   const canDocs = can(ctx.role, "document:manage");
   // Sessions wait while the client is inactive; insurance, authorizations, and documents stay editable.
   const canData = status.status !== "inactive" && can(ctx.role, "data:enter");
+  const canImport = status.status !== "inactive" && can(ctx.role, "session:import");
   // On the demo the identity is generated: only the IEP flag and payor events can change.
   const demo = isDemo();
   const payorOptions = payors.map((p) => ({ value: p.id, label: p.name }));
@@ -526,6 +527,7 @@ export default async function RecordsPage({
               redirectPrefix={`/clients/${id}/records?month=`}
               redirectSuffix="#sessions"
               testId="session-form"
+              resetAfterSave={{ keep: ["date", "authorizationId"] }}
               initial={{
                 authorizationId: c.authorizations[0]!.id,
                 startMinute: 540,
@@ -534,6 +536,16 @@ export default async function RecordsPage({
               }}
             />
           </FormToggle>
+        )}
+        {canImport && c.authorizations.length > 0 && (
+          <p>
+            <Link href={`/clients/${id}/records/import`} data-testid="import-sessions">
+              Import sessions from a file
+            </Link>{" "}
+            <span className="muted">
+              (CentralReach, Catalyst, Rethink, Motivity, Theralytics, or another export)
+            </span>
+          </p>
         )}
         {!c.authorizations.length && <p className="muted">Add an authorization before recording sessions.</p>}
         {c.authorizations.length > 0 && !sessions.length && <p className="muted">No sessions yet.</p>}
@@ -548,6 +560,7 @@ export default async function RecordsPage({
                   <th>Units</th>
                   <th>Staff</th>
                   <th>Where</th>
+                  <th>Source</th>
                   <th />
                 </tr>
               </thead>
@@ -562,6 +575,9 @@ export default async function RecordsPage({
                       {s.providerRole} {s.providerId ?? ""}
                     </td>
                     <td>{s.inPerson ? "in person" : "remote"}</td>
+                    <td className="muted" data-testid="session-source">
+                      {s.importId ? `Imported (file row ${s.sourceRow})` : "Entered"}
+                    </td>
                     <td>
                       {canData && (
                         <RowMenu

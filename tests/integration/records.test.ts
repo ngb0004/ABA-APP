@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withOrg } from "@/lib/db";
 import {
   clientRecords,
@@ -44,6 +44,12 @@ const newClient = {
 
 let cid: string;
 let cignaId: string;
+
+// The RBT is put on this test client's care team below; take it off again, so test files that run
+// later (in whatever order vitest picks) see the RBT's seeded caseload only.
+afterAll(async () => {
+  if (cid) await withOrg(bcba, (tx) => tx.clientAssignment.deleteMany({ where: { clientId: cid } }));
+});
 
 beforeAll(async () => {
   cid = (await createClient(bcba, newClient)).id;

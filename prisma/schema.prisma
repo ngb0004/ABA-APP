@@ -196,6 +196,8 @@ model Client {
   recordRequests    RecordRequest[]
   recordExports     RecordExport[]
   assignments       ClientAssignment[]
+  sessionImports    SessionImport[]
+  sourceIds         ClientSourceId[]
 
   @@map("client")
 }
@@ -366,12 +368,91 @@ model ServiceSession {
   providerId         String?
   providerCredential String?
   inPerson           Boolean  @default(true)
+  /// Set on sessions created by a file import (src/lib/services/session-imports.ts): the import and
+  /// the file's row number (1-based, as the spreadsheet shows it), so every number is a sourced value.
+  importId           String?  @db.Uuid
+  sourceRow          Int?
+  /// Hash of the session's fields as imported; undoing an import removes only sessions still matching it.
+  importFingerprint  String?
 
   client        Client         @relation(fields: [clientId], references: [id])
   authorization Authorization? @relation(fields: [authorizationId], references: [id])
+  import        SessionImport? @relation(fields: [importId], references: [id], onDelete: Restrict)
 
   @@index([clientId, date])
+  @@index([importId])
   @@map("service_session")
+}
+
+/// A session import from a practice-management or data-collection export (CSV/XLSX). Never the
+/// file's bytes, text, or uploaded name: its hash, a neutral name, the confirmed column mapping, and
+/// counts. clientId is set for an import started from one client's Records page, null for a
+/// practice-level import (one file covering many clients).
+model SessionImport {
+  id             String    @id @default(uuid()) @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  clientId       String?   @db.Uuid
+  /// Header profile used (centralreach | catalyst | rethink | motivity | theralytics | generic).
+  profile        String
+  filename       String
+  fileSha256     String
+  /// csv | xlsx | xls
+  format         String
+  /// The confirmed column mapping: { field: header }.
+  mapping        Json
+  /// imported | undone
+  status         String    @default("imported")
+  rowCount       Int
+  createdCount   Int
+  duplicateCount Int
+  skippedCount   Int
+  errorCount     Int
+  /// The clients the import created sessions for (kept after an undo, for each client's history).
+  clientIds      String[]  @default([]) @db.Uuid
+  /// Days the bundled sample file's dates were moved (0 for every real file).
+  dateShiftDays  Int       @default(0)
+  createdById    String?   @db.Uuid
+  createdAt      DateTime  @default(now())
+  undoneById     String?   @db.Uuid
+  undoneAt       DateTime?
+  /// Sessions an undo kept because they were changed after the import.
+  keptOnUndo     Int       @default(0)
+
+  client   Client?          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  sessions ServiceSession[]
+
+  @@index([orgId, createdAt])
+  @@map("session_import")
+}
+
+/// The column mapping a practice confirmed for an export profile, offered again next time.
+model SessionImportMapping {
+  id        String   @id @default(uuid()) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  profile   String
+  mapping   Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?  @db.Uuid
+
+  @@unique([orgId, profile])
+  @@map("session_import_mapping")
+}
+
+/// The practice's own id for a client in another system's export (its client id or MRN), saved
+/// when a person confirms a match, so the next import can suggest the same client.
+model ClientSourceId {
+  id        String   @id @default(uuid()) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  clientId  String   @db.Uuid
+  profile   String
+  sourceId  String
+  createdAt DateTime @default(now())
+
+  client Client @relation(fields: [clientId], references: [id])
+
+  @@unique([orgId, profile, sourceId])
+  @@index([clientId])
+  @@map("client_source_id")
 }
 
 // ---------------------------------------------------------------- intake

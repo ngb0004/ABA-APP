@@ -29,7 +29,7 @@ The HIPAA Security Rule groups its requirements into three kinds of safeguard. T
 
 Physical safeguards are mostly about buildings, computers and storage media, so they are met by the hosting provider (AWS data centres, once the account is set up under a BAA) and by each practice's own office and device rules. The software helps in two ways:
 
-- **Device and media controls, 164.310(d).** Uploaded filenames, which can contain a child's name, are never stored or logged; uploads keep a neutral name instead (`src/lib/upload-names.ts`). Raw VB-MAPP workbooks are not stored, only the parsed scores. Macros in `.xlsm` files are never run.
+- **Device and media controls, 164.310(d).** Uploaded filenames, which can contain a child's name, are never stored or logged; uploads keep a neutral name instead (`src/lib/upload-names.ts`). Raw VB-MAPP workbooks are not stored, only the parsed scores. Session exports from other systems (`docs/SESSION_IMPORT.md`) are not stored either: only their hash, the confirmed column mapping, counts, and the sessions created; their notes columns are never read into the app. Macros in `.xlsm` files are never run.
 - **Until deployment, no PHI exists to protect physically.** A database constraint (`client_is_synthetic_only`) refuses any client record that is not marked synthetic, and the demo shows a synthetic-data banner.
 
 There is no disposal feature yet (section 4.1).

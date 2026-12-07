@@ -32,6 +32,9 @@ export const AUDITED_MODELS = new Set([
   "Authorization",
   "AuthorizationUnit",
   "ServiceSession",
+  // Session imports and the practice's own client ids from other systems.
+  "SessionImport",
+  "ClientSourceId",
   "Intake",
   "VbmappImport",
   "VbmappAdministration",

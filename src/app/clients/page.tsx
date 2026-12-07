@@ -26,11 +26,18 @@ export default async function ClientsPage({
     <>
       <h1>Clients</h1>
       {assignedOnly && <p className="page-sub">The clients you are assigned to.</p>}
-      {can(ctx.role, "client:write") && (
-        <p>
-          <Link className="btn" href="/clients/new" data-testid="new-client">
-            New client
-          </Link>
+      {(can(ctx.role, "client:write") || can(ctx.role, "session:import")) && (
+        <p className="row">
+          {can(ctx.role, "client:write") && (
+            <Link className="btn" href="/clients/new" data-testid="new-client">
+              New client
+            </Link>
+          )}
+          {can(ctx.role, "session:import") && (
+            <Link className="btn secondary" href="/sessions/import" data-testid="import-sessions-practice">
+              Import sessions
+            </Link>
+          )}
         </p>
       )}
       <nav className="tabs" aria-label="Client status">

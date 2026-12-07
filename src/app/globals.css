@@ -604,6 +604,11 @@ label {
   flex-wrap: wrap;
   align-items: center;
 }
+.saved-note {
+  color: var(--ok);
+  font-size: 14px;
+  font-weight: 600;
+}
 details summary {
   cursor: pointer;
   font-weight: 500;

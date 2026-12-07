@@ -157,12 +157,18 @@ export async function readJson<T>(req: Request, schema: { parse: (x: unknown) =>
 export async function readUpload(
   req: Request,
   maxBytes: number,
+  /** Fields that may be longer than 500 characters (up to 200,000), e.g. JSON options. */
+  longFields: string[] = [],
 ): Promise<{ filename: string; data: Buffer; fields: Record<string, string> }> {
   const form = await req.formData();
   const file = form.get("file");
   if (!(file instanceof File)) throw new HttpError(400, "No file uploaded");
   if (file.size > maxBytes) throw new HttpError(413, "File too large");
   const fields: Record<string, string> = {};
-  for (const [k, v] of form.entries()) if (typeof v === "string") fields[k] = v.slice(0, 500);
+  for (const [k, v] of form.entries())
+    if (typeof v === "string") {
+      if (longFields.includes(k) && v.length > 200_000) throw new HttpError(413, "Too much form data");
+      fields[k] = v.slice(0, longFields.includes(k) ? 200_000 : 500);
+    }
   return { filename: file.name, data: Buffer.from(await file.arrayBuffer()), fields };
 }
