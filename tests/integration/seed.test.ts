@@ -18,6 +18,7 @@ const TABLES = [
   "milestone_score",
   "assessment",
   "assessment_score",
+  "assessment_item_score",
   "payor",
   "payor_rule",
   "goal_template",
@@ -48,8 +49,10 @@ describe("synthetic seed", () => {
     expect(before[0]!.client).toBe(4);
     expect(before[0]!.goal_template).toBe(54);
     expect(before[0]!.vbmapp_administration).toBe(5); // Client 2 has two
-    // Client 1: ABLLS-R; Client 2: AFLS; Client 3: Vineland-3 twice, SRS-2, PDDBI, PSI-4.
-    expect(before[0]!.assessment).toBe(7);
+    // Client 1: ABLLS-R; Client 2: AFLS and an ABLLS-R with item scores; Client 3: Vineland-3
+    // twice, SRS-2, PDDBI, PSI-4.
+    expect(before[0]!.assessment).toBe(8);
+    expect(before[0]!.assessment_item_score).toBeGreaterThan(0);
     expect(before[1]!.assessment).toBe(0);
   });
 

@@ -48,7 +48,7 @@ describe("seeded assessments", () => {
     expect(manual.every((i) => i.status === "confirmed")).toBe(true);
   });
 
-  it("Alpha has an ABLLS-R; Bravo keeps two VB-MAPP administrations and gets an AFLS draft, in one list", async () => {
+  it("Alpha has an ABLLS-R; Bravo keeps two VB-MAPP administrations, an ABLLS-R grid, and an AFLS draft", async () => {
     const alpha = await listAssessments(bcba, clientId("client1"));
     // Other test files may import more VB-MAPP administrations for Alpha.
     expect(new Set(alpha.items.map((i) => i.typeKey))).toEqual(new Set(["ablls_r", "vbmapp"]));
@@ -59,7 +59,10 @@ describe("seeded assessments", () => {
       ["afls", "manual", "draft"],
       ["vbmapp", "vbmapp_import", "confirmed"],
       ["vbmapp", "vbmapp_import", "confirmed"],
+      ["ablls_r", "manual", "confirmed"],
     ]);
+    // Bravo's ABLLS-R holds item scores: the grid is drawn from them.
+    expect(bravo.abllsGrid?.admins).toHaveLength(1);
     const vb = bravo.groups.find((g) => g.typeKey === "vbmapp")!;
     expect(vb.items.map((i) => i.adminNumber)).toEqual([2, 1]);
     expect(vb.items[0]!.href).toBe(`/clients/${clientId("client2")}/vbmapp#admin-2`);

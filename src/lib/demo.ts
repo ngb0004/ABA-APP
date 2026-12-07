@@ -21,7 +21,10 @@ export const DEMO_SAMPLES = {
     "reduction.txt",
     "p2p_offer.txt",
   ],
-  /** Score files for assessments other than VB-MAPP (scripts/build-assessment-fixtures.ts). */
+  /**
+   * Score files for assessments other than VB-MAPP (scripts/build-assessment-fixtures.ts; the
+   * ABLLS-R skills grids from scripts/build-ablls-fixtures.ts).
+   */
   assessments: [
     "vineland3_scores.pdf",
     "srs2_scores.png",
@@ -29,6 +32,10 @@ export const DEMO_SAMPLES = {
     "afls_basic_living.csv",
     "pddbi_parent.txt",
     "psi4_scores.docx",
+    "ablls_r_grid.xlsx",
+    "ablls_r_grid.csv",
+    "ablls_r_grid.pdf",
+    "ablls_r_grid.png",
   ],
 } as const;
 
@@ -40,6 +47,10 @@ export const ASSESSMENT_SAMPLE_TYPES: Record<(typeof DEMO_SAMPLES.assessments)[n
   "afls_basic_living.csv": "afls:basic_living",
   "pddbi_parent.txt": "pddbi",
   "psi4_scores.docx": "psi_4",
+  "ablls_r_grid.xlsx": "ablls_r",
+  "ablls_r_grid.csv": "ablls_r",
+  "ablls_r_grid.pdf": "ablls_r",
+  "ablls_r_grid.png": "ablls_r",
 };
 export type SampleKind = keyof typeof DEMO_SAMPLES;
 

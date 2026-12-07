@@ -26,9 +26,9 @@
 #     schedules, acceptable tools), e.g. "Vineland-3" or "PDDBI_parent". A rule entry such as
 #     "PSI or SIPA" is matched whole first, then each alternative. Unlisted names fall back to
 #     attachment titles.
-#   suggest_goals: low-scoring areas of the latest confirmed administration suggest goals
-#   goal_domain (on a scale): the goal bank domain number (docs/reference/GOAL_BANK.md) whose
-#     templates fit this area; areas without one show as "no template yet"
+#   suggest_goals: low-scoring areas of the latest confirmed administration suggest goals; which
+#     goal bank domains each area fits is seed/goal_mapping.yaml (areas with none show
+#     "no template yet")
 # Open questions about these lists: docs/QUESTIONS_FOR_BCBA.md (Assessments).
 
 version: 1
@@ -61,28 +61,28 @@ assessments:
           kind: score_of_possible,
           aliases: [Cooperation],
         }
-      - { key: visual_performance, name: Visual Performance, kind: score_of_possible, goal_domain: 7 }
-      - { key: receptive_language, name: Receptive Language, kind: score_of_possible, goal_domain: 3 }
-      - { key: imitation, name: Imitation, kind: score_of_possible, goal_domain: 6 }
-      - { key: vocal_imitation, name: Vocal Imitation, kind: score_of_possible, goal_domain: 5 }
-      - { key: requests, name: Requests, kind: score_of_possible, goal_domain: 1 }
-      - { key: labeling, name: Labeling, kind: score_of_possible, goal_domain: 2 }
-      - { key: intraverbals, name: Intraverbals, kind: score_of_possible, goal_domain: 4 }
+      - { key: visual_performance, name: Visual Performance, kind: score_of_possible }
+      - { key: receptive_language, name: Receptive Language, kind: score_of_possible }
+      - { key: imitation, name: Imitation, kind: score_of_possible }
+      - { key: vocal_imitation, name: Vocal Imitation, kind: score_of_possible }
+      - { key: requests, name: Requests, kind: score_of_possible }
+      - { key: labeling, name: Labeling, kind: score_of_possible }
+      - { key: intraverbals, name: Intraverbals, kind: score_of_possible }
       - { key: spontaneous_vocalizations, name: Spontaneous Vocalizations, kind: score_of_possible }
       - { key: syntax_grammar, name: Syntax and Grammar, kind: score_of_possible }
-      - { key: play_leisure, name: Play and Leisure, kind: score_of_possible, goal_domain: 8 }
-      - { key: social_interaction, name: Social Interaction, kind: score_of_possible, goal_domain: 9 }
-      - { key: group_instruction, name: Group Instruction, kind: score_of_possible, goal_domain: 10 }
-      - { key: classroom_routines, name: Classroom Routines, kind: score_of_possible, goal_domain: 10 }
+      - { key: play_leisure, name: Play and Leisure, kind: score_of_possible }
+      - { key: social_interaction, name: Social Interaction, kind: score_of_possible }
+      - { key: group_instruction, name: Group Instruction, kind: score_of_possible }
+      - { key: classroom_routines, name: Classroom Routines, kind: score_of_possible }
       - { key: generalized_responding, name: Generalized Responding, kind: score_of_possible }
-      - { key: reading, name: Reading, kind: score_of_possible, goal_domain: 14 }
-      - { key: math, name: Math, kind: score_of_possible, goal_domain: 14 }
-      - { key: writing, name: Writing, kind: score_of_possible, goal_domain: 14 }
-      - { key: spelling, name: Spelling, kind: score_of_possible, goal_domain: 14 }
-      - { key: dressing, name: Dressing, kind: score_of_possible, goal_domain: 12 }
-      - { key: eating, name: Eating, kind: score_of_possible, goal_domain: 12 }
-      - { key: grooming, name: Grooming, kind: score_of_possible, goal_domain: 12 }
-      - { key: toileting, name: Toileting, kind: score_of_possible, goal_domain: 11 }
+      - { key: reading, name: Reading, kind: score_of_possible }
+      - { key: math, name: Math, kind: score_of_possible }
+      - { key: writing, name: Writing, kind: score_of_possible }
+      - { key: spelling, name: Spelling, kind: score_of_possible }
+      - { key: dressing, name: Dressing, kind: score_of_possible }
+      - { key: eating, name: Eating, kind: score_of_possible }
+      - { key: grooming, name: Grooming, kind: score_of_possible }
+      - { key: toileting, name: Toileting, kind: score_of_possible }
       - { key: gross_motor, name: Gross Motor, kind: score_of_possible }
       - { key: fine_motor, name: Fine Motor, kind: score_of_possible }
     summary_total: true
@@ -100,16 +100,16 @@ assessments:
       - key: basic_living
         name: Basic Living Skills
         scales:
-          - { key: self_management, name: Self-Management, kind: score_of_possible, goal_domain: 15 }
+          - { key: self_management, name: Self-Management, kind: score_of_possible }
           - { key: basic_communication, name: Basic Communication, kind: score_of_possible }
-          - { key: dressing, name: Dressing, kind: score_of_possible, goal_domain: 12 }
-          - { key: eating, name: Eating, kind: score_of_possible, goal_domain: 12 }
-          - { key: grooming, name: Grooming, kind: score_of_possible, goal_domain: 12 }
-          - { key: bathing, name: Bathing, kind: score_of_possible, goal_domain: 12 }
-          - { key: toileting, name: Toileting, kind: score_of_possible, goal_domain: 11 }
+          - { key: dressing, name: Dressing, kind: score_of_possible }
+          - { key: eating, name: Eating, kind: score_of_possible }
+          - { key: grooming, name: Grooming, kind: score_of_possible }
+          - { key: bathing, name: Bathing, kind: score_of_possible }
+          - { key: toileting, name: Toileting, kind: score_of_possible }
           - { key: health, name: Health, kind: score_of_possible }
-          - { key: safety, name: Safety, kind: score_of_possible, goal_domain: 13 }
-          - { key: nighttime_routines, name: Nighttime Routines, kind: score_of_possible, goal_domain: 12 }
+          - { key: safety, name: Safety, kind: score_of_possible }
+          - { key: nighttime_routines, name: Nighttime Routines, kind: score_of_possible }
       - { key: home, name: Home Skills, scales: [] }
       - { key: community, name: Community Participation Skills, scales: [] }
       - { key: school, name: School Skills, scales: [] }

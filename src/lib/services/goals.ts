@@ -54,10 +54,22 @@ export async function goalsView(ctx: OrgCtx, clientId: string, asOf: Day) {
     const areaSuggestions = suggestFromAreas(
       catalog,
       data.assessments.map((a) => assessmentItem(catalog, clientId, a)),
-    ).map((s) => ({
-      ...s,
-      template: templates.find((t) => t.domainNumber === s.goalBankDomain && t.tier === s.tier) ?? null,
-    }));
+    ).map((s) => {
+      // The best-fitting mapped domain with a template at this tier; the others are named too.
+      const fits = s.goalBankDomains.map((d) =>
+        templates.find((t) => t.domainNumber === d && t.tier === s.tier),
+      );
+      const template = fits.find(Boolean) ?? null;
+      const alsoFits = [
+        ...new Set(
+          s.goalBankDomains
+            .filter((d) => d !== template?.domainNumber)
+            .map((d) => templates.find((t) => t.domainNumber === d)?.domainName)
+            .filter((n): n is string => !!n),
+        ),
+      ];
+      return { ...s, template, alsoFits };
+    });
     const likes = data.goals.map((g) => ({
       id: g.id,
       category: g.category,

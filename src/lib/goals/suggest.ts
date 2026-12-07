@@ -5,6 +5,7 @@ import type { Day } from "../dates";
 import { LEVELS } from "../vbmapp/layout";
 import type { GridScore } from "../vbmapp/carry-forward";
 import { DOMAIN_VBMAPP } from "./bank";
+import { goalDomainsFor, goalMapping, type GoalMapping } from "./mapping";
 
 export type Suggestion = {
   level: number;
@@ -57,8 +58,10 @@ export type AreaSuggestion = {
   possible: number;
   /** Share of the possible points scored, 0 to 1. */
   share: number;
-  /** Goal bank domain whose templates fit (catalog goal_domain); null: no template yet. */
+  /** Goal bank domain whose templates fit best (seed/goal_mapping.yaml); null: none mapped. */
   goalBankDomain: number | null;
+  /** Every goal bank domain the area fits, best first (the mapping). */
+  goalBankDomains: number[];
   tier: number;
 };
 
@@ -75,6 +78,7 @@ export function suggestFromAreas(
   catalog: Catalog,
   items: AssessmentItem[],
   perAssessment = 5,
+  mapping: GoalMapping = goalMapping(),
 ): AreaSuggestion[] {
   const latest = new Map<string, AssessmentItem>();
   for (const i of items) {
@@ -93,7 +97,8 @@ export function suggestFromAreas(
       .map((s) => ({ s, share: s.value / s.possible!, order: scales.findIndex((c) => c.key === s.key) }))
       .sort((a, b) => a.share - b.share || a.order - b.order)
       .slice(0, perAssessment);
-    for (const { s, share } of areas)
+    for (const { s, share } of areas) {
+      const domains = goalDomainsFor(mapping, i.typeKey, i.module, s.key);
       out.push({
         assessmentId: i.id,
         assessmentName: [i.typeName, i.moduleName].filter(Boolean).join(" · "),
@@ -103,9 +108,11 @@ export function suggestFromAreas(
         value: s.value,
         possible: s.possible!,
         share,
-        goalBankDomain: scales.find((c) => c.key === s.key)?.goal_domain ?? null,
+        goalBankDomain: domains[0] ?? null,
+        goalBankDomains: domains,
         tier: tierForShare(share),
       });
+    }
   }
   return out;
 }

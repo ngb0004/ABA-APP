@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ImportReview, type ReviewScale } from "@/components/assessment-import-review";
+import { AbllsGridReview } from "@/components/ablls-grid-review";
+import { abllsLayout } from "@/lib/ablls/layout";
 import {
   KIND_LABELS,
   SCALE_KINDS,
@@ -29,7 +31,7 @@ const FORMAT_LABELS: Record<string, string> = {
 export default async function AssessmentImportPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
-  const { import: imp, proposal } = await orNotFound(() => assessmentImportReview(ctx, id));
+  const { import: imp, proposal, recorded } = await orNotFound(() => assessmentImportReview(ctx, id));
   const catalog = assessmentCatalog();
   const type = catalogType(catalog, imp.typeKey);
   const moduleName = type?.modules.find((m) => m.key === imp.module)?.name;
@@ -68,6 +70,20 @@ export default async function AssessmentImportPage({ params }: { params: Promise
           </p>
           <Link href={back}>Back to assessments</Link>
         </div>
+      ) : proposal.grid ? (
+        <AbllsGridReview
+          importId={imp.id}
+          clientId={imp.clientId}
+          grid={proposal.grid}
+          flags={proposal.flags}
+          sections={abllsLayout().sections}
+          recorded={recorded}
+          phiDetected={imp.phiDetected}
+          layoutVerified={abllsLayout().verified}
+          canConfirm={can(ctx.role, "assessment:confirm")}
+          canDiscard={can(ctx.role, "assessment:write")}
+          today={asOfToday()}
+        />
       ) : (
         <ImportReview
           importId={imp.id}

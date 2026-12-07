@@ -16,6 +16,9 @@ import { ASSESSMENT_SAMPLE_TYPES, DEMO_SAMPLES, isDemo } from "@/lib/demo";
 import { toDay } from "@/lib/dates";
 import { can, requirePermission } from "@/lib/permissions";
 import { listAssessments } from "@/lib/services/assessments";
+import { abllsLayout } from "@/lib/ablls/layout";
+import { ABLLS_TYPE_KEY } from "@/lib/ablls/codes";
+import { renderAbllsGridSvg } from "@/lib/ablls/grid-svg";
 import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { InactiveBanner } from "@/components/inactive-banner";
 import { clientStatusSummary } from "@/lib/services/client-status";
@@ -42,7 +45,7 @@ export default async function AssessmentsPage({ params }: { params: Promise<{ id
   const ctx = await requirePageCtx();
   requirePermission(ctx.role, "client:read");
   const catalog = assessmentCatalog();
-  const [{ client, groups, pendingImports, scores }, status] = await orNotFound(() =>
+  const [{ client, groups, pendingImports, scores, abllsGrid }, status] = await orNotFound(() =>
     Promise.all([listAssessments(ctx, id, catalog), clientStatusSummary(ctx, id)]),
   );
   // An inactive client takes no new or changed assessments until it is reactivated.
@@ -189,6 +192,28 @@ export default async function AssessmentsPage({ params }: { params: Promise<{ id
                 </div>
               );
             })}
+            {g.typeKey === ABLLS_TYPE_KEY && abllsGrid && (
+              <details open data-testid="ablls-grid">
+                <summary>
+                  ABLLS-R skills grid ({abllsGrid.admins.length} administration
+                  {abllsGrid.admins.length === 1 ? "" : "s"} with item scores)
+                </summary>
+                <p className="muted">
+                  Our own drawing: one box per point of each item, filled in the color of the administration
+                  that first reached it. Item codes and scores only.
+                </p>
+                <div
+                  className="table-wrap"
+                  dangerouslySetInnerHTML={{
+                    __html: renderAbllsGridSvg(
+                      abllsLayout(),
+                      abllsGrid.scores,
+                      abllsGrid.admins.map((a) => ({ admin: a.admin, label: `${a.date} (${a.by})` })),
+                    ),
+                  }}
+                />
+              </details>
+            )}
             {g.progress && (
               <div className="table-wrap">
                 <table data-testid="assessment-progress">

@@ -14,6 +14,7 @@ import { syncPayorLibrary } from "../../src/lib/payors/library";
 import { assessmentCatalog } from "../../src/lib/assessments/catalog";
 import { validateAssessment } from "../../src/lib/assessments/validate";
 import { seriesNumbers } from "../../src/lib/assessments/plan";
+import { abllsLayout, itemMax, parseItemCode } from "../../src/lib/ablls/layout";
 import { buildDataset, SEED_VERSION, sid, type SynOrg } from "./dataset";
 
 const d = (day: Day) => new Date(`${day}T00:00:00Z`);
@@ -36,6 +37,7 @@ const ORG_TABLES = [
   "milestone_score",
   "vbmapp_administration",
   "vbmapp_import",
+  "assessment_item_score",
   "assessment_score",
   "assessment",
   "assessment_import",
@@ -353,6 +355,22 @@ async function seedClient(
         ...s,
       })),
     });
+    if (a.items?.length)
+      await tx.assessmentItemScore.createMany({
+        data: a.items.map((i) => {
+          const c = parseItemCode(i.code)!;
+          return {
+            id: sid(`${a.id}:item:${c.code}`),
+            orgId,
+            assessmentId: a.id,
+            itemCode: c.code,
+            section: c.letter,
+            itemNumber: c.item,
+            value: i.value,
+            possible: itemMax(abllsLayout(), c.code)!,
+          };
+        }),
+      });
   }
   // Token numbers are stored at confirmation (oldest first here, as they were all confirmed at once).
   const confirmed = await tx.assessment.findMany({

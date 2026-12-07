@@ -1,0 +1,62 @@
+# ABLLS-R skills grid layout: the 25 lettered skill sections, how many items each has, and how many
+# score boxes each item has on the tracking grid (its highest score). Structure only (CLAUDE.md rule
+# 9): section letters, our catalog's area keys, item counts, and box counts. Never item wording.
+#
+#   letter:  the section's letter on the grid (there is no section O)
+#   area:    the ABLLS-R scale key in seed/assessments.yaml (its name comes from the catalog)
+#   group:   one of the four major areas the sections fall under
+#   max:     one digit per item, item 1 first: that item's highest score (its number of boxes)
+#
+# Source: the box layout of the ABLLS-R skills tracking grid, counted cell by cell (merged boxes
+# count once), and the item numbering of the ABLLS-R cross-reference. NOT YET VERIFIED by a BCBA
+# against the protocol (docs/QUESTIONS_FOR_BCBA.md). Section Y lists 30 items; the grid seen showed
+# boxes for 28, so Y29 and Y30 take the section's box count (4) until checked.
+version: 1
+verified: false
+source: "ABLLS-R skills tracking grid layout (box counts) and cross-reference (item numbers)"
+groups:
+  - { key: basic_learner, name: Basic learner skills }
+  - { key: academic, name: Academic skills }
+  - { key: self_help, name: Self-help skills }
+  - { key: motor, name: Motor skills }
+sections:
+  - { letter: A, area: cooperation, group: basic_learner, max: "2242442222224424422" }
+  - { letter: B, area: visual_performance, group: basic_learner, max: "444242244444444444444422442" }
+  - {
+      letter: C,
+      area: receptive_language,
+      group: basic_learner,
+      max: "242224424222444442224244242444424244444224224444424424444",
+    }
+  - { letter: D, area: imitation, group: basic_learner, max: "444444242244222222242222444" }
+  - { letter: E, area: vocal_imitation, group: basic_learner, max: "42422222224444222244" }
+  - { letter: F, area: requests, group: basic_learner, max: "24444424422224222222222222222" }
+  - {
+      letter: G,
+      area: labeling,
+      group: basic_learner,
+      max: "44444244222444444442442442424242424242224444242",
+    }
+  - {
+      letter: H,
+      area: intraverbals,
+      group: basic_learner,
+      max: "4444444444444444444444444444424444444442442444222",
+    }
+  - { letter: I, area: spontaneous_vocalizations, group: basic_learner, max: "444442222" }
+  - { letter: J, area: syntax_grammar, group: basic_learner, max: "44444444444444444444" }
+  - { letter: K, area: play_leisure, group: basic_learner, max: "444444444444444" }
+  - { letter: L, area: social_interaction, group: basic_learner, max: "4444444444444444444444444444444444" }
+  - { letter: M, area: group_instruction, group: basic_learner, max: "444444444444" }
+  - { letter: N, area: classroom_routines, group: basic_learner, max: "4444444444" }
+  - { letter: P, area: generalized_responding, group: basic_learner, max: "444444" }
+  - { letter: Q, area: reading, group: academic, max: "44444444442444444" }
+  - { letter: R, area: math, group: academic, max: "24244244222222222244422422222" }
+  - { letter: S, area: writing, group: academic, max: "4444444444" }
+  - { letter: T, area: spelling, group: academic, max: "4444444" }
+  - { letter: U, area: dressing, group: self_help, max: "444444444444444" }
+  - { letter: V, area: eating, group: self_help, max: "4444444444" }
+  - { letter: W, area: grooming, group: self_help, max: "4444444" }
+  - { letter: X, area: toileting, group: self_help, max: "4444444444" }
+  - { letter: Y, area: gross_motor, group: motor, max: "444444444444444444444444444444" }
+  - { letter: Z, area: fine_motor, group: motor, max: "4444444444444444444444444444" }

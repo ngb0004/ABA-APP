@@ -17,6 +17,8 @@ import {
   vbmappItem,
   type AssessmentItem,
 } from "../assessments/view";
+import { ABLLS_TYPE_KEY } from "../ablls/codes";
+import type { GridSvgScore } from "../ablls/grid-svg";
 import { withOrg, type OrgCtx, type Tx } from "../db";
 import { dayToDate, toDay } from "../dates";
 import { HttpError } from "../log";
@@ -201,6 +203,41 @@ export async function listAssessments(ctx: OrgCtx, clientId: string, catalog: Ca
     const scores = canSeeGroup(ctx.role, "clinical");
     const items = scores ? all : all.map((i) => ({ ...i, scores: [], summary: [], notes: null, href: null }));
     const groups = groupAssessments(items, catalog).map((g) => (scores ? g : { ...g, progress: null }));
-    return { client, items, groups, pendingImports, scores };
+    // ABLLS-R item scores (grid imports), oldest administration first: drawn as our own grid.
+    let abllsGrid: {
+      admins: { admin: number; assessmentId: string; date: string; by: string }[];
+      scores: GridSvgScore[];
+    } | null = null;
+    if (scores) {
+      const withItems = rows
+        .filter((r) => r.typeKey === ABLLS_TYPE_KEY && r.status === "confirmed")
+        .sort(
+          (a, b) =>
+            a.administeredOn.getTime() - b.administeredOn.getTime() ||
+            a.createdAt.getTime() - b.createdAt.getTime(),
+        );
+      const itemRows = withItems.length
+        ? await tx.assessmentItemScore.findMany({
+            where: { assessmentId: { in: withItems.map((r) => r.id) } },
+            select: { assessmentId: true, itemCode: true, value: true },
+          })
+        : [];
+      const used = withItems.filter((r) => itemRows.some((i) => i.assessmentId === r.id));
+      if (used.length)
+        abllsGrid = {
+          admins: used.map((r, i) => ({
+            admin: i + 1,
+            assessmentId: r.id,
+            date: toDay(r.administeredOn),
+            by: r.administeredBy,
+          })),
+          scores: itemRows.map((i) => ({
+            code: i.itemCode,
+            admin: used.findIndex((r) => r.id === i.assessmentId) + 1,
+            value: i.value,
+          })),
+        };
+    }
+    return { client, items, groups, pendingImports, scores, abllsGrid };
   });
 }
