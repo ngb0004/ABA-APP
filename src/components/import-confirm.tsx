@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { send } from "./actions";
+import { useCelebrate } from "./celebrate";
 
 type Choice = "replace" | "new" | "skip";
 
@@ -31,6 +32,7 @@ export function ImportConfirm({
   conflicts?: ImportConflict[];
 }) {
   const router = useRouter();
+  const celebrate = useCelebrate();
   const [strip, setStrip] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [choices, setChoices] = useState<Record<string, Choice>>(() =>
@@ -127,6 +129,7 @@ export function ImportConfirm({
                   ...(Array.isArray(r.data.issues) ? r.data.issues.map(String) : []),
                 ].join(" "),
               );
+            celebrate({ kind: "assessment" });
             router.push(`/clients/${clientId}/vbmapp`);
             router.refresh();
           }}

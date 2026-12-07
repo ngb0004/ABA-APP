@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Proposal, ProposedScore } from "@/lib/assessments/extract/match";
 import { completeRows, customRowProblem, isBlankRow } from "@/lib/assessments/custom-row";
 import { send } from "./actions";
+import { useCelebrate } from "./celebrate";
 import { RowMenu } from "./row-menu";
 
 export type ReviewScale = {
@@ -73,6 +74,7 @@ export function ImportReview(props: {
   today: string;
 }) {
   const router = useRouter();
+  const celebrate = useCelebrate();
   const p = props.proposal;
   const proposed = new Map(p.scores.map((s) => [s.scaleKey, s]));
   const [rows, setRows] = useState<Record<string, Row>>(() =>
@@ -151,6 +153,7 @@ export function ImportReview(props: {
           ...((r.data.issues as string[] | undefined) ?? []),
         ].join("\n"),
       );
+    celebrate({ kind: "assessment" });
     router.push(`/clients/${props.clientId}/assessments`);
     router.refresh();
   }

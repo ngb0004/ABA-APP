@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { send } from "./actions";
+import { useCelebrate } from "./celebrate";
 
 const CLASSES = ["approval", "denial", "reduction", "request_for_info", "p2p_offer"];
 
@@ -141,6 +142,7 @@ export function ExportButton({
   label?: string;
 }) {
   const router = useRouter();
+  const celebrate = useCelebrate();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -155,6 +157,7 @@ export function ExportButton({
           setBusy(false);
           if (!res.ok) return setError((await res.json().catch(() => ({}))).error ?? "Export failed");
           const exportId = res.headers.get("x-export-id");
+          celebrate({ kind: "export" });
           router.refresh();
           window.location.href = `/api/plans/${planId}/export${exportId ? `?version=${encodeURIComponent(exportId)}` : ""}`;
         }}

@@ -6,6 +6,8 @@ import { AddMember, AdminToggle, InviteMenu, MemberMenu, UpgradePrompt } from "@
 import { VIEW_AS_MAX_MINUTES, viewAsRefusal } from "@/lib/auth/view-as";
 import { PLAN_LABEL, upgradeMode } from "@/lib/services/practice-plan";
 import { formatInstant } from "@/lib/clock";
+import { CelebrationsToggle } from "@/components/celebrate";
+import { showCelebrationsFor } from "@/lib/services/celebrations";
 import { MEMBER_ROLES, practiceSettings } from "@/lib/services/records";
 import { orgSettings } from "@/lib/services/clients";
 import { orNotFound, requirePageCtx } from "@/lib/server/page-session";
@@ -203,6 +205,13 @@ export default async function SettingsPage() {
         ) : (
           editable && <AddMember roles={MEMBER_ROLES.map((r) => ({ value: r, label: label(r) }))} />
         )}
+      </div>
+      <div className="panel" id="preferences">
+        <h2 style={{ marginTop: 0 }}>Your preferences</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Just for you, not the practice.
+        </p>
+        <CelebrationsToggle initial={ctx.userId ? await showCelebrationsFor(ctx.userId) : true} />
       </div>
     </>
   );

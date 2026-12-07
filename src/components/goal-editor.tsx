@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { AutosaveState } from "@/lib/goals/autosave";
 import { saveStatusText } from "@/lib/goals/save-status";
 import { send } from "./actions";
+import { useCelebrate } from "./celebrate";
 import { flushGoal, forgetGoal, goalShownValues, goalVersionChanged, useGoalAutosave } from "./goal-autosave";
 import { RowMenu } from "./row-menu";
 
@@ -425,6 +426,7 @@ export function GoalActionButton({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const celebrate = useCelebrate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -451,6 +453,15 @@ export function GoalActionButton({
             return;
           }
           goalVersionChanged(goalId, r.data.updatedAt);
+          // Approving the last goal that needed it finishes the goals: celebrate that.
+          const progress = r.data.progress as { done?: unknown; total?: unknown } | undefined;
+          if (
+            typeof progress?.done === "number" &&
+            typeof progress.total === "number" &&
+            progress.total > 0 &&
+            progress.done === progress.total
+          )
+            celebrate({ kind: "goals", done: progress.done, total: progress.total });
           router.refresh();
         }}
       >

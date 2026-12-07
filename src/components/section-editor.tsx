@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { SECTION_TEMPLATES, templateText, type SectionTemplate } from "@/lib/plan/templates";
 import { Html, send } from "./actions";
+import { useCelebrate } from "./celebrate";
 import { requestDraft } from "./draft-request";
 
 type Item = {
@@ -44,6 +45,7 @@ export function SectionCard(props: {
 }) {
   const { planId, section: s } = props;
   const router = useRouter();
+  const celebrate = useCelebrate();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(s.content);
   const [busy, setBusy] = useState<string | null>(null);
@@ -106,6 +108,15 @@ export function SectionCard(props: {
       setNote(
         `Numbers typed without a source: ${(r.data.unsourcedNumbers as string[]).join(", ")}. They will be listed in the audit.`,
       );
+    // The approver's own approval (not a re-approval, repeat click, save or draft) earns a
+    // celebration; the routes send progress only when this request approved the section. Marking a
+    // section not applicable celebrates only when it was the last one open (the plan is finished).
+    const progress = r.data.progress as { done?: unknown; total?: unknown } | undefined;
+    if (typeof progress?.done === "number" && typeof progress.total === "number") {
+      const finished = progress.total > 0 && progress.done === progress.total;
+      if (label === "approve" || (label === "na" && finished))
+        celebrate({ kind: "section", done: progress.done, total: progress.total, planId });
+    }
     router.refresh();
     return true;
   }

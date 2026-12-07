@@ -105,7 +105,7 @@ export function AppShell(props: {
           <button className="menu-toggle" aria-label="Open menu" onClick={() => setOpen(true)}>
             {ICONS.menu}
           </button>
-          <div className="who">
+          <Link href="/account" className="who" title="Your preferences" data-testid="your-preferences">
             <span className="avatar" aria-hidden="true">
               {initials || "?"}
             </span>
@@ -115,7 +115,7 @@ export function AppShell(props: {
                 {props.user.role}
               </span>
             </span>
-          </div>
+          </Link>
           <span className="spacer" />
           {howTo && (
             <Link

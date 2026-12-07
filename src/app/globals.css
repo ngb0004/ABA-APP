@@ -163,6 +163,14 @@ a:hover {
   padding: 6px 14px 6px 6px;
   box-shadow: var(--shadow);
 }
+/* The name opens your own preferences. */
+a.who {
+  color: inherit;
+}
+a.who:hover {
+  text-decoration: none;
+  background: #fafaf6;
+}
 .avatar {
   width: 36px;
   height: 36px;
