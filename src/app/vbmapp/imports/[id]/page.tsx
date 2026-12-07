@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Review VB-MAPP import" };
 export default async function ImportReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
-  const { import: imp, parsed, preview } = await orNotFound(() => importReview(ctx, id));
+  const { import: imp, parsed, preview, conflicts } = await orNotFound(() => importReview(ctx, id));
   return (
     <>
       <p>
@@ -65,7 +65,12 @@ export default async function ImportReviewPage({ params }: { params: Promise<{ i
             ))}
           </ul>
           {imp.status === "pending" && can(ctx.role, "vbmapp:confirm") && (
-            <ImportConfirm importId={imp.id} clientId={imp.clientId} phiDetected={imp.phiDetected} />
+            <ImportConfirm
+              importId={imp.id}
+              clientId={imp.clientId}
+              phiDetected={imp.phiDetected}
+              conflicts={conflicts}
+            />
           )}
         </div>
       </div>

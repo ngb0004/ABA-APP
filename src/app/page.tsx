@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { caseload, clientDetail } from "@/lib/services/clients";
-import { asOfToday, requirePageCtx } from "@/lib/server/page-session";
+import { practiceAsOf, requirePageCtx } from "@/lib/server/page-session";
 
 // The root page shares the layout's segment, so the title template does not apply: spell it out.
 export const metadata: Metadata = { title: { absolute: `Caseload · ${APP_NAME}` } };
 
 export default async function CaseloadPage() {
   const ctx = await requirePageCtx();
-  const asOf = asOfToday();
+  const asOf = await practiceAsOf(ctx);
   // Active clients only: inactive (discontinued) clients raise no alerts and have nothing due.
   const { events, clients, inactiveCount } = await caseload(ctx, asOf);
   const details = await Promise.all(clients.map((c) => clientDetail(ctx, c.id, asOf)));

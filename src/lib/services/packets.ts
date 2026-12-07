@@ -14,7 +14,7 @@ import { buildSourcedContext, type PlanBundle } from "../plan/context";
 import { goalGraphSvg } from "../plan/graphs";
 import type { RuleResult, ScopeFinding } from "../payors/types";
 import { renderMilestonesGridSvg } from "../vbmapp/grid-svg";
-import { dayInZone } from "../time-format";
+import { instantDay } from "../clock";
 import { orgSettings } from "./clients";
 import { evaluateClientRules } from "./payors";
 import { GOAL_STATUS_LABEL, measureUnit, type GoalStatus } from "../plan/context";
@@ -373,7 +373,7 @@ export function packetHtml(b: PlanBundle, results: RuleResult[], asOf: Day): str
             .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`)
             .join(
               "",
-            )}${restrictedStatementHtml(s.items)}<p class="meta">Approved by BCBA ${s.approvedAt ? dayInZone(s.approvedAt, timeZone) : ""}</p></section>`,
+            )}${restrictedStatementHtml(s.items)}<p class="meta">Approved by BCBA ${s.approvedAt ? instantDay(s.approvedAt, timeZone) : ""}</p></section>`,
     )
     .join("");
   // Plans written with the eleven-section structure export exactly as before.

@@ -11,7 +11,7 @@ import {
 } from "@/lib/assessments/catalog";
 import { can } from "@/lib/permissions";
 import { assessmentImportReview } from "@/lib/services/assessment-imports";
-import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
+import { practiceAsOf, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 
 export const metadata: Metadata = { title: "Review score import" };
 
@@ -81,7 +81,7 @@ export default async function AssessmentImportPage({ params }: { params: Promise
           kinds={SCALE_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))}
           canConfirm={can(ctx.role, "assessment:confirm")}
           canDiscard={can(ctx.role, "assessment:write")}
-          today={asOfToday()}
+          today={await practiceAsOf(ctx)}
         />
       )}
     </>

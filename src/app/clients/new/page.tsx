@@ -4,15 +4,15 @@ import { isDemo } from "@/lib/demo";
 import { requirePermission } from "@/lib/permissions";
 import { requirePageCtx } from "@/lib/server/page-session";
 import { clientFields } from "@/components/client-fields";
+import { withOrg } from "@/lib/db";
+import { RECORDED_EVENTS } from "@/lib/payors/evaluate";
+import { eventOptions } from "@/lib/payors/event-labels";
 
-const fields: FieldSpec[] = [
-  ...clientFields,
-  {
-    name: "fictional",
-    label: "This client is fictional (v1.0 holds synthetic data only; never enter a real person)",
-    type: "checkbox",
-  },
-];
+const fictionalField: FieldSpec = {
+  name: "fictional",
+  label: "This client is fictional (v1.0 holds synthetic data only; never enter a real person)",
+  type: "checkbox",
+};
 
 // The demo is not HIPAA hosting: it makes up the name, birth date, and address itself.
 const demoFields: FieldSpec[] = [
@@ -25,6 +25,21 @@ export const metadata: Metadata = { title: "New client" };
 export default async function NewClientPage() {
   const ctx = await requirePageCtx();
   requirePermission(ctx.role, "client:write");
+  // The payor events in words, with what each payor's rules require when one happens.
+  const rules = await withOrg(ctx, (tx) =>
+    tx.payorRule.findMany({
+      where: { type: "event_trigger" },
+      select: { params: true, payor: { select: { name: true } } },
+    }),
+  );
+  const events = eventOptions(
+    RECORDED_EVENTS,
+    rules.map((r) => ({ payorName: r.payor.name, params: r.params })),
+  );
+  const fields: FieldSpec[] = [
+    ...clientFields.map((f) => (f.name === "events" ? { ...f, options: events } : f)),
+    fictionalField,
+  ];
   if (isDemo())
     return (
       <>

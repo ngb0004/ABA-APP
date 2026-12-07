@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { HttpError } from "@/lib/log";
 import { api } from "@/lib/server/api";
-import { asOfToday } from "@/lib/server/as-of";
+import { practiceAsOf } from "@/lib/server/as-of";
 import { downloadPacketPdf, exportPacketPdf } from "@/lib/services/packets";
 
 const pdfResponse = (pdf: Buffer, planId: string, exportId?: string) =>
@@ -16,7 +16,7 @@ const pdfResponse = (pdf: Buffer, planId: string, exportId?: string) =>
   });
 
 export const POST = api<{ id: string }>(async (_req, ctx, { id }) => {
-  const out = await exportPacketPdf(ctx, id, asOfToday());
+  const out = await exportPacketPdf(ctx, id, await practiceAsOf(ctx));
   return pdfResponse(out.pdf, id, out.exportId);
 });
 

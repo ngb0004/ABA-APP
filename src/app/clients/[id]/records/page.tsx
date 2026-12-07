@@ -27,7 +27,7 @@ import {
   SESSION_ROLES,
   clientRecords,
 } from "@/lib/services/records";
-import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
+import { practiceAsOf, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { InactiveBanner } from "@/components/inactive-banner";
 import { HashFocus } from "@/components/hash-focus";
 import { clientStatusSummary } from "@/lib/services/client-status";
@@ -60,7 +60,7 @@ export default async function RecordsPage({
   const demo = isDemo();
   const payorOptions = payors.map((p) => ({ value: p.id, label: p.name }));
   const base = `/api/clients/${id}`;
-  const today = asOfToday();
+  const today = await practiceAsOf(ctx);
   const addr = c.serviceAddress as { line1?: string; city?: string; state?: string; zip?: string };
 
   const payorFields: FieldSpec[] = [

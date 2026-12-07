@@ -14,7 +14,8 @@ import { z } from "zod";
 import { audit } from "../audit";
 import { noteRawRead, withOrg, type OrgCtx, type Tx } from "../db";
 import { ageYears, dayToDate, toDay } from "../dates";
-import { asOfToday } from "../server/as-of";
+import { asOfToday, orgTimeZone } from "../server/as-of";
+import { practiceToday } from "../clock";
 import { HttpError, registerClientNames } from "../log";
 import { RECORDED_EVENTS } from "../payors/evaluate";
 import { looksLikePhiInNote } from "../rules-watch/text";
@@ -419,7 +420,7 @@ async function createDemoClient(ctx: OrgCtx, input: unknown, asOf: string) {
   });
 }
 
-export async function createClient(ctx: OrgCtx, input: unknown, asOf: string = toDay(new Date())) {
+export async function createClient(ctx: OrgCtx, input: unknown, asOf: string = asOfToday()) {
   requirePermission(ctx.role, "client:write");
   if (isDemo()) return createDemoClient(ctx, input, asOf);
   const v = NewClientSchema.parse(input);
@@ -517,7 +518,7 @@ export async function saveBenefitsCheck(
   clientId: string,
   clientPayorId: string,
   input: unknown,
-  asOf: string = toDay(new Date()),
+  asOf: string = asOfToday(),
 ) {
   requirePermission(ctx.role, "insurance:manage");
   const v = BenefitsCheckSchema.parse(input);
@@ -574,7 +575,7 @@ export async function saveDiagnosis(
   clientId: string,
   id: string | null,
   input: unknown,
-  asOf: string = toDay(new Date()),
+  asOf: string = asOfToday(),
 ) {
   requirePermission(ctx.role, "client:write");
   const v = DiagnosisSchema.parse(input);
@@ -720,7 +721,7 @@ export async function saveAttachment(
   clientId: string,
   id: string | null,
   input: unknown,
-  asOf: string = toDay(new Date()),
+  asOf: string = asOfToday(),
 ) {
   requirePermission(ctx.role, "document:manage");
   const v = AttachmentSchema.parse(input);
@@ -751,12 +752,7 @@ export async function deleteAttachment(ctx: OrgCtx, clientId: string, id: string
 
 // ---------------------------------------------------------------- sessions and goal data
 
-export async function addSession(
-  ctx: OrgCtx,
-  clientId: string,
-  input: unknown,
-  asOf: string = toDay(new Date()),
-) {
+export async function addSession(ctx: OrgCtx, clientId: string, input: unknown, asOf: string = asOfToday()) {
   requirePermission(ctx.role, "data:enter");
   const v = SessionSchema.parse(input);
   assertNotFuture(v.date, asOf, "The session date");
@@ -802,12 +798,7 @@ export async function deleteSession(ctx: OrgCtx, clientId: string, id: string) {
   });
 }
 
-export async function addDataPoint(
-  ctx: OrgCtx,
-  goalId: string,
-  input: unknown,
-  asOf: string = toDay(new Date()),
-) {
+export async function addDataPoint(ctx: OrgCtx, goalId: string, input: unknown, asOf: string = asOfToday()) {
   requirePermission(ctx.role, "data:enter");
   const v = DataPointSchema.parse(input);
   assertNotFuture(v.date, asOf, "The data point date");
@@ -948,6 +939,14 @@ export async function clientRecords(ctx: OrgCtx, clientId: string, opts: { month
           select: { id: true, name: true, states: true },
         })
       : [];
-    return { client, sessions, months, month, payors, see, age: ageYears(toDay(full.dob), asOfToday()) };
+    return {
+      client,
+      sessions,
+      months,
+      month,
+      payors,
+      see,
+      age: ageYears(toDay(full.dob), practiceToday(await orgTimeZone(tx, ctx.orgId))),
+    };
   });
 }

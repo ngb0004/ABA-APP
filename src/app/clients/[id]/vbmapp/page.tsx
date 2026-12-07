@@ -7,7 +7,7 @@ import { sampleFilesAllowed } from "@/lib/env";
 import { withOrg } from "@/lib/db";
 import { toDay } from "@/lib/dates";
 import { orgSettings } from "@/lib/services/clients";
-import { formatDateTime } from "@/lib/time-format";
+import { formatInstant } from "@/lib/clock";
 import { can } from "@/lib/permissions";
 import { requirePermission } from "@/lib/permissions";
 import { renderMilestonesGridSvg } from "@/lib/vbmapp/grid-svg";
@@ -118,7 +118,7 @@ export default async function VbmappPage({ params }: { params: Promise<{ id: str
               recomputed total <strong>{totals.total}</strong> (L1 {totals.levels["1"]}, L2{" "}
               {totals.levels["2"]}, L3 {totals.levels["3"]})
               {a.reviewedAt && (
-                <span className="muted"> · reviewed {formatDateTime(a.reviewedAt, timeZone)}</span>
+                <span className="muted"> · reviewed {formatInstant(a.reviewedAt, timeZone)}</span>
               )}
             </p>
             {flags.length > 0 && (

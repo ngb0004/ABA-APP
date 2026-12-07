@@ -32,7 +32,7 @@ describe("VB-MAPP import workflow", () => {
     await expect(confirmImport(ctxAs("RBT"), up.importId, { stripPhi: false })).rejects.toMatchObject({
       status: 403,
     });
-    const res = await confirmImport(bcba, up.importId, { stripPhi: false });
+    const res = await confirmImport(bcba, up.importId, { stripPhi: false, choices: { "1": "replace" } });
     const adm = await withOrg(bcba, (tx) =>
       tx.vbmappAdministration.findUniqueOrThrow({ where: { id: res.administrations[0]! } }),
     );
@@ -60,7 +60,7 @@ describe("VB-MAPP import workflow", () => {
     await expect(confirmImport(bcba, up.importId, { stripPhi: false })).rejects.toMatchObject({
       status: 422,
     });
-    await confirmImport(bcba, up.importId, { stripPhi: true });
+    await confirmImport(bcba, up.importId, { stripPhi: true, choices: { "1": "replace" } });
     const imp = await withOrg(bcba, (tx) =>
       tx.vbmappImport.findUniqueOrThrow({ where: { id: up.importId } }),
     );
@@ -96,7 +96,9 @@ describe("VB-MAPP import workflow", () => {
     await withOrg(bcba, (tx) => tx.plan.update({ where: { id: plan.id }, data: { status: "finalized" } }));
     try {
       const again = await uploadVbmapp(bcba, cid, "sample_G_level1.xlsm", fixture("sample_G_level1.xlsm"));
-      await expect(confirmImport(bcba, again.importId, { stripPhi: true })).rejects.toMatchObject({
+      await expect(
+        confirmImport(bcba, again.importId, { stripPhi: true, choices: { "1": "replace" } }),
+      ).rejects.toMatchObject({
         status: 409,
         message: ADMINISTRATION_IN_USE,
       });
@@ -108,6 +110,96 @@ describe("VB-MAPP import workflow", () => {
     } finally {
       await withOrg(bcba, (tx) => tx.plan.update({ where: { id: plan.id }, data: { status: "draft" } }));
     }
+  });
+
+  /** Sample G with its first test date moved earlier (an older copy of the workbook). */
+  const olderSampleG = () => {
+    const wb = XLSX.read(fixture("sample_G_level1.xlsm"), { type: "buffer", cellFormula: true });
+    const ws = wb.Sheets["Milestones Grid"]!;
+    ws["AT6"] = { t: "n", v: 46326 - 61 }; // 2026-08-31
+    delete ws["X52"]; // one Play milestone not yet scored back then
+    return XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  };
+  const adminsOf = (cid: string) =>
+    withOrg(bcba, (tx) =>
+      tx.vbmappAdministration.findMany({ where: { clientId: cid }, orderBy: { adminNumber: "asc" } }),
+    );
+
+  it("never replaces an administration with the same number without an explicit choice", async () => {
+    const cid = await newClient();
+    const first = await uploadVbmapp(bcba, cid, "sample_G_level1.xlsm", fixture("sample_G_level1.xlsm"));
+    await confirmImport(bcba, first.importId, { stripPhi: true });
+    const older = await uploadVbmapp(bcba, cid, "older.xlsx", olderSampleG());
+
+    // The review names what would be replaced, and defaults to a new administration (dates differ).
+    const review = await importReview(bcba, older.importId);
+    expect(review.conflicts).toHaveLength(1);
+    expect(review.conflicts[0]).toMatchObject({
+      adminNumber: 1,
+      existing: { testDate: "2026-10-31", total: 6.5 },
+      incoming: { testDate: "2026-08-31", total: 6 },
+      sameDate: false,
+      defaultChoice: "new",
+      newNumber: 2,
+    });
+    expect(review.conflicts[0]!.replaceSummary).toBe(
+      "Administration 1 (2026-10-31, total 6.5) will be replaced by the workbook's administration 1 (2026-08-31, total 6).",
+    );
+
+    // No choice: refused, naming the dates and totals; nothing changes.
+    const err = await confirmImport(bcba, older.importId, { stripPhi: true }).catch((e) => e);
+    expect(err).toMatchObject({ status: 409, data: { conflicts: [1] } });
+    expect(err.issues).toEqual([review.conflicts[0]!.replaceSummary]);
+    expect((await adminsOf(cid)).map((a) => a.adminNumber)).toEqual([1]);
+
+    // Imported as new: the verified administration on file is kept.
+    const res = await confirmImport(bcba, older.importId, { stripPhi: true, choices: { "1": "new" } });
+    expect(res.placements).toEqual([{ from: 1, to: 2, replaced: false }]);
+    const admins = await adminsOf(cid);
+    expect(admins.map((a) => [a.adminNumber, (a.totals as { total: number }).total])).toEqual([
+      [1, 6.5],
+      // Nothing carried forward from the later-dated administration 1.
+      [2, 6],
+    ]);
+    expect(admins[0]!.importId).toBe(first.importId);
+    const scores = await withOrg(bcba, (tx) =>
+      tx.milestoneScore.findMany({ where: { administrationId: admins[1]!.id } }),
+    );
+    expect(scores.every((s) => s.firstAdmin === 2 && !s.carriedForward)).toBe(true);
+    const row = await withOrg(bcba, (tx) =>
+      tx.auditEvent.findFirstOrThrow({ where: { action: "vbmapp:confirm", entityId: older.importId } }),
+    );
+    expect(row.meta).toMatchObject({ placements: [{ from: 1, to: 2, replaced: false }], replaced: [] });
+  });
+
+  it("the two-administration sample replaces a same-date administration only when confirmed", async () => {
+    const cid = await newClient();
+    const first = await uploadVbmapp(bcba, cid, "sample_G_level1.xlsm", fixture("sample_G_level1.xlsm"));
+    await confirmImport(bcba, first.importId, { stripPhi: true });
+    const two = await uploadVbmapp(
+      bcba,
+      cid,
+      "sample_G_two_admins.xlsm",
+      fixture("sample_G_two_admins.xlsm"),
+    );
+    expect(two.administrations.map((a) => [a.adminNumber, a.testDate, a.totals.total])).toEqual([
+      [1, "2026-10-31", 6.5],
+      [2, "2026-11-30", 9],
+    ]);
+    const review = await importReview(bcba, two.importId);
+    expect(review.conflicts.map((c) => [c.adminNumber, c.sameDate, c.defaultChoice])).toEqual([
+      [1, true, "replace"],
+    ]);
+    const res = await confirmImport(bcba, two.importId, { stripPhi: true, choices: { "1": "replace" } });
+    expect(res.placements).toEqual([
+      { from: 1, to: 1, replaced: true },
+      { from: 2, to: 2, replaced: false },
+    ]);
+    const admins = await adminsOf(cid);
+    expect(admins.map((a) => [a.adminNumber, (a.totals as { total: number }).total, a.importId])).toEqual([
+      [1, 6.5, two.importId],
+      [2, 9, two.importId],
+    ]);
   });
 
   it("rejects non-workbook uploads", async () => {

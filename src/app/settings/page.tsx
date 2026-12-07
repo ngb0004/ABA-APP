@@ -3,7 +3,7 @@ import { RoleSelect } from "@/components/row-menu";
 import { label } from "@/components/labels";
 import { RecordForm, type FieldSpec } from "@/components/record-form";
 import { AddMember, InviteMenu, MemberMenu } from "@/components/team-access";
-import { formatDateTime } from "@/lib/time-format";
+import { formatInstant } from "@/lib/clock";
 import { MEMBER_ROLES, practiceSettings } from "@/lib/services/records";
 import { orgSettings } from "@/lib/services/clients";
 import { requirePageCtx } from "@/lib/server/page-session";
@@ -146,7 +146,7 @@ export default async function SettingsPage() {
                     {i.expired ? (
                       <span className="badge stale">invite expired</span>
                     ) : (
-                      <span className="badge info" title={`Expires ${formatDateTime(i.expiresAt, tz)}`}>
+                      <span className="badge info" title={`Expires ${formatInstant(i.expiresAt, tz)}`}>
                         invited
                       </span>
                     )}

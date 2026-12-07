@@ -12,8 +12,18 @@ import { HttpError } from "../log";
 import { requirePermission } from "../permissions";
 import { requireGroup } from "../sensitivity";
 import { neutralUploadName } from "../upload-names";
+import { practiceToday } from "../clock";
+import { orgTimeZone } from "../server/as-of";
 import { carryForward, totalsFromScores, type GridScore } from "../vbmapp/carry-forward";
 import { parseVbmappWorkbook, type ParsedWorkbook } from "../vbmapp/parse";
+import {
+  adminConflicts,
+  placeAdministrations,
+  replaceSummary,
+  type AdminChoice,
+  type ExistingAdmin,
+} from "../vbmapp/admin-plan";
+import { toDay } from "../dates";
 import { assertClientActive, precheckClientActive } from "./client-status";
 
 export async function uploadVbmapp(ctx: OrgCtx, clientId: string, filename: string, data: Buffer) {
@@ -37,7 +47,11 @@ export async function uploadVbmapp(ctx: OrgCtx, clientId: string, filename: stri
         orgId: ctx.orgId,
         clientId,
         // Never the uploaded name: it can hold the child's name or DOB.
-        filename: neutralUploadName("VB-MAPP workbook", filename),
+        filename: neutralUploadName(
+          "VB-MAPP workbook",
+          filename,
+          practiceToday(await orgTimeZone(tx, ctx.orgId)),
+        ),
         fileSha256: sha256(data),
         // The workbook itself is not stored; neither are the name/DOB header cells.
         parsed: parsed as unknown as Prisma.InputJsonValue,
@@ -69,7 +83,12 @@ export async function importReview(ctx: OrgCtx, importId: string) {
       );
       return { ...a, merged, mergedTotals: totalsFromScores(merged) };
     });
-    return { import: imp, parsed, preview, prior };
+    const existing = await existingAdmins(tx, imp.clientId);
+    const conflicts = adminConflicts(incomingOf(parsed), existing).map((c) => ({
+      ...c,
+      replaceSummary: replaceSummary(c),
+    }));
+    return { import: imp, parsed, preview, prior, conflicts };
   });
 }
 
@@ -88,6 +107,32 @@ const toGrid = (s: {
   firstAdmin: s.firstAdmin,
   carriedForward: s.carriedForward,
 });
+
+/** The client's stored administrations, as the overwrite guard sees them. */
+async function existingAdmins(tx: Tx, clientId: string): Promise<ExistingAdmin[]> {
+  const rows = await tx.vbmappAdministration.findMany({
+    where: { clientId },
+    select: { id: true, adminNumber: true, testDate: true, totals: true, verified: true },
+    orderBy: { adminNumber: "asc" },
+  });
+  return rows.map((r) => {
+    const total = (r.totals as { total?: unknown } | null)?.total;
+    return {
+      id: r.id,
+      adminNumber: r.adminNumber,
+      testDate: r.testDate ? toDay(r.testDate) : null,
+      total: typeof total === "number" ? total : null,
+      verified: r.verified,
+    };
+  });
+}
+
+const incomingOf = (parsed: ParsedWorkbook) =>
+  parsed.administrations.map((a) => ({
+    adminNumber: a.adminNumber,
+    testDate: a.testDate,
+    total: a.totals.total,
+  }));
 
 export const ADMINISTRATION_IN_USE =
   "This administration's verified scores are already in an approved section or an exported plan, so a re-import cannot replace them. Reopen the sections that cite it first, or import it under the next administration number.";
@@ -108,7 +153,11 @@ async function assertAdministrationReplaceable(tx: Tx, clientId: string, adminNu
   if (approved.some((s) => cites.test(s.content))) throw new HttpError(409, ADMINISTRATION_IN_USE);
 }
 
-export async function confirmImport(ctx: OrgCtx, importId: string, opts: { stripPhi: boolean }) {
+export async function confirmImport(
+  ctx: OrgCtx,
+  importId: string,
+  opts: { stripPhi: boolean; choices?: Record<string, AdminChoice> },
+) {
   requirePermission(ctx.role, "vbmapp:confirm");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "VbmappImport", importId);
@@ -121,32 +170,49 @@ export async function confirmImport(ctx: OrgCtx, importId: string, opts: { strip
         "The workbook contains a name or date of birth. Confirm stripping it to import.",
       );
     const parsed = imp.parsed as unknown as ParsedWorkbook;
+    // Never overwrite silently: an administration number already in use needs the BCBA's choice.
+    const existing = await existingAdmins(tx, imp.clientId);
+    const plan = placeAdministrations(incomingOf(parsed), existing, opts.choices ?? {});
+    if (!plan.ok)
+      throw new HttpError(
+        409,
+        "This client already has an administration with the same number. Choose whether to replace it or import as a new administration.",
+        plan.missing.map((c) => replaceSummary(c)),
+        { conflicts: plan.missing.map((c) => c.adminNumber) },
+      );
+    const numberOf = new Map(plan.placements.map((p) => [p.from, p.to]));
     const created: string[] = [];
-    for (const a of parsed.administrations) {
-      const prior = await tx.vbmappAdministration.findMany({
-        where: { clientId: imp.clientId, verified: true, adminNumber: { lt: a.adminNumber } },
-        include: { scores: true },
-      });
+    const replaced: { adminNumber: number; testDate: string | null; total: number | null }[] = [];
+    for (const placement of plan.placements) {
+      const a = parsed.administrations.find((x) => x.adminNumber === placement.from)!;
+      const target = placement.to;
+      if (placement.replaces) {
+        const same = existing.filter((e) => e.adminNumber === target);
+        if (same.some((e) => e.verified)) await assertAdministrationReplaceable(tx, imp.clientId, target);
+        for (const e of same) {
+          await tx.milestoneScore.deleteMany({ where: { administrationId: e.id } });
+          await tx.vbmappAdministration.delete({ where: { id: e.id } });
+          replaced.push({ adminNumber: e.adminNumber, testDate: e.testDate, total: e.total });
+        }
+      }
+      // Carry forward from earlier administrations only: never from one tested after this one.
+      const prior = (
+        await tx.vbmappAdministration.findMany({
+          where: { clientId: imp.clientId, verified: true, adminNumber: { lt: target } },
+          include: { scores: true },
+        })
+      ).filter((p) => !a.testDate || !p.testDate || toDay(p.testDate) <= a.testDate);
       const merged = carryForward(
         prior.map((p) => p.scores.map(toGrid)),
-        a.scores,
+        // The workbook's own numbering follows its administrations to where they are saved.
+        a.scores.map((s) => ({ ...s, firstAdmin: numberOf.get(s.firstAdmin) ?? s.firstAdmin })),
       );
-      // A re-imported administration number replaces the earlier version.
-      const existing = await tx.vbmappAdministration.findMany({
-        where: { clientId: imp.clientId, adminNumber: a.adminNumber },
-      });
-      if (existing.some((e) => e.verified))
-        await assertAdministrationReplaceable(tx, imp.clientId, a.adminNumber);
-      for (const e of existing) {
-        await tx.milestoneScore.deleteMany({ where: { administrationId: e.id } });
-        await tx.vbmappAdministration.delete({ where: { id: e.id } });
-      }
       const adm = await tx.vbmappAdministration.create({
         data: {
           orgId: ctx.orgId,
           clientId: imp.clientId,
           importId: imp.id,
-          adminNumber: a.adminNumber,
+          adminNumber: target,
           testDate: a.testDate ? new Date(`${a.testDate}T00:00:00Z`) : null,
           testerInitials: a.testerInitials,
           totals: totalsFromScores(merged) as Prisma.InputJsonValue,
@@ -181,13 +247,15 @@ export async function confirmImport(ctx: OrgCtx, importId: string, opts: { strip
         phiStripped: imp.phiDetected,
       },
     });
+    const placements = plan.placements.map((p) => ({ from: p.from, to: p.to, replaced: !!p.replaces }));
     await audit(tx, {
       action: "vbmapp:confirm",
       entityType: "VbmappImport",
       entityId: importId,
-      meta: { administrations: created.length, flags: parsed.flags.map((f) => f.code) },
+      // Numbers, dates and totals of the scores only (no name or birth date is ever stored).
+      meta: { administrations: created.length, flags: parsed.flags.map((f) => f.code), placements, replaced },
     });
-    return { administrations: created };
+    return { administrations: created, placements };
   });
 }
 

@@ -18,6 +18,8 @@ import { HttpError } from "../log";
 import { PDF_LIMITS, readPdfText } from "../pdf/guard";
 import { requirePermission } from "../permissions";
 import { neutralUploadName } from "../upload-names";
+import { practiceToday } from "../clock";
+import { orgTimeZone } from "../server/as-of";
 import { assertClientActive, precheckClientActive } from "./client-status";
 
 export const LETTER_CLASSES = ["approval", "denial", "reduction", "request_for_info", "p2p_offer"] as const;
@@ -159,7 +161,11 @@ export async function uploadLetter(ctx: OrgCtx, clientId: string, filename: stri
         clientId,
         authorizationId: client.authorizations[0]?.id ?? null,
         // Never the uploaded name: it can hold the child's name, DOB, or member ID.
-        filename: neutralUploadName("Payor letter", filename),
+        filename: neutralUploadName(
+          "Payor letter",
+          filename,
+          practiceToday(await orgTimeZone(tx, ctx.orgId)),
+        ),
         text,
       },
     });

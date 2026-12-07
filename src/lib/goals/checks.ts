@@ -15,6 +15,42 @@ export function unresolvedPlaceholders(...texts: (string | null | undefined)[]):
   return [...found];
 }
 
+/** Shown in place of a goal value that needs data the goal does not have yet (e.g. a baseline). */
+export const NO_DATA_YET = "No data yet";
+
+const VALUE_TOKEN_RE = /\{\{\s*([a-zA-Z][a-zA-Z0-9_.:-]*)\s*\}\}/g;
+
+/** Goal data values (baseline, current level): missing until data points are entered. */
+const isGoalDataKey = (key: string) => /^goal\.\d+\.(baseline|current|trend)/.test(key);
+
+/** What a value reference with no value on record stands for, in words. */
+export function describeMissingValue(key: string): string {
+  const goal = /^goal\.\d+\.([a-z_]+?)(?:_(?:pct|count|rate|value|minutes|seconds))?$/.exec(key);
+  if (goal) {
+    const field = goal[1]!.replace(/_/g, " ");
+    return isGoalDataKey(key) ? `${field}: ${NO_DATA_YET.toLowerCase()}` : `${field}: not on record`;
+  }
+  return `{{${key}}}: no value on record`;
+}
+
+/** Value references in the texts whose value is not on record, described in words (unique). */
+export function missingValues(
+  has: (key: string) => boolean,
+  ...texts: (string | null | undefined)[]
+): string[] {
+  const out = new Set<string>();
+  for (const t of texts)
+    for (const m of (t ?? "").matchAll(VALUE_TOKEN_RE)) if (!has(m[1]!)) out.add(describeMissingValue(m[1]!));
+  return [...out];
+}
+
+/** The text with each reference that has no value replaced by a phrase saying so ("No data yet"). */
+export function fillMissingValues(text: string, has: (key: string) => boolean): string {
+  return text.replace(VALUE_TOKEN_RE, (whole, key: string) =>
+    has(key) ? whole : isGoalDataKey(key) ? `(${NO_DATA_YET.toLowerCase()})` : "(not on record)",
+  );
+}
+
 export type GoalLike = {
   id: string;
   ordinal?: number;

@@ -60,6 +60,8 @@ export function priorEvaluationChecklist(
 
 export type Guardian = { name: string; relationship: string; legalCustody: boolean };
 
+export const CUSTODY_NOT_RECORDED = "Custody arrangement not recorded";
+
 /**
  * Custody answers decide who can sign. Joint custody: any guardian with legal
  * custody (open question whether both must sign). Sole/guardian/state: only
@@ -71,7 +73,7 @@ export function allowedSigners(
 ): { signers: Guardian[]; requireAll: boolean; reason: string } {
   const arrangement = valueOf<string>(answers.custody_arrangement);
   const custodial = guardians.filter((g) => g.legalCustody);
-  if (!arrangement) return { signers: [], requireAll: false, reason: "Custody arrangement not recorded" };
+  if (!arrangement) return { signers: [], requireAll: false, reason: CUSTODY_NOT_RECORDED };
   if (arrangement === "Joint legal custody")
     return { signers: custodial, requireAll: false, reason: "Joint legal custody: any custodial guardian" };
   if (arrangement === "State custody")
@@ -81,6 +83,30 @@ export function allowedSigners(
       reason: "State custody: caseworker or agency representative",
     };
   return { signers: custodial, requireAll: true, reason: `${arrangement}: custodial guardian only` };
+}
+
+/**
+ * What the client page says under "May sign": who can sign now, and, for guardians ticked "may
+ * sign" whose signing still waits on something, what it waits on (so ticking the box shows at once).
+ */
+export function signerDisplay(
+  s: { signers: Guardian[]; reason: string },
+  guardians: { name: string; legalCustody?: boolean; canSign?: boolean }[],
+): { now: string; pending: string | null } {
+  const now =
+    s.signers.map((g) => g.name).join(", ") ||
+    (s.reason === CUSTODY_NOT_RECORDED
+      ? "Not known yet: it depends on the custody arrangement asked in intake"
+      : "Nobody: no guardian on record has legal custody");
+  const signing = new Set(s.signers.map((g) => g.name));
+  const waiting = guardians.filter((g) => g.canSign && !signing.has(g.name));
+  if (!waiting.length) return { now, pending: null };
+  const names = waiting.map((g) => g.name).join(", ");
+  const pending =
+    s.reason === CUSTODY_NOT_RECORDED
+      ? `Marked as may sign: ${names}. They are listed as signers once the custody arrangement is recorded in the parent intake${waiting.some((g) => !g.legalCustody) ? " (and only guardians with legal custody can sign)" : ""}.`
+      : `Marked as may sign: ${names}, but without legal custody they cannot sign under this custody arrangement.`;
+  return { now, pending };
 }
 
 export function availableHoursPerWeek(answers: IntakeAnswers): number | null {

@@ -26,6 +26,8 @@ export type FieldSpec = {
   optionGroups?: readonly { label: string; options: readonly { value: string; label: string }[] }[];
   placeholder?: string;
   help?: string;
+  /** For type "checkbox": shown under the box while it is ticked (what ticking does, and what else it needs). */
+  checkedHelp?: string;
   /** Empty becomes null instead of "" (optional text and dates). */
   optional?: boolean;
   /** For type "list": the fields of each row. */
@@ -102,13 +104,32 @@ function Input({
   idPrefix: string;
 }) {
   const id = `${idPrefix}-${f.name}`;
-  if (f.type === "checkbox")
-    return (
+  if (f.type === "checkbox") {
+    const box = (
       <label htmlFor={id} style={{ display: "inline-flex", gap: 6, alignItems: "center", fontWeight: 400 }}>
-        <input id={id} type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
+        <input
+          id={id}
+          type="checkbox"
+          checked={!!value}
+          aria-describedby={f.help || (value && f.checkedHelp) ? `${id}-help` : undefined}
+          onChange={(e) => onChange(e.target.checked)}
+        />
         {f.label}
       </label>
     );
+    const note = value && f.checkedHelp ? f.checkedHelp : f.help;
+    if (!f.help && !f.checkedHelp) return box;
+    return (
+      <div>
+        {box}
+        {note && (
+          <div id={`${id}-help`} className="muted" data-testid={`help-${f.name}`} style={{ maxWidth: 320 }}>
+            {note}
+          </div>
+        )}
+      </div>
+    );
+  }
   if (f.type === "multiselect") {
     const list = (value as string[]) ?? [];
     const opts = f.options ?? [];

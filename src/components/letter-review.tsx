@@ -108,15 +108,20 @@ export function ChecklistToggle({
   planId,
   itemKey,
   done,
+  label,
 }: {
   planId: string;
   itemKey: string;
   done: boolean;
+  /** The checklist item, so the box is announced as "Done: <item>". */
+  label: string;
 }) {
   const router = useRouter();
   return (
     <input
       type="checkbox"
+      aria-label={`Done: ${label}`}
+      data-testid="checklist-done"
       checked={done}
       onChange={async (e) => {
         await send(`/api/plans/${planId}/packet/checklist`, "POST", { key: itemKey, done: e.target.checked });

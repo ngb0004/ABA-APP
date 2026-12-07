@@ -6,6 +6,8 @@ import { renderTokens } from "../firewall";
 import {
   diagnosisLinkIssues,
   duplicateRationales,
+  fillMissingValues,
+  missingValues,
   requiredCategoryChecks,
   unresolvedPlaceholders,
 } from "../goals/checks";
@@ -28,13 +30,9 @@ export async function goalsView(ctx: OrgCtx, clientId: string, asOf: Day) {
     await assertClientIdAccess(tx, ctx, clientId);
     const data = await loadClientData(tx, clientId);
     const sourced = buildSourcedContext(data, asOf);
-    const render = (t: string) => {
-      try {
-        return renderTokens(t, sourced, "html");
-      } catch {
-        return renderTokens(t.replace(/\{\{[^}]+\}\}/g, "[missing value]"), sourced, "html");
-      }
-    };
+    const has = (k: string) => sourced.has(k);
+    // A value with nothing on record yet (a baseline before any data) reads "(no data yet)".
+    const render = (t: string) => renderTokens(fillMissingValues(t, has), sourced, "html");
     const removal = await loadGoalRemovalContext(tx, clientId);
     const templates = await tx.goalTemplate.findMany({ orderBy: [{ domainNumber: "asc" }, { tier: "asc" }] });
     const latest = data.administrations.at(-1);
@@ -78,7 +76,10 @@ export async function goalsView(ctx: OrgCtx, clientId: string, asOf: Day) {
           name: names.get(g.id)!,
           objectiveHtml: render(g.objective),
           rationaleHtml: render(g.rationale),
-          placeholders: unresolvedPlaceholders(g.objective, g.rationale, g.sd, g.targetBehavior),
+          placeholders: [
+            ...unresolvedPlaceholders(g.objective, g.rationale, g.sd, g.targetBehavior),
+            ...missingValues(has, g.objective, g.rationale),
+          ],
           // Why "Remove" is not offered (the server applies the same rule), or null when it is.
           removeBlocker: goalRemovalBlocker(
             removal.goals.find((r) => r.id === g.id)!,

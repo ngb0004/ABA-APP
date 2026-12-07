@@ -1,12 +1,23 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BLOCKS, DAYS, type IntakeAnswers, type IntakeField } from "@/lib/intake/schema";
+import { IntakeAutosave, intakePayload, type IntakeAutosaveState } from "@/lib/intake/autosave";
 import { send } from "./actions";
 import { formatClock } from "@/lib/time-format";
 
 type Answer = Record<string, unknown>;
+
+const UNSAVED_WARNING = "Some intake answers are not saved yet. Leave this page anyway?";
+
+function autosaveText(s: IntakeAutosaveState): string {
+  if (s.saving) return "Saving…";
+  if (s.error) return `Not saved: ${s.error}`;
+  if (s.issues.length) return `Saved, except: ${s.issues.join("; ")}`;
+  if (s.dirty) return "Unsaved changes";
+  return s.saved ? "All changes saved" : "";
+}
 
 export function IntakeForm({
   clientId,
@@ -22,20 +33,107 @@ export function IntakeForm({
   const router = useRouter();
   const [answers, setAnswers] = useState<Record<string, Answer>>(initial as Record<string, Answer>);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const set = (id: string, a: Answer | undefined) =>
+  const fieldIds = fields.map((f) => f.id);
+  const fieldIdsRef = useRef(fieldIds);
+  fieldIdsRef.current = fieldIds;
+  const [queue] = useState(
+    () =>
+      new IntakeAutosave({
+        save: async (payload, keepalive) => {
+          const res = await fetch(`/api/clients/${clientId}/intake`, {
+            method: "PUT",
+            // Background save: not idle-timeout activity by itself (the typing that caused it already is).
+            headers: { "content-type": "application/json", "x-yoma-background": "1" },
+            body: JSON.stringify({ answers: payload, submit: false }),
+            keepalive,
+          });
+          const data = (res.headers.get("content-type")?.includes("json") ? await res.json() : {}) as Record<
+            string,
+            unknown
+          >;
+          return res.ok
+            ? { ok: true, issues: Array.isArray(data.issues) ? data.issues.map(String) : [] }
+            : { ok: false, error: String(data.error ?? "Could not save") };
+        },
+      }),
+  );
+  const state: IntakeAutosaveState = useSyncExternalStore(queue.subscribe, queue.getState, queue.getState);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!touched.current) return;
+    queue.change(intakePayload(fieldIdsRef.current, answers));
+  }, [answers, queue]);
+  useEffect(() => {
+    // Leaving with unsaved answers: warn first (closing the tab, reloading, or a link in the app),
+    // and send what is unsaved in a request that outlives the page.
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!queue.hasUnsaved()) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]");
+      if (!a || !queue.hasUnsaved() || a.getAttribute("target") === "_blank") return;
+      if (!window.confirm(UNSAVED_WARNING)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    const onHide = () => queue.leave();
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("click", onClick, true);
+      queue.leave();
+    };
+  }, [queue]);
+  const set = (id: string, a: Answer | undefined) => {
+    touched.current = true;
     setAnswers((prev) => {
       const next = { ...prev };
       if (a === undefined) delete next[id];
       else next[id] = a;
       return next;
     });
+  };
   const groups = [...new Set(fields.map((f) => f.group))];
 
-  async function save(submit: boolean) {
+  async function saveDraft() {
     setMsg(null);
-    const r = await send(`/api/clients/${clientId}/intake`, "PUT", { answers, submit });
-    setMsg({ ok: r.ok, text: r.ok ? (submit ? "Intake submitted." : "Draft saved.") : String(r.data.error) });
-    if (r.ok) router.refresh();
+    queue.change(intakePayload(fieldIds, answers));
+    const ok = await queue.flush();
+    const s = queue.getState();
+    setMsg(
+      ok
+        ? { ok: true, text: "Draft saved." }
+        : s.error
+          ? { ok: false, text: s.error }
+          : { ok: true, text: `Draft saved, except: ${s.issues.join("; ")}` },
+    );
+    router.refresh();
+  }
+
+  async function submit() {
+    setMsg(null);
+    // Save the draft first, so a Submit refused for missing answers loses nothing typed.
+    queue.change(intakePayload(fieldIds, answers));
+    await queue.flush();
+    const r = await send(`/api/clients/${clientId}/intake`, "PUT", {
+      answers: intakePayload(fieldIds, answers),
+      submit: true,
+    });
+    setMsg(
+      r.ok
+        ? { ok: true, text: "Intake submitted." }
+        : {
+            ok: false,
+            text: `${String(r.data.error)}${r.data.draftSaved ? " Your answers are saved as a draft." : ""}`,
+          },
+    );
+    router.refresh();
   }
 
   return (
@@ -82,10 +180,13 @@ export function IntakeForm({
         </div>
       ))}
       <div className="row">
-        <button className="secondary" onClick={() => save(false)}>
+        <button className="secondary" onClick={saveDraft}>
           Save draft
         </button>
-        {canSubmit && <button onClick={() => save(true)}>Submit intake</button>}
+        {canSubmit && <button onClick={submit}>Submit intake</button>}
+        <span className="muted" aria-live="polite" data-testid="intake-autosave">
+          {autosaveText(state)}
+        </span>
       </div>
       {msg && (
         <div className={msg.ok ? "alert info" : "error"} role="status">

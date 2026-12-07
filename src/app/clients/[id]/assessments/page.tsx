@@ -13,10 +13,11 @@ import {
 import { formatScore, type AssessmentItem, type DisplayScore } from "@/lib/assessments/view";
 import { IMPORT_ACCEPT } from "@/lib/assessments/extract/detect";
 import { ASSESSMENT_SAMPLE_TYPES, DEMO_SAMPLES, isDemo } from "@/lib/demo";
-import { toDay } from "@/lib/dates";
+import { instantDay, practiceToday } from "@/lib/clock";
+import { practiceTimeZone } from "@/lib/services/clients";
 import { can, requirePermission } from "@/lib/permissions";
 import { listAssessments } from "@/lib/services/assessments";
-import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
+import { orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { InactiveBanner } from "@/components/inactive-banner";
 import { clientStatusSummary } from "@/lib/services/client-status";
 
@@ -42,6 +43,8 @@ export default async function AssessmentsPage({ params }: { params: Promise<{ id
   const ctx = await requirePageCtx();
   requirePermission(ctx.role, "client:read");
   const catalog = assessmentCatalog();
+  const timeZone = await practiceTimeZone(ctx);
+  const today = practiceToday(timeZone);
   const [{ client, groups, pendingImports, scores }, status] = await orNotFound(() =>
     Promise.all([listAssessments(ctx, id, catalog), clientStatusSummary(ctx, id)]),
   );
@@ -72,7 +75,7 @@ export default async function AssessmentsPage({ params }: { params: Promise<{ id
             <AddAssessment
               url={base}
               importUrl={`${base}/imports`}
-              groups={addOptions(catalog, id, asOfToday())}
+              groups={addOptions(catalog, id, today)}
               accept={IMPORT_ACCEPT}
               demo={isDemo()}
               samples={(sampleFilesAllowed() ? DEMO_SAMPLES.assessments : []).map((name) => ({
@@ -89,7 +92,8 @@ export default async function AssessmentsPage({ params }: { params: Promise<{ id
                 <span key={p.id}>
                   {k > 0 && " · "}
                   <Link href={`/assessments/imports/${p.id}`}>
-                    {catalogType(catalog, p.typeKey)?.name ?? p.typeKey} (uploaded {toDay(p.createdAt)})
+                    {catalogType(catalog, p.typeKey)?.name ?? p.typeKey} (uploaded{" "}
+                    {instantDay(p.createdAt, timeZone)})
                   </Link>
                 </span>
               ))}

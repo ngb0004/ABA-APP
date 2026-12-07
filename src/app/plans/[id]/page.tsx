@@ -7,7 +7,7 @@ import { SectionCard } from "@/components/section-editor";
 import { sectionDone } from "@/lib/plan/sections";
 import { can } from "@/lib/permissions";
 import { planView } from "@/lib/services/plans";
-import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
+import { practiceAsOf, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { InactiveBanner } from "@/components/inactive-banner";
 import { HashFocus } from "@/components/hash-focus";
 
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Treatment plan" };
 export default async function PlanPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
-  const v = await orNotFound(() => planView(ctx, id, asOfToday()));
+  const v = await orNotFound(async () => planView(ctx, id, await practiceAsOf(ctx)));
   const b = v.bundle;
   const approved = v.sections.filter((s) => sectionDone(s.state)).length;
   // An inactive client's plan is read-only (drafting, editing, approving, reopening) until reactivated.

@@ -9,7 +9,7 @@ import { measureUnit } from "@/lib/plan/context";
 import { can } from "@/lib/permissions";
 import { goalNamesView, goalsView } from "@/lib/services/goals";
 import { canSeeGroup } from "@/lib/sensitivity";
-import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
+import { practiceAsOf, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { InactiveBanner } from "@/components/inactive-banner";
 import { HashFocus } from "@/components/hash-focus";
 import { clientStatusSummary } from "@/lib/services/client-status";
@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Goals" };
 export default async function GoalsPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
-  const asOf = asOfToday();
+  const asOf = await practiceAsOf(ctx);
   if (!canSeeGroup(ctx.role, "clinical")) {
     // Roles without clinical access (auth coordinators) see goal names and status only.
     const [n, st] = await orNotFound(() =>

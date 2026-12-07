@@ -17,7 +17,7 @@ import { loadRules } from "@/lib/services/payors";
 import { listOpenReports } from "@/lib/services/rule-reports";
 import { REPORT_REASON_LABELS } from "@/lib/payors/report-reasons";
 import { orgSettings } from "@/lib/services/clients";
-import { dayInZone, formatDateTime } from "@/lib/time-format";
+import { formatInstant, instantDay } from "@/lib/clock";
 import { requirePageCtx } from "@/lib/server/page-session";
 
 export const metadata: Metadata = { title: "Payor rules" };
@@ -63,7 +63,7 @@ export default async function PayorsPage({
   const currentLabel = (s: { versionLabel: string | null; fetchedAt: Date; origin: string } | undefined) =>
     s
       ? (s.versionLabel ??
-        `${s.origin === "upload" ? "uploaded" : "fetched"} ${dayInZone(s.fetchedAt, timeZone)}`)
+        `${s.origin === "upload" ? "uploaded" : "fetched"} ${instantDay(s.fetchedAt, timeZone)}`)
       : null;
   const official = docs
     .filter((d) => !d.secondary)
@@ -124,7 +124,7 @@ export default async function PayorsPage({
                   {reports.map((r) => (
                     <tr key={r.id} data-report={r.id}>
                       <td className="muted" data-label="Reported">
-                        {dayInZone(r.createdAt, timeZone)}
+                        {instantDay(r.createdAt, timeZone)}
                         {r.practice && <div>{r.practice}</div>}
                       </td>
                       <td data-label="Rule">
@@ -248,7 +248,7 @@ export default async function PayorsPage({
                             <div className="muted" data-testid={`upload-note-${d.key}`}>
                               No public copy to watch.{" "}
                               {s?.origin === "upload"
-                                ? `Official copy on file from ${dayInZone(s.fetchedAt, timeZone)}.${curator && !demo ? " Upload the new edition when the payor publishes one." : ""}`
+                                ? `Official copy on file from ${instantDay(s.fetchedAt, timeZone)}.${curator && !demo ? " Upload the new edition when the payor publishes one." : ""}`
                                 : curator && !demo
                                   ? "Upload the official copy to verify rules against it."
                                   : "Yoma's reviewers check this document by hand."}
@@ -308,7 +308,7 @@ export default async function PayorsPage({
                         </td>
                         <td className="muted" data-label="Last checked">
                           {d.lastCheckedAt
-                            ? formatDateTime(d.lastCheckedAt, timeZone)
+                            ? formatInstant(d.lastCheckedAt, timeZone)
                             : d.locator
                               ? "never"
                               : "not checked automatically"}

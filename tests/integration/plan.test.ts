@@ -300,6 +300,44 @@ describe("pre-submission audit", () => {
     expect((await auditFor(planId)).find((c) => c.id === "progress.flat.3")!.status).toBe("pass");
   });
 
+  it("lists requirements an unverified rule finds met as confirmations, with the caveat said once", async () => {
+    const checks = await auditFor(planId);
+    const payor = checks.filter((c) => c.category === "Payor rules");
+    const met = payor.filter((c) => c.message.startsWith("Met: "));
+    expect(met.length).toBeGreaterThan(0);
+    expect(met.every((c) => c.status === "pass")).toBe(true);
+    // No "present" document is listed as a warning any more.
+    // (One that still needs a manual check of its contents stays a warning.)
+    expect(payor.filter((c) => c.status === "warn" && /: present$/.test(c.message))).toEqual([]);
+    for (const c of met) expect(c.details!.join(" ")).not.toMatch(/Rule is unverified/);
+    const caveat = payor.filter((c) => c.id === "payor.unverified_confirmations");
+    expect(caveat).toHaveLength(1);
+    expect(caveat[0]!.status).toBe("warn");
+    expect(caveat[0]!.details).toHaveLength(met.length);
+  });
+
+  it("a goal with no data yet is listed with the unresolved placeholders, not left as a bare token", async () => {
+    const cid = clientId("client2");
+    const g = await withOrg(bcba, (tx) =>
+      tx.goal.findFirstOrThrow({ where: { clientId: cid }, orderBy: { ordinal: "desc" } }),
+    );
+    const saved = { rationale: g.rationale };
+    // A value reference this goal has nothing on record for.
+    await withOrg(bcba, (tx) =>
+      tx.goal.update({
+        where: { id: g.id },
+        data: { rationale: `${g.rationale} Baseline: {{goal.${g.ordinal}.baseline_rate}}.` },
+      }),
+    );
+    try {
+      const c = (await auditFor(planId)).find((x) => x.id === `goals.placeholder.${g.ordinal}`)!;
+      expect(c.status).toBe("fail");
+      expect(c.message).toMatch(/unresolved placeholders .*baseline: no data yet/);
+    } finally {
+      await withOrg(bcba, (tx) => tx.goal.update({ where: { id: g.id }, data: saved }));
+    }
+  });
+
   it("Client 3: flags caregiver training below the TRICARE minimum", async () => {
     const p3 = await createPlan(bcba, clientId("client3"), "reauth");
     const checks = await auditFor(p3.id);

@@ -8,11 +8,12 @@ import { label } from "@/components/labels";
 import { RuleSource, Status } from "@/components/status";
 import { toDay } from "@/lib/dates";
 import { can } from "@/lib/permissions";
+import { signerDisplay } from "@/lib/intake/derive";
 import { clientDetail, practiceTimeZone } from "@/lib/services/clients";
 import { recordAccessView } from "@/lib/services/record-export";
 import { RecordAccessPanel, RELATION_LABELS } from "@/components/record-access";
-import { dayInZone } from "@/lib/time-format";
-import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
+import { instantDay, practiceToday } from "@/lib/clock";
+import { orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 
 // Client names stay out of tab titles: browser history and sync are outside the app's safeguards.
 export const metadata: Metadata = { title: "Client" };
@@ -20,17 +21,19 @@ export const metadata: Metadata = { title: "Client" };
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
-  const d = await orNotFound(() => clientDetail(ctx, id, asOfToday()));
   const timeZone = await practiceTimeZone(ctx);
+  // Today: the pinned demo date, else today in the practice's time zone (the same day everywhere).
+  const today = practiceToday(timeZone);
+  const d = await orNotFound(() => clientDetail(ctx, id, today));
   const c = d.client;
   // No authorization yet, or only an initial one and no plan written: the initial plan comes first.
   // Otherwise the next plan is a reauthorization.
   const initialFirst = !d.auth || (d.auth.kind === "initial" && c.plans.length === 0);
+  // Who may sign, and guardians ticked "may sign" still waiting on the custody answer.
+  const signerText = d.signers ? signerDisplay(d.signers, c.guardians) : null;
   const pct = (n: number | null) => (n === null ? "n/a" : `${Math.round(n * 100)}%`);
-  // "Today" for the inactive date: the pinned demo date, else today in the practice's time zone.
-  const today = process.env.APP_AS_OF ?? dayInZone(new Date(), timeZone);
   // Right of access (BCBA only): open requests show their due date until delivered.
-  const access = can(ctx.role, "record:export") ? await recordAccessView(ctx, id, asOfToday()) : null;
+  const access = can(ctx.role, "record:export") ? await recordAccessView(ctx, id, today) : null;
   const openRequests = (access?.requests ?? [])
     .filter((r) => !r.deliveredOn)
     .map((r) => ({
@@ -88,7 +91,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           exports={access.exports.map((e) => ({
             id: e.id,
             sha256: e.sha256,
-            createdAt: dayInZone(e.createdAt, timeZone),
+            createdAt: instantDay(e.createdAt, timeZone),
           }))}
         />
       )}
@@ -155,6 +158,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                     <div key={i}>
                       {g.name}, {g.relationship}
                       {g.legalCustody ? " (legal custody)" : ""}
+                      {g.canSign ? " · marked may sign" : ""}
                     </div>
                   ))}
                 </td>
@@ -163,11 +167,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 <tr>
                   <th>May sign</th>
                   <td>
-                    {d.signers.signers.map((s) => s.name).join(", ") ||
-                      (d.signers.reason === "Custody arrangement not recorded"
-                        ? "Not known yet: it depends on the custody arrangement asked in intake"
-                        : "Nobody: no guardian on record has legal custody")}{" "}
-                    <div className="muted">{d.signers.reason}</div>
+                    {signerText!.now} <div className="muted">{d.signers.reason}</div>
+                    {signerText!.pending && (
+                      <div className="alert info" data-testid="signers-pending">
+                        {signerText!.pending}{" "}
+                        <Link href={`/clients/${id}/intake`}>Open the parent intake</Link>
+                      </div>
+                    )}
                   </td>
                 </tr>
               )}
@@ -470,7 +476,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                   {p.type === "reauth" ? "Reauthorization" : "Initial"} plan
                 </Link>{" "}
                 <span className="muted">
-                  created {dayInZone(p.createdAt, timeZone)} · {p.status}
+                  created {instantDay(p.createdAt, timeZone)} · {p.status}
                 </span>
               </li>
             ))}

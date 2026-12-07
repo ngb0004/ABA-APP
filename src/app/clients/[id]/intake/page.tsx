@@ -4,7 +4,7 @@ import { IntakeForm } from "@/components/intake-form";
 import { applicableFields } from "@/lib/intake/schema";
 import { can } from "@/lib/permissions";
 import { clientDetail } from "@/lib/services/clients";
-import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
+import { practiceAsOf, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { ClientInactiveBanner } from "@/components/inactive-banner";
 
 export const metadata: Metadata = { title: "Parent intake" };
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Parent intake" };
 export default async function IntakePage({ params }: { params: Promise<{ id: string }> }) {
   const id = await uuidParam(params);
   const ctx = await requirePageCtx();
-  const asOf = asOfToday();
+  const asOf = await practiceAsOf(ctx);
   const d = await orNotFound(() => clientDetail(ctx, id, asOf));
   // The age comes from the record even for roles that do not see the date of birth.
   const age = d.age;

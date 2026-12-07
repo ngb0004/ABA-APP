@@ -20,7 +20,8 @@ import { assessmentItem, newestFirst, vbmappItem } from "../assessments/view";
 import { audit, sha256 } from "../audit";
 import { withOrg, type OrgCtx, type Tx } from "../db";
 import { dayToDate, toDay, type Day } from "../dates";
-import { asOfToday } from "../server/as-of";
+import { orgTimeZone } from "../server/as-of";
+import { practiceToday } from "../clock";
 import { renderTokens, validateBcbaText, type SourcedContext } from "../firewall";
 import { unresolvedPlaceholders } from "../goals/checks";
 import {
@@ -168,7 +169,7 @@ export async function createPlan(ctx: OrgCtx, clientId: string, type: "initial" 
     const rules = primary ? await loadApplicableRules(tx, primary) : [];
     // Default assessments: confirmed ones from the window (six months, or the payor's own rule).
     const window = assessmentWindow(rules);
-    const today = asOfToday();
+    const today = practiceToday(await orgTimeZone(tx, ctx.orgId));
     const assessmentIds = await defaultSelectionFor(tx, clientId, today, window.months);
     // Record the payor document versions this plan is written against.
     const docs = new Map<string, { key: string; name: string; version: string }>();

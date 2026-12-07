@@ -17,7 +17,7 @@ export async function requirePageCtx(): Promise<
   return { orgId: s.orgId, userId: s.userId, role: s.role, isPlatformCurator: s.isPlatformCurator };
 }
 
-export { asOfToday } from "./as-of";
+export { asOfToday, practiceAsOf } from "./as-of";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
