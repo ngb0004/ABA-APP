@@ -1,0 +1,205 @@
+/* Celebration toast and confetti (src/components/celebrate.tsx). The visuals never take clicks. */
+
+.region {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--green);
+  border-radius: var(--radius-sm);
+  box-shadow:
+    0 2px 6px rgba(16, 16, 12, 0.08),
+    0 12px 32px rgba(16, 16, 12, 0.14);
+  padding: 12px 10px 12px 14px;
+  animation: toast-in 0.25s ease-out;
+}
+
+.big {
+  border-left-color: var(--gold);
+  background: linear-gradient(180deg, var(--gold-50), var(--panel) 70%);
+}
+
+.icon {
+  color: var(--green);
+  flex: none;
+  margin-top: 1px;
+  animation: pop 0.6s ease-out;
+}
+
+.big .icon {
+  color: var(--gold-600);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.message {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.progress {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+
+.cta {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+
+.linkish {
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  text-decoration: underline;
+  border-radius: 4px;
+}
+
+.linkish:hover {
+  background: none;
+  color: var(--text);
+}
+
+.close {
+  flex: none;
+  background: none;
+  color: var(--muted);
+  border: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 1;
+  border-radius: 999px;
+}
+
+.close:hover {
+  background: var(--info-bg);
+  color: var(--text);
+}
+
+/* The burst: from just above the toast; the bigger one from the middle of the screen. */
+.burst {
+  position: fixed;
+  right: 200px;
+  bottom: 90px;
+  width: 0;
+  height: 0;
+  /* Behind the toast, so its words stay readable. */
+  z-index: 59;
+  pointer-events: none;
+}
+
+.burstBig {
+  right: 50%;
+  bottom: 45%;
+}
+
+.piece {
+  position: absolute;
+  left: -4px;
+  top: -6px;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  pointer-events: none;
+  animation: fly 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) var(--d, 0ms) forwards;
+}
+
+@keyframes fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(0.6);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 40px)) rotate(var(--r)) scale(1);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .region {
+    right: 16px;
+    left: 16px;
+    bottom: 16px;
+    width: auto;
+  }
+  .burst {
+    right: 50%;
+    bottom: 150px;
+  }
+}
+
+/* No motion at all when the person asks for less (the component also skips the burst). */
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .icon {
+    animation: none;
+  }
+  .burst {
+    display: none;
+  }
+}

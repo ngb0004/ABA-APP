@@ -3,6 +3,8 @@ import { RoleSelect } from "@/components/row-menu";
 import { label } from "@/components/labels";
 import { RecordForm, type FieldSpec } from "@/components/record-form";
 import { AddMember, InviteMenu, MemberMenu } from "@/components/team-access";
+import { CelebrationsToggle } from "@/components/celebrate";
+import { showCelebrationsFor } from "@/lib/services/celebrations";
 import { formatDateTime } from "@/lib/time-format";
 import { MEMBER_ROLES, practiceSettings } from "@/lib/services/records";
 import { orgSettings } from "@/lib/services/clients";
@@ -160,6 +162,13 @@ export default async function SettingsPage() {
           </table>
         </div>
         <AddMember roles={MEMBER_ROLES.map((r) => ({ value: r, label: label(r) }))} />
+      </div>
+      <div className="panel" id="preferences">
+        <h2 style={{ marginTop: 0 }}>Your preferences</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Just for you, not the practice.
+        </p>
+        <CelebrationsToggle initial={ctx.userId ? await showCelebrationsFor(ctx.userId) : true} />
       </div>
     </>
   );

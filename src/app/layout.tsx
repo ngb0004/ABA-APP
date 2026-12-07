@@ -8,9 +8,11 @@ import { authConfig } from "@/lib/auth/session";
 import { currentSession } from "@/lib/server/current-session";
 import { LogoutButton } from "@/components/actions";
 import { AppShell } from "@/components/app-shell";
+import { CelebrationProvider } from "@/components/celebrate";
 import { label } from "@/components/labels";
 import { Lion } from "@/components/lion";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
+import { celebrationsEnabled } from "@/lib/celebrate";
 import { db } from "@/lib/db";
 import { isDemo } from "@/lib/demo";
 import "./globals.css";
@@ -45,8 +47,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </body>
       </html>
     );
-  // Identity rows are global (no org data): only the display name is read.
-  const user = await db().user.findUnique({ where: { id: session.userId }, select: { name: true } });
+  // Identity rows are global (no org data): only the display name and own preferences are read.
+  const user = await db().user.findUnique({
+    where: { id: session.userId },
+    select: { name: true, showCelebrations: true },
+  });
   return (
     <html lang="en">
       <body>
@@ -57,7 +62,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           logout={<LogoutButton />}
           idle={{ timeoutSeconds: authConfig().idleMinutes * 60, warningSeconds: IDLE_WARNING_SECONDS }}
         >
-          {children}
+          <CelebrationProvider enabled={celebrationsEnabled(user?.showCelebrations)}>
+            {children}
+          </CelebrationProvider>
         </AppShell>
       </body>
     </html>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { SECTION_TEMPLATES, templateText, type SectionTemplate } from "@/lib/plan/templates";
 import { Html, send } from "./actions";
+import { useCelebrate } from "./celebrate";
 import { requestDraft } from "./draft-request";
 
 type Item = {
@@ -44,6 +45,7 @@ export function SectionCard(props: {
 }) {
   const { planId, section: s } = props;
   const router = useRouter();
+  const celebrate = useCelebrate();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(s.content);
   const [busy, setBusy] = useState<string | null>(null);
@@ -106,6 +108,10 @@ export function SectionCard(props: {
       setNote(
         `Numbers typed without a source: ${(r.data.unsourcedNumbers as string[]).join(", ")}. They will be listed in the audit.`,
       );
+    // The approver's own approval (not a re-approval, save or draft) earns a celebration.
+    const progress = r.data.progress as { done?: unknown; total?: unknown } | undefined;
+    if (label === "approve" && typeof progress?.done === "number" && typeof progress.total === "number")
+      celebrate({ kind: "section", done: progress.done, total: progress.total, planId });
     router.refresh();
     return true;
   }

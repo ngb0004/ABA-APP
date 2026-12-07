@@ -2,6 +2,7 @@ import { z } from "zod";
 import { HttpError } from "@/lib/log";
 import { api } from "@/lib/server/api";
 import { asOfToday } from "@/lib/server/as-of";
+import { planSectionProgress } from "@/lib/services/celebrations";
 import { approveSection } from "@/lib/services/plans";
 
 /** acceptChangedValues: re-approve an approved section with the values that changed since approval. */
@@ -17,5 +18,6 @@ export const POST = api<{ id: string; key: string }>(async (req, ctx, { id, key 
   }
   const body = Body.parse(raw);
   const s = await approveSection(ctx, id, key, asOfToday(), body);
-  return { state: s.state };
+  // Counts only, for the approver's celebration ("13 of 23 sections approved").
+  return { state: s.state, progress: await planSectionProgress(ctx, id) };
 });

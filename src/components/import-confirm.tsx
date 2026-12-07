@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { send } from "./actions";
+import { useCelebrate } from "./celebrate";
 
 export function ImportConfirm({
   importId,
@@ -14,6 +15,7 @@ export function ImportConfirm({
   phiDetected: boolean;
 }) {
   const router = useRouter();
+  const celebrate = useCelebrate();
   const [strip, setStrip] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -31,6 +33,7 @@ export function ImportConfirm({
           onClick={async () => {
             const r = await send(`/api/vbmapp/imports/${importId}/confirm`, "POST", { stripPhi: strip });
             if (!r.ok) return setError(String(r.data.error));
+            celebrate({ kind: "assessment" });
             router.push(`/clients/${clientId}/vbmapp`);
             router.refresh();
           }}
