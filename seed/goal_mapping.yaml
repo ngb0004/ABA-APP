@@ -1,0 +1,72 @@
+# Which goal bank domains (docs/reference/GOAL_BANK.md, "# N. Name") fit a low-scoring area of a
+# skills assessment. Used to suggest goal templates from deficits (src/lib/goals/suggest.ts).
+# Data, not code. Our own wording; area and module names only (CLAUDE.md rule 9).
+#
+#   domains: goal bank domain numbers, best fit first. The first one with a template at the
+#            suggested tier is offered; the others are shown as "also fits".
+#   why:     a short note for the BCBA reviewing this mapping (never shown in documents).
+#
+# NOT YET VERIFIED by a BCBA (docs/QUESTIONS_FOR_BCBA.md, "ABLLS-R and AFLS goal mapping").
+# Grouping follows the ABLLS-R's four major areas: basic learner skills (A to P), academic skills
+# (Q to T), self-help skills (U to X), and motor skills (Y, Z).
+version: 1
+verified: false
+
+# ABLLS-R, by skills grid section letter (seed/ablls_r_grid.yaml).
+ablls_r:
+  A:
+    {
+      domains: [10, 15],
+      why: "Learner readiness: attending, responding to instruction, waiting for reinforcement",
+    }
+  B: { domains: [7], why: "Matching, sorting, and other visual tasks" }
+  C: { domains: [3], why: "Following instructions and selecting from an array" }
+  D: { domains: [6], why: "Imitating others' actions" }
+  E: { domains: [5], why: "Repeating sounds and words on request" }
+  F: { domains: [1, 17], why: "Asking for what is wanted (by any response form)" }
+  G: { domains: [2], why: "Naming things in the environment" }
+  H: { domains: [4], why: "Answering and conversing without the item present" }
+  I: { domains: [5, 9], why: "Vocal behavior that occurs without a prompt; social use follows" }
+  J: { domains: [2, 4], why: "Longer, grammatical responses built on labeling and conversation" }
+  K: { domains: [8, 9], why: "Independent and shared play" }
+  L: { domains: [9], why: "Starting and keeping up interaction with others" }
+  M: { domains: [10], why: "Responding in a group" }
+  N: { domains: [10, 15], why: "Following classroom routines with less adult help" }
+  P: { domains: [10, 3], why: "Using skills across materials, people, and settings (school readiness)" }
+  Q: { domains: [14], why: "Academic: reading readiness" }
+  R: { domains: [14], why: "Academic: math readiness" }
+  S: { domains: [14], why: "Academic: writing readiness" }
+  T: { domains: [14], why: "Academic: spelling" }
+  U: { domains: [12], why: "Self-help: dressing" }
+  V: { domains: [12], why: "Self-help: eating" }
+  W: { domains: [12], why: "Self-help: grooming" }
+  X: { domains: [11], why: "Self-help: toileting" }
+  Y: { domains: [8], why: "Motor: gross motor play and leisure; coordinate motor programming with OT/PT" }
+  Z: { domains: [14], why: "Motor: fine motor for school tasks; coordinate motor programming with OT" }
+
+# AFLS, by module (seed/assessments.yaml). An area listed under `areas` uses its own domains; any
+# other area of the module (including one the BCBA adds) uses the module's.
+afls:
+  basic_living:
+    domains: [12]
+    why: "Daily self-care routines"
+    areas:
+      self_management: [15]
+      basic_communication: [1, 4]
+      toileting: [11]
+      safety: [13]
+  home:
+    domains: [12]
+    why: "Household routines and chores"
+  community:
+    domains: [13]
+    why: "Safety and taking part in the community"
+  school:
+    domains: [10, 14]
+    why: "Classroom routines, group work, and academic readiness"
+  vocational:
+    domains: [15, 14]
+    why: "Working independently and finishing tasks; job-related academics"
+  independent_living:
+    domains: [12, 13, 15]
+    why: "Running daily life: self-care, community safety, and self-management"

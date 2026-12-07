@@ -198,7 +198,10 @@ async function loadRecord(tx: Tx, clientId: string, asOf: Day) {
         include: { dataPoints: { orderBy: { date: "asc" } }, phaseChanges: { orderBy: { date: "asc" } } },
         orderBy: { ordinal: "asc" },
       },
-      assessments: { include: { scores: true }, orderBy: { administeredOn: "asc" } },
+      assessments: {
+        include: { scores: true, itemScores: { orderBy: [{ section: "asc" }, { itemNumber: "asc" }] } },
+        orderBy: { administeredOn: "asc" },
+      },
       administrations: { include: { scores: true }, orderBy: { adminNumber: "asc" } },
       plans: {
         include: {
@@ -389,6 +392,22 @@ async function buildRecordFiles(ctx: OrgCtx, clientId: string, asOf: Day) {
           null,
           null,
           null,
+        ]),
+      ),
+      // ABLLS-R item scores (grid imports): the item code in the milestone column's place.
+      ...client.assessments.flatMap((a) =>
+        a.itemScores.map((s) => [
+          "assessment_item",
+          assessmentName(a),
+          day(a.administeredOn),
+          a.status,
+          s.section,
+          null,
+          s.value,
+          s.possible,
+          null,
+          null,
+          s.itemCode,
         ]),
       ),
       ...client.administrations.flatMap((a) =>

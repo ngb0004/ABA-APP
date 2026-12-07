@@ -28,6 +28,7 @@ import { HttpError } from "../log";
 import { requirePermission } from "../permissions";
 import { requireGroup } from "../sensitivity";
 import { afterAssessmentConfirmed } from "./plans";
+import { confirmGridImport } from "./ablls-imports";
 import { assertClientActive, precheckClientActive } from "./client-status";
 
 const ChosenType = z.object({
@@ -141,7 +142,17 @@ export async function assessmentImportReview(ctx: OrgCtx, importId: string) {
       },
     });
     if (!imp) throw new HttpError(404, "Not found");
-    return { import: imp, proposal: imp.parsed as unknown as Proposal };
+    const proposal = imp.parsed as unknown as Proposal;
+    // A grid can repeat an administration already recorded (the paper grid keeps every one).
+    const recorded = proposal.grid
+      ? (
+          await tx.assessment.findMany({
+            where: { clientId: imp.clientId, typeKey: imp.typeKey, status: "confirmed" },
+            select: { administeredOn: true },
+          })
+        ).map((a) => toDay(a.administeredOn))
+      : [];
+    return { import: imp, proposal, recorded };
   });
 }
 
@@ -194,13 +205,16 @@ export async function confirmAssessmentImport(
   requirePermission(ctx, "assessment:confirm");
   if (!ctx.userId) throw new HttpError(403, "Sign in to confirm an assessment");
   const userId = ctx.userId;
-  const body = ConfirmImportSchema.parse(input);
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "AssessmentImport", importId);
     const imp = await tx.assessmentImport.findUnique({ where: { id: importId } });
     if (!imp) throw new HttpError(404, "Not found");
     if (imp.status !== "pending") throw new HttpError(409, "This import was already reviewed");
     await assertClientActive(tx, imp.clientId);
+    // An ABLLS-R skills grid is confirmed item by item, per administration.
+    if ((imp.parsed as unknown as Proposal).grid)
+      return confirmGridImport(tx, ctx, imp, input, asOf, catalog);
+    const body = ConfirmImportSchema.parse(input);
     if (imp.phiDetected && !body.stripPhi)
       throw new HttpError(
         422,

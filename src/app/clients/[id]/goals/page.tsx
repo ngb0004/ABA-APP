@@ -156,6 +156,9 @@ export default async function GoalsPage({ params }: { params: Promise<{ id: stri
                       {s.template
                         ? ` · suggests ${s.template.domainName} tier ${s.template.tier}`
                         : " · no template yet"}
+                      {s.alsoFits.length > 0 && (
+                        <span data-testid="area-also-fits"> · also fits {s.alsoFits.join(", ")}</span>
+                      )}
                     </div>
                   </div>
                   {s.template && can(role, "goal:write") && (

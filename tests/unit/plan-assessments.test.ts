@@ -819,13 +819,15 @@ describe("goal suggestions from ABLLS-R and AFLS areas", () => {
     expect(afl).toEqual(["health", "safety", "toileting"]);
   });
 
-  it("maps areas to goal bank domains from the catalog, or none (no template yet)", () => {
+  it("maps areas to goal bank domains from seed/goal_mapping.yaml, best fit first", () => {
     const by = (k: string) => s.find((x) => x.areaKey === k)!;
     expect(by("intraverbals").goalBankDomain).toBe(4);
     expect(by("safety").goalBankDomain).toBe(13);
     expect(by("toileting").goalBankDomain).toBe(11);
-    expect(by("health").goalBankDomain).toBeNull();
-    expect(by("cooperation").goalBankDomain).toBeNull();
+    // An AFLS area without its own entry uses its module's domains.
+    expect(by("health").goalBankDomains).toEqual([12]);
+    expect(by("cooperation").goalBankDomains).toEqual([10, 15]);
+    expect(by("cooperation").goalBankDomain).toBe(10);
   });
 
   it("picks the tier by share of possible points", () => {

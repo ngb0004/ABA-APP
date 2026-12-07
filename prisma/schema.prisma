@@ -488,6 +488,8 @@ model Assessment {
   source         String    @default("manual")
   /// The import it came from (stage 2: report imports).
   importId       String?   @db.Uuid
+  /// Which administration of the import this is (an ABLLS-R grid can hold several); 0 otherwise.
+  importPart     Int       @default(0)
   /// draft | confirmed. Confirmed by a BCBA (reviewer and time recorded); confirmed rows are locked.
   status         String    @default("draft")
   reviewerId     String?   @db.Uuid
@@ -501,11 +503,13 @@ model Assessment {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  client     Client            @relation(fields: [clientId], references: [id])
-  fromImport AssessmentImport? @relation(fields: [importId], references: [id])
+  client     Client                @relation(fields: [clientId], references: [id])
+  fromImport AssessmentImport?     @relation(fields: [importId], references: [id])
   scores     AssessmentScore[]
+  itemScores AssessmentItemScore[]
 
-  // A partial unique index on importId (one assessment per import) is in the SQL migration.
+  // A partial unique index on (importId, importPart) (one assessment per administration of an
+  // import) is in the SQL migration.
   @@unique([clientId, seriesKey, seriesNumber])
   @@index([clientId, administeredOn])
   @@map("assessment")
@@ -564,6 +568,27 @@ model AssessmentScore {
 
   @@unique([assessmentId, scaleKey])
   @@map("assessment_score")
+}
+
+/// An ABLLS-R item score from a confirmed grid import: the item code ("C57"), its section letter
+/// and number, the whole-number score, and the item's highest score. Never item wording (rule 9).
+/// Section totals are computed from these in code (src/lib/ablls/totals.ts).
+model AssessmentItemScore {
+  id           String @id @default(uuid()) @db.Uuid
+  orgId        String @map("org_id") @db.Uuid
+  assessmentId String @db.Uuid
+  itemCode     String
+  section      String
+  itemNumber   Int
+  value        Int
+  possible     Int
+  /// Where it was read: {importId, format, location, confidence, proposed, edited, reviewedBy}.
+  provenance   Json?
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id])
+
+  @@unique([assessmentId, itemCode])
+  @@map("assessment_item_score")
 }
 
 // ---------------------------------------------------------------- payors

@@ -10,6 +10,9 @@ import { addDays, addMonths, diffDays, weekday, type Day } from "../../src/lib/d
 import type { IntakeAnswers } from "../../src/lib/intake/schema";
 import type { BenefitsCheckMethod, PlanFunding, YesNoUnknown } from "../../src/lib/payors/benefits";
 import type { PlanType } from "../../src/lib/payors/types";
+import { loadAbllsLayout } from "../../src/lib/ablls/layout";
+import { sectionTotals } from "../../src/lib/ablls/totals";
+import { BRAVO_ABLLS_BY, BRAVO_ABLLS_DATES, bravoAbllsScores } from "./ablls-sample";
 
 // ---------------------------------------------------------------- helpers
 
@@ -82,6 +85,8 @@ export type SynAssessment = {
   administeredBy: string;
   status: "draft" | "confirmed";
   scores: { scaleKey: string; value: number; possible?: number }[];
+  /** ABLLS-R item scores (as from a grid import); the scores above are their section totals. */
+  items?: { code: string; value: number }[];
 };
 export type SynGoal = {
   id: string;
@@ -349,6 +354,14 @@ const sc = (pairs: Record<string, number>) =>
 /** Skill areas as [score, possible]. Possible points are fictional, entered as a BCBA would. */
 const areas = (pairs: Record<string, [number, number]>) =>
   Object.entries(pairs).map(([scaleKey, [value, possible]]) => ({ scaleKey, value, possible }));
+/** ABLLS-R item scores and the section totals computed from them (as a grid import stores them). */
+function abllsItems(items: { code: string; value: number }[]) {
+  const t = sectionTotals(loadAbllsLayout(), items);
+  return {
+    items,
+    scores: t.sections.map((s) => ({ scaleKey: s.area, value: s.value, possible: s.possible })),
+  };
+}
 
 // ---------------------------------------------------------------- dataset
 
@@ -364,7 +377,8 @@ export const DEMO_PASSWORD = "synthetic-demo-only";
  * 6: an inactive (discontinued) client, Golf Testchild.
  * 7: the assessmentDueDays practice setting (30) replaces reassessmentLeadDays (45).
  * 8: care teams (client assignments) and a synthetic BCaBA.
- * 9: plans and admins: the BCBAs are admins, and a third practice on the Solo plan.
+ * 9: plans and admins: the BCBAs are admins, and a third practice on the Solo plan; Bravo's
+ *    ABLLS-R administration item by item; session imports.
  */
 export const SEED_VERSION = 9;
 
@@ -978,6 +992,16 @@ export function buildDataset(asOf: Day): SynDataset {
       },
     ],
     assessments: [
+      {
+        // Item by item from the skills grid. The sample grid files (fixtures/assessments/
+        // ablls_r_grid.*) hold this administration and a later one.
+        id: sid("c2:as:ablls"),
+        typeKey: "ablls_r",
+        administeredOn: BRAVO_ABLLS_DATES[0],
+        administeredBy: BRAVO_ABLLS_BY,
+        status: "confirmed",
+        ...abllsItems(bravoAbllsScores(loadAbllsLayout()).map((s) => ({ code: s.code, value: s.scores[0] }))),
+      },
       {
         // Still a draft: the BCBA is reviewing it before confirming.
         id: sid("c2:as:afls"),

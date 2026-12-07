@@ -152,7 +152,11 @@ export async function pdfLines(data: Buffer): Promise<Line[]> {
 
 // ---------------------------------------------------------------- images (local OCR)
 
-type OcrWord = { text: string; confidence: number; bbox: { x0: number; y0: number; x1: number; y1: number } };
+export type OcrWord = {
+  text: string;
+  confidence: number;
+  bbox: { x0: number; y0: number; x1: number; y1: number };
+};
 
 /** One OCR line's words as cells: a gap wider than about one and a half word heights starts a new cell. */
 export function ocrLineCells(words: OcrWord[], where: string): Cell[] {
@@ -183,14 +187,35 @@ export function ocrLangPath(): string {
 let ocrQueue: Promise<unknown> = Promise.resolve();
 const OCR_TIMEOUT_MS = 90_000;
 
-export async function imageLines(data: Buffer): Promise<Line[]> {
-  // One OCR job at a time: each runs a worker thread with its own copy of the model.
+/** One OCR line: its words with their boxes and confidence. */
+export type OcrLine = OcrWord[];
+
+/**
+ * Local OCR of an image into lines of words. One OCR job at a time: each runs a worker thread
+ * with its own copy of the model. Refuses an image with no text.
+ */
+export async function ocrWords(data: Buffer): Promise<OcrLine[]> {
   const run = ocrQueue.then(() => ocr(data));
   ocrQueue = run.catch(() => undefined);
   return run;
 }
 
-async function ocr(data: Buffer): Promise<Line[]> {
+export async function imageLines(data: Buffer): Promise<Line[]> {
+  return ocrLinesToLines(await ocrWords(data));
+}
+
+/** OCR lines as located lines of cells ("OCR line 9"). */
+export function ocrLinesToLines(ocrLines: OcrLine[]): Line[] {
+  const lines: Line[] = [];
+  ocrLines.forEach((words, i) => {
+    const where = `OCR line ${i + 1}`;
+    const cells = ocrLineCells(words, where);
+    if (cells.length) lines.push({ where, cells, group: "image" });
+  });
+  return cap(lines);
+}
+
+async function ocr(data: Buffer): Promise<OcrLine[]> {
   const langPath = ocrLangPath();
   if (!existsSync(path.join(langPath, "eng.traineddata.gz")))
     throw new HttpError(503, "Reading images is not available on this server (OCR language data missing)");
@@ -210,22 +235,22 @@ async function ocr(data: Buffer): Promise<Line[]> {
       );
     });
     const result = await Promise.race([worker.recognize(data, {}, { blocks: true, text: false }), timeout]);
-    const lines: Line[] = [];
-    let n = 0;
+    // Every OCR line is kept (an empty one too), so "OCR line n" counts as before.
+    const lines: OcrLine[] = [];
     for (const block of result.data.blocks ?? [])
       for (const para of block.paragraphs)
-        for (const line of para.lines) {
-          n += 1;
-          const where = `OCR line ${n}`;
-          const cells = ocrLineCells(line.words, where);
-          if (cells.length) lines.push({ where, cells, group: "image" });
-        }
-    if (!lines.length)
+        for (const line of para.lines)
+          lines.push(
+            line.words
+              .filter((w) => w.text.trim())
+              .map((w) => ({ text: w.text, confidence: w.confidence, bbox: w.bbox })),
+          );
+    if (!lines.some((l) => l.length))
       throw new HttpError(
         422,
         "No text found in this image. Try a clearer image, or enter the scores by hand.",
       );
-    return cap(lines);
+    return lines.slice(0, MAX_LINES);
   } catch (e) {
     if (e instanceof HttpError) throw e;
     throw new HttpError(400, "This image could not be read");

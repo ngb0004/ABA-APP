@@ -14,6 +14,7 @@
  */
 import type { Day } from "../../dates";
 import { addDays } from "../../dates";
+import type { AbllsGridProposal } from "../../ablls/grid-parse";
 import {
   KIND_LABELS,
   normalizeLabel,
@@ -61,7 +62,12 @@ export type ImportFlag = {
     | "bounded_value"
     | "several_dates"
     | "date_in_future"
-    | "type_mismatch";
+    | "type_mismatch"
+    // ABLLS-R skills grids (src/lib/ablls/grid-parse.ts)
+    | "grid_flagged_cells"
+    | "grid_columns_unclear"
+    | "grid_colors_without_key"
+    | "grid_unknown_codes";
   severity: "warn" | "info";
   /** Plain sentence for the BCBA. Built from catalog names and numbers only. */
   message: string;
@@ -74,6 +80,11 @@ export type Proposal = {
   typeKey: string;
   module: string | null;
   scores: ProposedScore[];
+  /**
+   * An ABLLS-R skills grid read item by item (per administration), instead of area scores. The
+   * area scores are computed from the items when the BCBA confirms.
+   */
+  grid?: AbllsGridProposal;
   administeredOn: { value: Day; location: string } | null;
   form: { key: string; location: string } | null;
   respondent: { key: string; location: string } | null;
@@ -262,7 +273,7 @@ const lower = (c: Confidence): Confidence => (c === "high" ? "medium" : "low");
 
 // ---------------------------------------------------------------- header fields
 
-const DATE_LABEL =
+export const DATE_LABEL =
   /^(?:date administered|administration date|date of administration|administered on|date administered on|test date|date tested|testing date|date of testing|assessment date|date of assessment|evaluation date|date of evaluation|rating date|date rated|date completed|completed on|date of report|interview date|date of interview)$/;
 const FORM_LABEL = /^(?:form|form type|form used|version|rating form)$/;
 const RESPONDENT_LABEL =

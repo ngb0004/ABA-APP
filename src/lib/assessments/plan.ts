@@ -7,6 +7,7 @@
  * facts carry no digits of their own (assessment names such as "Vineland-3" are tokens too), so
  * the model has nothing numeric to copy. Rule 9: only names of assessments, forms, and scales.
  */
+import { percentOfMax } from "../ablls/totals";
 import { addMonths, toDay, type Day } from "../dates";
 import type { SourcedValue } from "../firewall";
 import type { Rule } from "../payors/types";
@@ -335,7 +336,7 @@ export function assessmentValues(
         source: src(`scores.${s.key}.value`),
         facts: facts.get(s.key) ?? [],
       });
-      if (possible)
+      if (possible) {
         out.push({
           key: `${key}.possible`,
           label: `Possible points for ${name} ${scaleName}`,
@@ -343,6 +344,21 @@ export function assessmentValues(
           display: fmt(s.possible!),
           source: src(`scores.${s.key}.possible`),
         });
+        // Computed from the two stored values (src/lib/ablls/totals.ts percentOfMax), never by the AI.
+        if (s.possible! > 0 && s.value >= 0 && s.value <= s.possible!) {
+          const pct = percentOfMax(s.value, s.possible!);
+          out.push({
+            key: `${key}.percent`,
+            label: `${name} ${scaleName}, percent of the possible points scored (whole percent)${UNIT_NOTE}`,
+            value: pct,
+            display: `${pct}%`,
+            source: src(
+              `scores.${s.key}.value`,
+              ", percent computed from the stored score and possible points",
+            ),
+          });
+        }
+      }
     }
     // A skills assessment's total is the sum of its scored areas, computed from the stored scores.
     const total = t?.summaryTotal ? skillsTotal(a.scores) : null;
@@ -442,7 +458,14 @@ export type AiAssessment = {
   form?: string;
   module?: string;
   respondent?: string;
-  scores: { scale: string; kind: string; token: string; possible?: string; partOf?: string }[];
+  scores: {
+    scale: string;
+    kind: string;
+    token: string;
+    possible?: string;
+    percent?: string;
+    partOf?: string;
+  }[];
   total?: { token: string; possible: string };
 };
 
@@ -463,6 +486,7 @@ export function assessmentsForModel(used: UsedAssessment[], values: SourcedValue
         kind: s.kind === "score_of_possible" ? "points scored" : KIND_LABELS[s.kind],
         token: tok(`${base}.${s.key}`),
         ...(has.has(`${base}.${s.key}.possible`) ? { possible: tok(`${base}.${s.key}.possible`) } : {}),
+        ...(has.has(`${base}.${s.key}.percent`) ? { percent: tok(`${base}.${s.key}.percent`) } : {}),
         ...(s.parent && safe(names.get(s.parent) ?? null) ? { partOf: names.get(s.parent)! } : {}),
       })),
       ...(has.has(`${base}.total`)

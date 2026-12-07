@@ -66,8 +66,6 @@ const ScaleSchema = z
     max: z.number().finite().optional(),
     parent: Key.optional(),
     aliases: Aliases,
-    /** Goal bank domain number whose templates fit this area (goal suggestions). */
-    goal_domain: z.number().int().min(1).max(99).optional(),
     /**
      * What a higher score means: better skills, or more concern (symptoms, stress, problem
      * behavior). A sub-scale without one takes its parent's. Unset: no direction is claimed.
@@ -123,7 +121,7 @@ export type CatalogType = {
   summaryTotal: boolean;
   customScales: boolean;
   groupByForm: boolean;
-  /** Low-scoring areas suggest goals (goal_domain on each area). */
+  /** Low-scoring areas suggest goals (seed/goal_mapping.yaml says which domains each fits). */
   suggestGoals: boolean;
 };
 export type Catalog = { version: number; types: CatalogType[] };

@@ -432,3 +432,64 @@ test("assessments: empty states on the list and in a plan", async ({ page }) => 
     `/clients/${c}/assessments`,
   );
 });
+
+test("assessments: import an ABLLS-R skills grid (fictional CSV sample), check each section, and confirm", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await login(page, "bcba@sample-practice.test");
+  const c2 = await openClient(page, "Bravo Testchild");
+  await page.goto(`/clients/${c2}/assessments`);
+  const ablls = page
+    .getByTestId("assessment-group")
+    .filter({ has: page.getByRole("heading", { name: /^ABLLS-R/ }) });
+  // The seed holds Bravo's first administration, item by item: the grid is drawn from it.
+  await expect(ablls.getByTestId("ablls-grid")).toContainText("1 administration with item scores");
+
+  await loadSample(page, "ABLLS-R", "ablls_r_grid.csv");
+  await expect(page.getByTestId("grid-summary")).toBeVisible();
+  const admins = page.getByTestId("grid-admin");
+  await expect(admins).toHaveCount(2);
+  // The first administration is already recorded, so it starts unticked.
+  const first = admins.nth(0);
+  await expect(first.getByTestId("grid-admin-recorded")).toBeVisible();
+  await expect(first.getByTestId("grid-admin-include")).not.toBeChecked();
+
+  const second = admins.nth(1);
+  await expect(page.locator("#grid-2-date")).toHaveValue("2026-10-19");
+  await expect(page.locator("#grid-2-A1")).toHaveValue("2");
+  const confirm = page.getByTestId("confirm-assessment-import");
+  await expect(confirm).toBeDisabled();
+  await expect(page.getByTestId("import-blockers")).toContainText("to check (administration 2)");
+
+  // An out-of-range score blocks at once (sections open to show their items).
+  await second.locator("[data-testid=grid-section][data-section=A] summary").click();
+  await page.locator("#grid-2-A1").fill("3");
+  await expect(page.getByTestId("import-blockers")).toContainText("1 score out of range in administration 2");
+  await page.locator("#grid-2-A1").fill("2");
+
+  // Each scored section is checked against the file, one by one (no "check all").
+  const sections = second.getByTestId("grid-section");
+  const n = await sections.count();
+  for (let i = 0; i < n; i++) {
+    const s = sections.nth(i);
+    const box = s.getByTestId("grid-section-checked");
+    if (await box.isDisabled()) continue;
+    if (!(await s.evaluate((d) => (d as HTMLDetailsElement).open))) await s.locator("summary").click();
+    await box.check();
+  }
+  await page.locator("#grid-2-by").fill("AS");
+  // The fictional sample has a name and birth date in its header: confirm none is imported.
+  await page.getByTestId("import-strip-phi").check();
+  await expect(page.getByTestId("import-blockers")).toHaveCount(0);
+  await expect(second.getByTestId("grid-admin-total")).toContainText("across 15 scored sections");
+
+  await confirm.click();
+  await expect(page).toHaveURL(new RegExp(`/clients/${c2}/assessments$`));
+  await expect(ablls.getByTestId("assessment-row")).toHaveCount(2);
+  await expect(ablls).toContainText("2026-10-19");
+  const grid = ablls.getByTestId("ablls-grid");
+  await expect(grid).toContainText("2 administrations with item scores");
+  await expect(grid.locator("svg rect[data-admin='2']").first()).toBeAttached();
+  await expect(page.getByTestId("pending-imports")).toHaveCount(0);
+});

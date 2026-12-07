@@ -155,6 +155,8 @@ export type RecordData = {
     status: string;
     notes: string | null;
     scores: { scaleKey: string; scaleName: string | null; value: number; possible: number | null }[];
+    /** ABLLS-R item scores from a grid import (item codes and numbers only). */
+    itemScores?: { itemCode: string; value: number; possible: number }[];
   }[];
   plans: {
     type: string;
@@ -430,7 +432,11 @@ export function recordHtml(d: RecordData): string {
           s.possible === null ? "" : String(s.possible),
         ]),
         "No scores.",
-      )}`,
+      )}${
+        a.itemScores?.length
+          ? `<p class="muted">Item scores (score of highest): ${esc(a.itemScores.map((i) => `${i.itemCode} ${i.value}/${i.possible}`).join(", "))}</p>`
+          : ""
+      }`,
     );
   for (const a of c.administrations)
     parts.push(`<h3>VB-MAPP administration ${a.adminNumber}${a.testDate ? `: ${esc(day(a.testDate))}` : ""}</h3>
