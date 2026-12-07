@@ -1,105 +1,109 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:09.449
+00:00:00.000 --> 00:00:09.453
 Signing in and finding your way around. Sign in with your password and authenticator code, read the caseload, and find each part of the app.
 
 2
-00:00:10.157 --> 00:00:16.681
+00:00:10.211 --> 00:00:16.738
 Yoma keeps each client's plans, goals and reauthorizations in one place. First, sign in.
 
 3
-00:00:16.683 --> 00:00:21.362
+00:00:16.742 --> 00:00:21.539
 Type the email address your practice used to invite you.
 
 4
-00:00:21.364 --> 00:00:28.917
+00:00:21.542 --> 00:00:29.155
 Then type your password. It shows as dots, so no one can read it over your shoulder.
 
 5
-00:00:28.920 --> 00:00:34.239
+00:00:29.158 --> 00:00:34.480
 Next, open the authenticator app on your phone and type the 6-digit code it shows.
 
 6
-00:00:34.245 --> 00:00:41.109
+00:00:34.483 --> 00:00:41.539
 This second step keeps client information safe, even if someone learns your password.
 
 7
-00:00:41.112 --> 00:00:46.781
+00:00:41.547 --> 00:00:47.237
 This is your caseload. It's the first page you see each time you sign in.
 
 8
-00:00:46.783 --> 00:00:53.762
+00:00:47.240 --> 00:00:54.194
 These boxes count your active clients, the deadlines coming up, and the alerts waiting for you.
 
 9
-00:00:53.764 --> 00:01:00.855
+00:00:54.197 --> 00:01:01.341
 This list shows every deadline in the next 60 days, like reauthorizations, soonest first.
 
 10
-00:01:00.856 --> 00:01:07.838
+00:01:01.343 --> 00:01:08.342
 Alerts point out problems early, like an authorization about to end, so you can act in time.
 
 11
-00:01:07.839 --> 00:01:12.716
+00:01:08.344 --> 00:01:13.232
 The menu on the left takes you to each part of the app.
 
 12
-00:01:12.719 --> 00:01:19.828
+00:01:13.235 --> 00:01:20.333
 Clients holds each child's record: intake, assessments, goals, plans and sessions.
 
 13
-00:01:19.831 --> 00:01:26.757
+00:01:20.337 --> 00:01:27.388
 Payor rules shows what each insurance company asks for, and where each rule comes from.
 
 14
-00:01:26.760 --> 00:01:33.086
+00:01:27.391 --> 00:01:33.722
 The audit log records who did what, and when. Only BCBAs see it.
 
 15
-00:01:33.089 --> 00:01:41.281
+00:01:33.725 --> 00:01:41.943
 Settings, also for BCBAs, is where you add your team and choose which clients each person sees.
 
 16
-00:01:41.283 --> 00:01:45.103
+00:01:41.946 --> 00:01:45.767
 Help has a short video like this one for every part of the app.
 
 17
-00:01:45.105 --> 00:01:48.144
+00:01:45.770 --> 00:01:48.810
 Let's open a client. Click Clients in the menu.
 
 18
-00:01:48.146 --> 00:01:52.936
+00:01:48.813 --> 00:01:53.603
 Every client in your practice is listed here. Click a name to open that client.
 
 19
-00:01:52.938 --> 00:01:59.302
+00:01:53.610 --> 00:02:00.202
 This is the client's page. It shows their insurance, authorization and alerts.
 
 20
-00:01:59.303 --> 00:02:07.497
+00:02:00.206 --> 00:02:08.426
 The tabs along the top open each part of the record: intake, assessments, goals, plans and more.
 
 21
-00:02:07.498 --> 00:02:12.876
+00:02:08.430 --> 00:02:13.837
 On most pages, Watch how opens the video for that page.
 
 22
-00:02:12.878 --> 00:02:19.190
+00:02:13.839 --> 00:02:18.580
 Your name and role show here. What you can see and change depends on your role.
 
 23
-00:02:19.193 --> 00:02:25.902
-This version holds fictional clients only. Never type in real client information.
+00:02:18.583 --> 00:02:25.563
+Click your name to open your own preferences, such as whether Yoma celebrates an approval.
 
 24
-00:02:25.904 --> 00:02:33.787
-When you're done, click Sign out. If you step away, Yoma warns you, then signs you out.
+00:02:25.566 --> 00:02:32.295
+This version holds fictional clients only. Never type in real client information.
 
 25
-00:02:33.789 --> 00:02:36.672
-You're signed out, and back at the sign-in page.
+00:02:32.298 --> 00:02:40.225
+When you're done, click Sign out. If you step away, Yoma warns you, then signs you out.
 
 26
-00:02:36.680 --> 00:02:44.801
+00:02:40.228 --> 00:02:43.112
+You're signed out, and back at the sign-in page.
+
+27
+00:02:43.120 --> 00:02:51.242
 That's it. You can sign in, read your caseload, and find every part of the app. Find every how-to video under Help in the menu.

@@ -68,77 +68,96 @@ export default defineTour({
     await t.caption("Payor rules lists what each insurance company asks for in an authorization request.");
     await t.point(page.getByTestId("payor-intro"), { holdMs: 300 });
     await t.caption(
-      "Each rule shows where it came from: usually the payor's own document, sometimes a weaker source such as a practice checklist.",
+      "Every rule shows where it came from. Usually that's the payor's own document, sometimes a weaker source.",
     );
-    await t.point(page.locator(".badge.unverified").first(), { holdMs: 300 });
-    await t.caption("Unverified means no one has checked the rule against the latest document yet.");
-    await t.caption("An unverified rule only ever warns you. It never stops you from finishing your work.");
+    await showBeside(t, page.locator(".badge.unverified").first());
+    await t.caption(
+      "Unverified means no one has checked the rule against the latest document yet. It can warn you, but never block you.",
+    );
 
     await t.point(page.getByTestId("state-filter"), { holdMs: 300 });
     await t.caption(
-      "Rules are grouped by state. You see the states your practice serves, plus payors found in all states.",
+      "Rules are grouped by state. You see the states your practice serves, and national payors.",
     );
     await t.point(page.getByTestId("show-every-state"));
-    await t.caption("Click Show every state if you need a payor from somewhere else.");
+    await t.caption("Need a payor from somewhere else? Click Show every state.");
 
     await t.caption("Not sure what a label means? Open this box for a plain explanation.", { wait: false });
     await t.click(page.getByTestId("payor-legend").locator("summary"));
     await t.caption(
-      "It also explains how strong each kind of source is, from an official document down to a checklist.",
+      "It also explains how much to trust each kind of source, from an official document down to a checklist.",
     );
     await t.click(page.getByTestId("payor-legend").locator("summary"));
 
+    await show(t, page.getByRole("heading", { name: "Sources being watched" }));
+    await t.caption(
+      "This list shows the payor documents Yoma watches, and when each was last checked. If one changes, its rules are flagged.",
+    );
+
     const georgia = page.locator('section[data-state-group="GA"] h2');
     await show(t, georgia);
-    await t.caption(
-      "Each insurer is listed under its state, with its plan type, such as Medicaid or Commercial.",
-    );
     const amerigroup = page.locator('details[data-payor="amerigroup"] > summary');
-    await t.caption("Click an insurer to see its rules.", { wait: false });
+    await t.caption(
+      "Each insurer is listed under its state, with its plan type, such as Medicaid. Click one to see its rules.",
+      { wait: false },
+    );
+    await t.pause(3500);
     await t.click(amerigroup);
     const firstRule = page.locator('details[data-payor="amerigroup"] tr[data-rule]').first();
     await show(t, firstRule.locator("td").first());
-    await t.caption("Each row is one rule: what the payor asks for, and the details of the request.");
+    await t.caption("Each row is one rule: what the payor asks for, and the details.");
     await t.point(firstRule.locator("td").nth(2).locator(".badge").first());
-    await t.caption("Next to it is the document and section it came from, and whether it has been verified.");
+    await t.caption("Next to it is the document and section it came from, and whether it's been verified.");
+    const quote = firstRule.getByTestId("rule-quote").locator("summary");
+    if (await quote.count()) {
+      await t.caption("Open The sentence this rule came from to read the payor's own words.", {
+        wait: false,
+      });
+      await t.click(quote);
+      await t.pause(2500);
+    }
     const menu = firstRule.getByRole("button", { name: /^Actions for/ });
-    await t.caption("If a rule doesn't match a letter or a denial you received, open this menu.", {
+    await t.caption("If a rule doesn't match a letter or a denial you got, open this menu.", {
       wait: false,
     });
     await t.click(menu);
     await t.point(page.getByRole("menuitem", { name: "Report a problem" }));
-    await t.caption("Choose Report a problem, and Yoma's reviewers will check the rule again.");
+    await t.caption("Choose Report a problem, and Yoma's reviewers will check that rule again.");
     await page.keyboard.press("Escape");
     await t.pause(600);
 
-    await t.caption("Now let's see what these rules mean for one client. Open Clients.", { wait: false });
+    await t.caption(
+      "Now let's see what these rules mean for one client. Open Clients, then Charlie Testchild.",
+      {
+        wait: false,
+      },
+    );
     const nav = page.getByRole("complementary", { name: "Main menu" });
     await t.click(nav.getByRole("link", { name: "Clients" }));
     const charlie = page.getByRole("link", { name: "Charlie Testchild" });
-    await t.point(charlie, { holdMs: 300 });
-    await t.caption("Click the client's name. Here we open Charlie Testchild.", { wait: false });
-    await t.pause(1800);
     await t.click(charlie);
     await page.getByRole("heading", { level: 1 }).waitFor();
-    await t.point(page.getByRole("heading", { level: 1 }));
-    await t.caption("This is Charlie's page. Scroll down to the Payor rules box.");
+    await t.point(page.getByRole("heading", { level: 1 }), { holdMs: 3000 });
 
     const rulesBox = page.getByTestId("client-payor-rules");
     await show(t, rulesBox.locator(":scope > summary"));
-    await t.caption("The Payor rules box counts the results for this client.");
+    await t.caption("On the client's page, the Payor rules box counts the results for this client.");
     await showBeside(t, rulesBox.locator(":scope > summary .badge").first());
-    await t.caption("These rules are all unverified, so every result shows as warn instead of pass or fail.");
-    await t.caption("Click the box to open the list and see each result.", { wait: false });
+    await t.caption(
+      "These rules are all unverified, so every result shows as warn, not pass or fail. Click the box to see each one.",
+      { wait: false },
+    );
+    await t.pause(5000);
     await t.click(rulesBox.locator(":scope > summary"));
     await t.pause(1200);
     const failRow = rulesBox.locator("tbody tr").filter({ hasText: "would fail" }).first();
     await showBeside(t, failRow.locator("td").first());
     await t.caption(
-      "Under warn it says whether the client would pass or fail if the rule were confirmed. This one would fail.",
+      "Each warning says whether the client would pass or fail once the rule is confirmed. This one would fail.",
     );
     await showBeside(t, failRow.getByText("(secondary source)").filter({ visible: true }).first());
     await t.caption(
-      "Each result names its source. This rule comes from a practice checklist, a secondary source, so it only warns.",
+      "This rule comes from a practice checklist, a secondary source. That's why it only warns.",
     );
     await t.click(rulesBox.locator(":scope > summary"));
 
@@ -165,15 +184,14 @@ export default defineTour({
       "Due dates are set 30 days before the authorization ends, so there's time to finish before you submit.",
     );
     await outline(t, due);
-    await t.caption("Here, a measure is overdue. Yoma also shows this as an alert on the client's page.");
-    await outline(t, due);
-    await t.caption("A BCBA can change how many days ahead things are due in Settings.");
+    await t.caption("Here, a measure is overdue. It also shows as an alert on the client's page.");
+    await t.caption("An admin can change the lead time in Settings. On the Solo plan, that's you.");
     await due.evaluate((el) => ((el as HTMLElement).style.zoom = ""));
 
     const secondary = page.getByTestId("requirements-insurance").nth(1);
     await show(t, secondary.getByTestId("benefits-history"));
     await t.caption(
-      "The secondary insurer has no benefits check yet. A benefits check is your call or portal visit to the payor.",
+      "The secondary insurer has no benefits check yet. That's your call or portal visit to confirm coverage.",
     );
     await t.caption("You record benefits checks on the client's Records page.", { wait: false });
     await t.click(page.locator("main").getByRole("link", { name: "Records" }).first());
@@ -185,7 +203,7 @@ export default defineTour({
     await t.click(ins.getByRole("menuitem", { name: "Record benefits check" }));
     const form = page.getByTestId("benefits-check-form");
     await form.waitFor();
-    await t.caption("Fill in what the payor told you. The date is filled in for you.", { wait: false });
+    await t.caption("Fill in what the payor told you. Today's date is already filled in.", { wait: false });
     const pick = async (label: string, option: string) => {
       const field = form.getByLabel(label, { exact: true });
       await t.point(field, { holdMs: 200 });
@@ -193,7 +211,7 @@ export default defineTour({
       await t.pause(900);
     };
     await pick("How", "Payor portal");
-    await t.caption("Add the call or portal reference number, so you can prove the check later.", {
+    await t.caption("Add the reference number from the call or portal, so you can prove the check later.", {
       wait: false,
     });
     await t.typeSlow(form.getByLabel("Reference number", { exact: true }), "SYN-REF-C3-0002");
@@ -213,12 +231,12 @@ export default defineTour({
       "The check is saved and dated, so anyone on the team can see when benefits were last confirmed.",
     );
 
-    await t.caption("Back on Payor requirements, the new check is listed for that insurer.", { wait: false });
+    await t.caption("It's also listed for that insurer on Payor requirements.", { wait: false });
     await t.click(page.getByTestId("requirements-link-records"));
     await page.getByRole("heading", { name: "Payor requirements" }).waitFor();
     await show(t, page.getByTestId("requirements-insurance").nth(1).getByTestId("benefits-history"));
     await t.caption(
-      "Check this page before each authorization request, so nothing the payor asks for is missed.",
+      "Look over this page before each authorization request, so nothing the payor asks for is missed.",
     );
 
     const recap =

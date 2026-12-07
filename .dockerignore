@@ -10,3 +10,4 @@ playwright-report
 .next-tour
 .next-dbg
 tutorials/.run
+.cache

@@ -1,145 +1,157 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:09.369
+00:00:00.000 --> 00:00:09.084
 Session records and right-of-access export. See delivered sessions and units, and give a family a copy of their child's record when asked.
 
 2
-00:00:10.072 --> 00:00:15.027
-Open the client whose records you want to see.
+00:00:09.801 --> 00:00:16.197
+Open the client, here Bravo Testchild, then click Records.
 
 3
-00:00:15.027 --> 00:00:18.828
-Then click Records.
-
-4
-00:00:18.828 --> 00:00:26.927
+00:00:16.203 --> 00:00:26.416
 Records holds the facts behind every plan: insurance, diagnoses, authorizations and sessions.
 
+4
+00:00:26.432 --> 00:00:31.561
+Sessions show one month at a time. This line adds up the month's sessions and units.
+
 5
-00:00:26.927 --> 00:00:34.835
-Each authorization lists the units the payor approved for each service code.
+00:00:31.565 --> 00:00:38.622
+A unit is 15 minutes. These totals feed the utilization on the client's page.
 
 6
-00:00:34.835 --> 00:00:40.677
-Sessions are shown one month at a time, starting with the newest month.
+00:00:38.628 --> 00:00:43.191
+To see an earlier month, use the back arrow, or pick a month from this list.
 
 7
-00:00:40.677 --> 00:00:45.723
-This line adds up the month: how many sessions, and the units for each service code.
+00:00:43.197 --> 00:00:47.864
+To record a session by hand, click Add a session.
 
 8
-00:00:45.723 --> 00:00:50.227
-A unit is 15 minutes. These totals feed the utilization on the client page.
+00:00:47.870 --> 00:00:51.738
+Choose the service code, the date, the start time and the units.
 
 9
-00:00:50.227 --> 00:00:56.786
-To look at an earlier month, click the back arrow.
+00:00:51.741 --> 00:00:57.295
+Staff go in as a short code, never a name. Then click Add session.
 
 10
-00:00:56.786 --> 00:01:04.467
-The list and totals change to that month. You can also pick any month from this list. Each month shows how many sessions it has.
+00:00:57.297 --> 00:01:02.157
+It says Saved, and the form clears, keeping the date, ready for the next session.
 
 11
-00:01:04.467 --> 00:01:09.808
-Each row is one session: the date, service code, start time, units, staff code and where.
+00:01:02.160 --> 00:01:07.767
+Because the form clears, a second click can't record the same session twice.
 
 12
-00:01:09.808 --> 00:01:14.557
-To record a session, click Add a session.
+00:01:07.773 --> 00:01:16.041
+Does your team log sessions in another system, such as CentralReach? Then click Import sessions from a file.
 
 13
-00:01:14.557 --> 00:01:19.297
-Choose the authorization and service code, then the date, start time and units.
+00:01:16.044 --> 00:01:22.227
+Importing takes a few short steps. Nothing is saved until you've checked each one.
 
 14
-00:01:19.297 --> 00:01:22.854
-Staff go in as a short code, never a name.
+00:01:22.231 --> 00:01:29.501
+Choose the export file from the other system. Here we use a fictional sample shaped like a CentralReach export.
 
 15
-00:01:22.854 --> 00:01:27.285
-Click Add session to save it.
+00:01:29.504 --> 00:01:36.349
+Yoma guesses which system the file came from, and which column is which.
 
 16
-00:01:27.285 --> 00:01:34.269
-Click Close to put the form away.
+00:01:36.352 --> 00:01:43.965
+Every practice sets up its own report columns, so check each guess before going on.
 
 17
-00:01:34.269 --> 00:01:41.732
-The session is saved, and the list opens the month it belongs to.
+00:01:43.968 --> 00:01:50.244
+Session notes are never imported. Then click Confirm columns.
 
 18
-00:01:41.732 --> 00:01:50.696
-Goal data, the scores from each session, lives on the Goals page.
+00:01:50.246 --> 00:01:57.276
+Confirm which name in the file is this client. Rows for other clients are skipped.
 
 19
-00:01:50.696 --> 00:01:57.716
-Each goal shows a graph of its data. Open Data to add a point or see the latest ones.
+00:01:57.279 --> 00:02:04.040
+Then the staff. Give each person the code you already use, so supervision is counted right.
 
 20
-00:01:57.716 --> 00:02:05.172
-Sessions and goal data both go into the client's record, and into its export.
+00:02:04.044 --> 00:02:08.974
+Click Confirm and check rows.
 
 21
-00:02:05.172 --> 00:02:10.275
-Families have a right to a copy of their child's record. Yoma makes the copy for you.
+00:02:08.977 --> 00:02:13.369
+Now every row in the file is listed, with what will happen to it.
 
 22
-00:02:10.275 --> 00:02:18.195
-Open the client's menu, the three dots next to the name.
+00:02:13.372 --> 00:02:21.190
+A cancelled appointment isn't a session, so it's left out. So are other clients' rows.
 
 23
-00:02:18.195 --> 00:02:23.719
-Only BCBAs can do this. The copy includes everything on record, even private intake history.
+00:02:21.193 --> 00:02:28.912
+Only rows marked Ready are imported. When the list looks right, click Import.
 
 24
-00:02:23.719 --> 00:02:29.853
-First, record who asked, how they are related to the child, and the date they asked.
+00:02:28.915 --> 00:02:37.334
+The sessions are saved. Click See the sessions to check them in the month view.
 
 25
-00:02:29.853 --> 00:02:34.835
-The copy is due within 30 days of the request, so Yoma tracks the due date for you.
+00:02:37.338 --> 00:02:42.201
+Each imported session names its row in the file, so you can always trace it back.
 
 26
-00:02:34.835 --> 00:02:41.124
-Click Produce export. Yoma gathers the record into one ZIP file.
+00:02:42.204 --> 00:02:47.974
+Imported the wrong file? Go back to Import sessions.
 
 27
-00:02:41.124 --> 00:02:46.828
-It holds the record as a PDF, spreadsheets of sessions, goal data and scores, and past packets.
+00:02:47.976 --> 00:02:55.242
+Every import is listed here. Undo removes all of its sessions at once.
 
 28
-00:02:46.828 --> 00:02:56.502
-Click Download to save it. Every download is logged as a disclosure.
+00:02:55.245 --> 00:02:59.721
+The import is marked Undone, and all of its sessions are removed.
 
 29
-00:02:56.502 --> 00:03:01.986
-The request now appears under Record requests on the client page.
+00:02:59.724 --> 00:03:07.004
+Back on Records, that month no longer has any imported sessions.
 
 30
-00:03:01.986 --> 00:03:06.490
-It shows when the copy is due, and counts down until you mark it delivered.
+00:03:07.006 --> 00:03:12.296
+Families have a right to a copy of their child's record. Yoma puts it together for you.
 
 31
-00:03:06.490 --> 00:03:13.246
-Once the family has the copy, open the row's menu and choose Mark delivered.
+00:03:12.302 --> 00:03:19.994
+Open the menu next to the client's name, and choose Client record export.
 
 32
-00:03:13.246 --> 00:03:20.926
-Enter the day it was delivered and how it was sent.
+00:03:19.996 --> 00:03:26.613
+Only BCBAs can do this, because the copy includes everything, even private intake history.
 
 33
-00:03:20.926 --> 00:03:23.431
-The request is closed as delivered.
+00:03:26.615 --> 00:03:32.523
+Write down who asked, how they're related to the child, and when they asked.
 
 34
-00:03:23.431 --> 00:03:29.069
-To find a past copy, click Exports produced.
+00:03:32.526 --> 00:03:41.213
+The copy is due within 30 days, so Yoma tracks the due date. Click Produce export.
 
 35
-00:03:29.069 --> 00:03:34.112
-Each copy is listed by when it was made. Click the date to download that copy again.
+00:03:41.216 --> 00:03:47.712
+You get one zip file: the record as a PDF, plus spreadsheets of sessions, goal data and scores.
 
 36
-00:03:34.120 --> 00:03:44.111
-That's it. You can browse sessions by month, record a session, and give a family a copy of the record on time. Find every how-to video under Help in the menu.
+00:03:47.715 --> 00:03:56.081
+Click Download to save it. Every download is logged, so you can show who got a copy.
+
+37
+00:03:56.084 --> 00:04:02.463
+The request is listed under Record requests, with a countdown to its due date.
+
+38
+00:04:02.467 --> 00:04:07.948
+When the family has the copy, choose Mark delivered from this menu to close the request.
+
+39
+00:04:07.960 --> 00:04:18.306
+That's it. You can browse sessions by month, add or import sessions, and give a family a copy of the record on time. Find every how-to video under Help in the menu.

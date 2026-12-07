@@ -1,165 +1,153 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:09.118
+00:00:00.000 --> 00:00:08.864
 Payor rules and client requirements. See what each insurance plan asks for, where each rule comes from, and what a client still needs.
 
 2
-00:00:09.828 --> 00:00:16.171
+00:00:09.583 --> 00:00:16.320
 Payor rules lists what each insurance company asks for in an authorization request.
 
 3
-00:00:16.171 --> 00:00:24.937
-Each rule shows where it came from: usually the payor's own document, sometimes a weaker source such as a practice checklist.
+00:00:16.323 --> 00:00:24.850
+Every rule shows where it came from. Usually that's the payor's own document, sometimes a weaker source.
 
 4
-00:00:24.937 --> 00:00:29.574
-Unverified means no one has checked the rule against the latest document yet.
+00:00:24.855 --> 00:00:33.294
+Unverified means no one has checked the rule against the latest document yet. It can warn you, but never block you.
 
 5
-00:00:29.574 --> 00:00:35.915
-An unverified rule only ever warns you. It never stops you from finishing your work.
+00:00:33.310 --> 00:00:40.659
+Rules are grouped by state. You see the states your practice serves, and national payors.
 
 6
-00:00:35.915 --> 00:00:43.662
-Rules are grouped by state. You see the states your practice serves, plus payors found in all states.
+00:00:40.662 --> 00:00:44.085
+Need a payor from somewhere else? Click Show every state.
 
 7
-00:00:43.662 --> 00:00:47.449
-Click Show every state if you need a payor from somewhere else.
-
-8
-00:00:47.449 --> 00:00:51.470
+00:00:44.091 --> 00:00:48.511
 Not sure what a label means? Open this box for a plain explanation.
 
+8
+00:00:48.518 --> 00:00:59.421
+It also explains how much to trust each kind of source, from an official document down to a checklist.
+
 9
-00:00:51.470 --> 00:01:01.541
-It also explains how strong each kind of source is, from an official document down to a checklist.
+00:00:59.425 --> 00:01:09.336
+This list shows the payor documents Yoma watches, and when each was last checked. If one changes, its rules are flagged.
 
 10
-00:01:01.541 --> 00:01:07.008
-Each insurer is listed under its state, with its plan type, such as Medicaid or Commercial.
+00:01:09.357 --> 00:01:17.428
+Each insurer is listed under its state, with its plan type, such as Medicaid. Click one to see its rules.
 
 11
-00:01:07.008 --> 00:01:11.602
-Click an insurer to see its rules.
+00:01:17.453 --> 00:01:23.486
+Each row is one rule: what the payor asks for, and the details.
 
 12
-00:01:11.602 --> 00:01:17.853
-Each row is one rule: what the payor asks for, and the details of the request.
+00:01:23.489 --> 00:01:28.543
+Next to it is the document and section it came from, and whether it's been verified.
 
 13
-00:01:17.853 --> 00:01:23.019
-Next to it is the document and section it came from, and whether it has been verified.
+00:01:28.554 --> 00:01:33.637
+Open The sentence this rule came from to read the payor's own words.
 
 14
-00:01:23.019 --> 00:01:27.461
-If a rule doesn't match a letter or a denial you received, open this menu.
+00:01:33.641 --> 00:01:38.260
+If a rule doesn't match a letter or a denial you got, open this menu.
 
 15
-00:01:27.461 --> 00:01:32.402
-Choose Report a problem, and Yoma's reviewers will check the rule again.
+00:01:38.263 --> 00:01:43.266
+Choose Report a problem, and Yoma's reviewers will check that rule again.
 
 16
-00:01:32.402 --> 00:01:36.304
-Now let's see what these rules mean for one client. Open Clients.
+00:01:43.269 --> 00:01:53.831
+Now let's see what these rules mean for one client. Open Clients, then Charlie Testchild.
 
 17
-00:01:36.304 --> 00:01:41.936
-Click the client's name. Here we open Charlie Testchild.
+00:01:53.868 --> 00:02:00.743
+On the client's page, the Payor rules box counts the results for this client.
 
 18
-00:01:41.936 --> 00:01:47.515
-This is Charlie's page. Scroll down to the Payor rules box.
+00:02:00.746 --> 00:02:11.320
+These rules are all unverified, so every result shows as warn, not pass or fail. Click the box to see each one.
 
 19
-00:01:47.515 --> 00:01:52.897
-The Payor rules box counts the results for this client.
+00:02:11.324 --> 00:02:19.910
+Each warning says whether the client would pass or fail once the rule is confirmed. This one would fail.
 
 20
-00:01:52.897 --> 00:01:58.063
-These rules are all unverified, so every result shows as warn instead of pass or fail.
+00:02:19.917 --> 00:02:27.726
+This rule comes from a practice checklist, a secondary source. That's why it only warns.
 
 21
-00:01:58.063 --> 00:02:03.733
-Click the box to open the list and see each result.
-
-22
-00:02:03.733 --> 00:02:12.287
-Under warn it says whether the client would pass or fail if the rule were confirmed. This one would fail.
-
-23
-00:02:12.287 --> 00:02:21.248
-Each result names its source. This rule comes from a practice checklist, a secondary source, so it only warns.
-
-24
-00:02:21.248 --> 00:02:25.326
+00:02:27.729 --> 00:02:32.237
 For the full picture, click Payor requirements.
 
-25
-00:02:25.326 --> 00:02:31.548
+22
+00:02:32.255 --> 00:02:38.489
 This page lists each of the client's insurers, starting with the primary one.
 
-26
-00:02:31.548 --> 00:02:38.427
+23
+00:02:38.501 --> 00:02:45.900
 Yoma uses the plan type and state to show only the rules that apply to this client.
 
-27
-00:02:38.427 --> 00:02:46.129
+24
+00:02:45.906 --> 00:02:54.041
 Each requirement shows where it stands today: met, missing, or a manual check for you to do.
 
-28
-00:02:46.129 --> 00:02:52.618
+25
+00:02:54.044 --> 00:03:00.713
 Due dates are set 30 days before the authorization ends, so there's time to finish before you submit.
 
+26
+00:03:00.716 --> 00:03:05.615
+Here, a measure is overdue. It also shows as an alert on the client's page.
+
+27
+00:03:05.618 --> 00:03:13.037
+An admin can change the lead time in Settings. On the Solo plan, that's you.
+
+28
+00:03:13.039 --> 00:03:19.663
+The secondary insurer has no benefits check yet. That's your call or portal visit to confirm coverage.
+
 29
-00:02:52.618 --> 00:02:57.955
-Here, a measure is overdue. Yoma also shows this as an alert on the client's page.
-
-30
-00:02:57.955 --> 00:03:04.221
-A BCBA can change how many days ahead things are due in Settings.
-
-31
-00:03:04.221 --> 00:03:10.706
-The secondary insurer has no benefits check yet. A benefits check is your call or portal visit to the payor.
-
-32
-00:03:10.706 --> 00:03:14.803
+00:03:19.667 --> 00:03:24.173
 You record benefits checks on the client's Records page.
 
-33
-00:03:14.803 --> 00:03:19.704
+30
+00:03:24.178 --> 00:03:29.082
 Each insurance has a menu. Open it for the secondary insurer.
 
-34
-00:03:19.704 --> 00:03:23.485
-Fill in what the payor told you. The date is filled in for you.
+31
+00:03:29.092 --> 00:03:33.205
+Fill in what the payor told you. Today's date is already filled in.
 
-35
-00:03:23.485 --> 00:03:29.284
-Add the call or portal reference number, so you can prove the check later.
+32
+00:03:33.209 --> 00:03:38.963
+Add the reference number from the call or portal, so you can prove the check later.
 
-36
-00:03:29.284 --> 00:03:34.846
+33
+00:03:38.996 --> 00:03:44.887
 Note whether prior authorization is needed, and how the plan is funded.
 
-37
-00:03:34.846 --> 00:03:38.681
+34
+00:03:44.902 --> 00:03:48.938
 Click Save benefits check.
 
-38
-00:03:38.681 --> 00:03:44.327
+35
+00:03:48.941 --> 00:03:54.654
 The check is saved and dated, so anyone on the team can see when benefits were last confirmed.
 
-39
-00:03:44.327 --> 00:03:49.329
-Back on Payor requirements, the new check is listed for that insurer.
+36
+00:03:54.658 --> 00:03:59.791
+It's also listed for that insurer on Payor requirements.
 
-40
-00:03:49.329 --> 00:03:54.793
-Check this page before each authorization request, so nothing the payor asks for is missed.
+37
+00:03:59.793 --> 00:04:05.753
+Look over this page before each authorization request, so nothing the payor asks for is missed.
 
-41
-00:03:54.800 --> 00:04:04.545
+38
+00:04:05.760 --> 00:04:15.501
 That's it. You can look up payor rules, see what a client's insurer requires, and record a benefits check. Find every how-to video under Help in the menu.

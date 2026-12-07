@@ -61,11 +61,17 @@ async function outline(t: Tour, target: Locator | Box, ms: number) {
   );
 }
 
-/** Shows a caption and keeps an outline on `target` while it is read. */
-async function captionOutlined(t: Tour, text: string, target: Locator | Box) {
-  await t.caption(text, { wait: false });
-  await outline(t, target, readingMs(text.replace(/\s+/g, " ").trim()));
-}
+/**
+ * Shows a caption and keeps an outline on `target` while it is read. Called as
+ * `outlined(t).caption("...", target)` so the narrator finds the line in this file and speaks it
+ * before recording (it looks for `.caption("...")` calls).
+ */
+const outlined = (t: Tour) => ({
+  async caption(text: string, target: Locator | Box) {
+    await t.caption(text, { wait: false });
+    await outline(t, target, readingMs(text.replace(/\s+/g, " ").trim()));
+  },
+});
 
 /** Scrolls an element to the middle of the screen, clear of the caption bar at the bottom. */
 async function center(target: Locator, block: "center" | "start" = "center") {
@@ -87,10 +93,10 @@ export default defineTour({
     await t.begin();
 
     // Open the Goals page
-    await t.caption("Each client has their own goals. Open the client first.", { wait: false });
+    await t.caption("Each client has their own goals. Open the client, then click Goals.", { wait: false });
+    await t.pause(1000);
     await t.click(page.getByRole("link", { name: "Alpha Testchild" }));
     await page.getByRole("heading", { level: 1 }).waitFor();
-    await t.caption("Then click Goals.", { wait: false });
     await t.click(page.getByRole("link", { name: "Goals", exact: true }));
     await page.getByRole("heading", { name: "Goals", level: 1 }).waitFor();
 
@@ -100,7 +106,7 @@ export default defineTour({
     );
     await t.point(page.getByRole("heading", { name: "Goal suggestions" }));
     await t.caption(
-      "Suggestions come from the client's confirmed assessment scores. The lowest areas are good places to start.",
+      "Suggestions come from the child's confirmed VB-MAPP and ABLLS-R scores. The lowest areas are good places to start.",
     );
 
     // Add a goal from a suggestion
@@ -119,21 +125,21 @@ export default defineTour({
       .filter({ has: page.locator("a.sourced") })
       .first();
     await t.point(objectiveText, { holdMs: 200 });
-    await captionOutlined(
-      t,
+    await outlined(t).caption(
       "Underlined numbers come from the goal's own settings and data. Yoma fills them in; nobody retypes them.",
       social.locator("a.sourced").nth(1),
     );
-    const rationale = social.locator(":scope > div").filter({ hasText: "[missing value]" }).first();
+    const rationale = social.locator(":scope > div").filter({ hasText: "(no data yet)" }).first();
     await t.point(rationale, { holdMs: 200 });
-    await captionOutlined(
-      t,
-      "[missing value] is not a mistake. It fills in by itself once the goal has baseline data.",
-      await textBox(rationale, "[missing value]"),
+    await outlined(t).caption(
+      "No data yet is not a mistake. The baseline fills in by itself once the goal has data.",
+      await textBox(rationale, "(no data yet)"),
     );
     const warn = social.locator(".alert.warn").first();
     await t.point(warn);
-    await t.caption("A yellow note lists anything in brackets that you still need to fill in yourself.");
+    await t.caption(
+      "A yellow note lists what is still open: words in square brackets, which you fill in, and the baseline, which data fills in.",
+    );
 
     // Edit (autosave)
     await t.caption("To change the wording, open the goal's menu and choose Edit goal.", { wait: false });
@@ -149,8 +155,7 @@ export default defineTour({
       el.setSelectionRange(at, el.value.indexOf("}}", at) + 2);
     });
     await t.point(dialog.locator(`label[for="${await objective.getAttribute("id")}"]`), { holdMs: 200 });
-    await captionOutlined(
-      t,
+    await outlined(t).caption(
       "Codes in double curly brackets are numbers Yoma fills in from the goal's data. Leave them as they are.",
       objective,
     );
@@ -172,10 +177,11 @@ export default defineTour({
     const done = dialog.getByRole("button", { name: "Done" });
     // Short (one-line) captions while the dialog is open, so Done and the save status stay visible.
     await t.point(done, { holdMs: 200 });
-    await t.caption("There is no Save button. Yoma saves as you type.", { wait: false });
     await status.filter({ hasText: "Saved" }).waitFor();
-    await t.pause(1200);
-    await captionOutlined(t, "See Saved next to Done? Your change is kept.", status);
+    await outlined(t).caption(
+      "There is no Save button. See Saved next to Done? Yoma saves as you type.",
+      status,
+    );
     const mastery = dialog.getByLabel("Mastery %");
     await t.caption("Mastery criteria live here too. Let's raise Mastery % to 90.", { wait: false });
     await t.point(mastery, { holdMs: 300 });
@@ -190,22 +196,21 @@ export default defineTour({
     await dialog.waitFor({ state: "hidden" });
     await center(social, "start");
     await t.point(objectiveText, { holdMs: 200 });
-    await captionOutlined(
-      t,
-      "The goal now reads 90%, and the bracket is filled, so the yellow note is gone.",
+    await outlined(t).caption(
+      "The goal now reads 90%, and the bracket is filled. Only the baseline is left, and data fills it in.",
       social.locator("a.sourced", { hasText: "90%" }).first(),
     );
 
     const settings = social.getByLabel("Settings (comma separated)");
     await center(settings);
-    await t.caption("The boxes under each goal save the same way. Type where the goal is taught.", {
+    await t.caption("The boxes under each goal save as you type too. Here we add where the goal is taught.", {
       wait: false,
     });
     await t.typeSlow(settings, "home, clinic", { delayMs: 110 });
     const recordStatus = social.getByTestId(/^goal-record-status-/);
     await t.point(recordStatus);
     await recordStatus.filter({ hasText: "Saved" }).waitFor();
-    await t.caption("Saved. If you leave the page, nothing you typed is lost.");
+    await t.pause(1000);
 
     // Approve
     const approve = social.getByRole("button", { name: "Approve goal" });
@@ -219,18 +224,24 @@ export default defineTour({
     await social.locator(".badge.approved").first().waitFor();
     await center(social, "start");
     await t.point(social.getByRole("heading", { level: 2 }).first(), { holdMs: 200 });
-    await captionOutlined(t, "The goal is now approved.", social.locator(".badge.approved").first());
+    await outlined(t).caption("The goal is now approved.", social.locator(".badge.approved").first());
+    await t.point(social.locator(".alert.warn").first());
+    await t.caption(
+      "A missing baseline doesn't stop you approving a goal. It must fill in from data before the plan can be exported.",
+    );
 
     // Remove a goal added by mistake
     await center(page.getByRole("heading", { name: "Goal suggestions" }), "start");
-    await t.caption("Now say you click + Add goal on the wrong suggestion by mistake.", { wait: false });
+    await t.caption("Now say you add the wrong suggestion by mistake.", { wait: false });
     await t.pause(1500);
     await t.click(page.getByRole("button", { name: /^Add Tacting/ }).first());
     const tact = cardNamed("Tacting");
     await tact.waitFor();
     await center(tact, "start");
-    await t.caption("A goal added by mistake, with no data yet, can be removed completely.");
-    await t.caption("Open its menu and choose Remove.", { wait: false });
+    await t.caption("A goal with no data yet can be removed completely. Open its menu and choose Remove.", {
+      wait: false,
+    });
+    await t.pause(1500);
     await t.click(menuOf(tact));
     const removeItem = page.getByRole("menuitem", { name: "Remove", exact: true });
     await t.point(removeItem);
@@ -245,62 +256,75 @@ export default defineTour({
     // Discontinue a goal with history
     const listener = cardNamed("Listener Responding");
     await center(listener, "start");
-    await t.caption("This goal already has months of data, shown in its graph.");
     const details = listener.locator("details").first();
     const data = details.locator("summary").first();
+    await t.caption(
+      "This goal already has months of data. Click Data to add a session's result or fix a wrong one.",
+      {
+        wait: false,
+      },
+    );
+    await t.pause(2500);
     await center(data);
-    await t.caption("Click Data to add a session's result or fix a wrong entry.", { wait: false });
     await t.click(data);
     const form = details.locator("form").first();
     await center(form, "start");
-    await t.caption("Enter the session's date, the percent correct and, if you like, the number of trials.", {
-      wait: false,
-    });
+    await t.caption(
+      "Enter the date, the percent correct and, if you like, the trials. Then click Add data point.",
+      {
+        wait: false,
+      },
+    );
     await t.point(form.getByLabel("Date"), { holdMs: 300 });
     await form.getByLabel("Date").fill(asOfDay());
     await t.typeSlow(form.getByLabel("Percent correct"), "40", { delayMs: 220 });
     await t.typeSlow(form.getByLabel("Trials"), "10", { delayMs: 220 });
-    await t.caption("Then click Add data point.", { wait: false });
     await t.click(form.getByRole("button", { name: "Add data point" }));
     const newest = details.locator("tr").first();
     await newest.filter({ hasText: asOfDay() }).waitFor();
     await t.pause(600);
     await t.point(newest.locator("td").first(), { holdMs: 200 });
-    await captionOutlined(
-      t,
+    await outlined(t).caption(
       "The new result is at the top of the list. The most recent ten are shown.",
       newest,
     );
     await t.point(newest.getByRole("button", { name: "Delete" }));
-    await t.caption("A wrong entry? Click Delete next to it, then enter it again correctly.");
+    await t.caption(
+      "If an entry is wrong, you would click Delete next to it and enter it again. We'll keep this one.",
+    );
     const graph = listener.locator("svg").first();
     await center(graph);
     await t.point(listener.getByRole("heading", { level: 2 }).first(), { holdMs: 200 });
-    await captionOutlined(t, "The graph updates by itself. The new point is at the far right.", graph);
-    await t.caption("Click Data again to close the list.", { wait: false });
+    await outlined(t).caption("The graph updates by itself. The new point is at the far right.", graph);
     await t.click(data);
     const baseline = listener.getByTestId(/^baseline-/);
     await center(baseline);
     await t.point(listener.getByText(/^Data collection method/), { holdMs: 200 });
-    await captionOutlined(
-      t,
+    await outlined(t).caption(
       "The baseline is the starting level. Once locked, it stays put as new data comes in.",
       baseline,
     );
     await t.point(listener.getByLabel("Projected mastery"));
-    await t.caption("Dates and status sit underneath. Plans and reports use them as you enter them here.");
+    await t.caption(
+      "Keep the projected mastery date and status current here. Plans and reports read them from this page.",
+    );
     await center(listener, "start");
     await t.caption(
       "A goal with history is never deleted, so its data stays on record. Watch what Remove does.",
+      { wait: false },
     );
+    await t.pause(2500);
     await t.click(menuOf(listener));
-    await t.caption("Remove… explains why it can't be removed here.", { wait: false });
     await t.click(page.getByRole("menuitem", { name: "Remove…" }));
     const why = page.getByRole("dialog", { name: /can't be removed$/ });
     await why.waitFor();
-    await t.pause(800); // let the dialog finish opening before pointing into it
+    await t.pause(500); // let the dialog finish opening before pointing into it
     await t.point(why.getByText(/can't be removed/).last());
-    await t.caption("Instead you discontinue it, with a reason.");
+    await t.caption("Yoma explains why it can't be removed, to keep the data on record.");
+    await t.caption("Instead, you discontinue it, with a reason. Click OK, then open the menu again.", {
+      wait: false,
+    });
+    await t.pause(1500);
     await t.click(why.getByRole("button", { name: "OK" }));
     await t.click(menuOf(listener));
     await t.click(page.getByRole("menuitem", { name: "Discontinue…" }));
@@ -308,19 +332,17 @@ export default defineTour({
     await disc.waitFor();
     await t.caption("Write the reason. It is shown with the goal in progress reports.", { wait: false });
     await t.typeSlow(disc.getByLabel(/^Reason/), "Family asked to focus on requesting first.", {
-      delayMs: 55,
+      delayMs: 30,
     });
     await t.point(disc.getByLabel("Date discontinued"));
-    await t.caption("The date starts as today. Change it if the goal stopped earlier.");
+    await t.caption("The date starts as today. Change it if needed.");
     await t.click(disc.getByRole("button", { name: "Discontinue goal" }));
     await disc.waitFor({ state: "hidden" });
     await center(listener, "start");
     await t.point(listener.locator('[data-testid^="discontinued-"]').first());
-    await t.caption("The goal is marked discontinued, with its date and reason.");
-    await t.point(graph);
-    await t.caption(
-      "Its graph and data stay. If plans change, Resume in the same menu brings the goal back.",
-    );
+    await t.caption("The goal is marked discontinued, with its date and reason. Its graph and data stay.");
+    await t.point(menuOf(listener));
+    await t.caption("If plans change, Resume in the same menu brings the goal back.");
 
     await t.finish(
       "You can add, edit and approve goals, remove a goal added by mistake, and discontinue one with history.",

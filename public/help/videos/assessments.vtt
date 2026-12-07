@@ -1,153 +1,137 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:08.333
+00:00:00.000 --> 00:00:08.454
 Assessments (VB-MAPP and others). Import or enter assessment scores, check them, and confirm them so plans can use them.
 
 2
-00:00:09.037 --> 00:00:13.537
-Assessment scores feed your plans and reports. Start by opening the client.
+00:00:09.193 --> 00:00:17.181
+Assessment scores feed your plans and reports. Open the client, then click Assessments.
 
 3
-00:00:13.537 --> 00:00:19.110
-Click Assessments to see every assessment on record for this child.
+00:00:17.187 --> 00:00:24.543
+Every assessment is listed here, newest first, with its date, who gave it, and its main scores.
 
 4
-00:00:19.110 --> 00:00:26.809
-Each assessment shows its date, who gave it and its main scores. Repeats are grouped to show progress.
+00:00:24.547 --> 00:00:32.483
+This one still says draft. A draft can still be changed, and plans don't use it yet.
 
 5
-00:00:26.809 --> 00:00:32.332
-This green confirmed badge means the scores are locked. Only confirmed scores go into plans.
+00:00:32.484 --> 00:00:39.839
+Confirmed means you checked the scores and locked them. Only confirmed scores go into plans.
 
 6
-00:00:32.332 --> 00:00:36.835
-An entry still being checked shows draft instead, and can still be changed.
+00:00:39.841 --> 00:00:48.354
+When a test is repeated, the results sit side by side, so you see the change at a glance.
 
 7
-00:00:36.835 --> 00:00:45.858
-To add one, click Add assessment. You can type the scores in, or import a file.
+00:00:48.360 --> 00:00:57.378
+For the ABLLS-R, Yoma draws a skills grid from the item scores. Each filled box is a point the child earned.
 
 8
-00:00:45.858 --> 00:00:52.135
-First pick the assessment from this list. It has VB-MAPP, ABLLS-R, AFLS, Vineland and more.
+00:00:57.379 --> 00:01:01.887
+Now let's add a new ABLLS-R. Click Add assessment.
 
 9
-00:00:52.135 --> 00:00:57.685
-Then upload the score report: a PDF, a photo, Excel, Word or a text file.
+00:01:01.897 --> 00:01:11.095
+Enter scores lets you type them in. Import a file reads them from a report or spreadsheet.
 
 10
-00:00:57.685 --> 00:01:02.503
-Here we load a fictional sample report instead of a real file.
+00:01:11.096 --> 00:01:20.052
+Pick the assessment from this list. It has the VB-MAPP, ABLLS-R, AFLS, Vineland, and many more.
 
 11
-00:01:02.503 --> 00:01:10.303
-Yoma reads the numbers without AI and lists them here. Nothing is saved until you confirm.
+00:01:20.056 --> 00:01:26.286
+You would upload your own file here. For this video, we load a fictional sample grid.
 
 12
-00:01:10.303 --> 00:01:15.526
-Under each score, Yoma shows where in the file it found the number, so you can compare.
+00:01:26.288 --> 00:01:33.261
+Yoma reads the numbers without AI. Nothing is saved until you check them and confirm.
 
 13
-00:01:15.526 --> 00:01:20.928
-Compare each number with the report, then tick Checked. There is no check-all, on purpose.
+00:01:33.263 --> 00:01:40.397
+This sample has a name and birth date at the top. Yoma never reads or stores them, and asks you to confirm that.
 
 14
-00:01:20.928 --> 00:01:27.226
-Work down the list one score at a time until every number is checked.
+00:01:40.403 --> 00:01:49.154
+The file holds two administrations. The first is already on file, so it starts unticked and isn't saved twice.
 
 15
-00:01:27.226 --> 00:01:31.362
-Scores Yoma could not find are listed here. Click to open the list.
+00:01:49.158 --> 00:01:55.825
+The second one is new. Check its date, then add your initials or a staff code, never a name.
 
 16
-00:01:31.362 --> 00:01:38.298
-Their boxes are blank. If the report does have one of these scores, type it in and tick Checked.
+00:01:55.828 --> 00:01:59.308
+Open each section and compare it with your file.
 
 17
-00:01:38.298 --> 00:01:43.218
-Check the date, and add your initials. Use initials or a staff code, never a name.
+00:01:59.314 --> 00:02:02.812
+Each box shows an item's score, and the most it can be.
 
 18
-00:01:43.218 --> 00:01:50.289
-When every number is checked, confirm. The scores are saved, locked and signed by you.
+00:02:02.814 --> 00:02:09.020
+When a section matches, tick Checked against the file. There is no check-all, on purpose.
 
 19
-00:01:50.289 --> 00:01:54.373
-The Vineland-3 is now confirmed, and marked as imported from a file.
+00:02:09.022 --> 00:02:17.013
+Work through every scored section the same way.
 
 20
-00:01:54.373 --> 00:01:59.626
-Plans use only scores you confirmed. The AI never makes up a number.
+00:02:17.019 --> 00:02:23.207
+Yoma works out the section totals from the items itself, so you never add them up.
 
 21
-00:01:59.626 --> 00:02:05.048
-VB-MAPP works a little differently. Click its date to open the milestone grid.
+00:02:23.209 --> 00:02:30.617
+Once every section is checked, click Confirm administration. The scores are then locked.
 
 22
-00:02:05.048 --> 00:02:12.365
-Yoma draws this grid from the stored scores. Each administration gets its own color, shown in the key.
+00:02:30.619 --> 00:02:35.157
+The new ABLLS-R is confirmed, and its scores are locked.
 
 23
-00:02:12.365 --> 00:02:19.064
-To add or update administrations, upload your VB-MAPP Excel workbook. Macros are never run.
+00:02:35.162 --> 00:02:42.431
+Its grid now shows both tests, each in its own color, so progress stands out.
 
 24
-00:02:19.064 --> 00:02:24.042
-Here we load a fictional sample workbook.
+00:02:42.437 --> 00:02:48.110
+The VB-MAPP has its own page. Click a date to open its milestone grid.
 
 25
-00:02:24.042 --> 00:02:30.528
-Yoma adds up the totals itself from the grid. The workbook's own total is only compared.
+00:02:48.112 --> 00:02:56.117
+Yoma draws this grid from the stored scores, with each administration in its own color.
 
 26
-00:02:30.528 --> 00:02:36.434
-Flags point out cells worth a second look, such as a score with gaps around it.
+00:02:56.122 --> 00:03:05.341
+To add a test, upload your VB-MAPP workbook. Macros are never run. Here we load a fictional sample.
 
 27
-00:02:36.434 --> 00:02:43.784
-Saving replaces any administration here with the same number, even a newer one. Yoma does not warn you.
+00:03:05.344 --> 00:03:12.107
+Yoma adds up the total itself from the grid. The workbook's own total is only compared.
 
 28
-00:02:43.784 --> 00:02:47.086
-So check the administration number and test date first.
+00:03:12.108 --> 00:03:19.215
+Flags point out cells worth a second look, like a date cell that holds a formula.
 
 29
-00:02:47.086 --> 00:02:54.933
-This sample's Administration 1 is older than the one Alpha already has. Saving would replace it.
+00:03:19.217 --> 00:03:27.194
+This child already has an Administration 1. So Yoma stops and asks you, before anything is replaced.
 
 30
-00:02:54.933 --> 00:02:59.794
-When the workbook is right, you would click save. Nothing is stored until you do.
+00:03:27.196 --> 00:03:34.455
+This test is older than the newest one on file. Numbers follow test dates, so Yoma suggests keeping what you have.
 
 31
-00:02:59.794 --> 00:03:05.775
-Here we click Discard instead, so Alpha's newer scores stay as they are.
+00:03:34.457 --> 00:03:39.908
+If you choose Replace, Yoma spells out exactly what goes, and asks you to confirm it.
 
 32
-00:03:05.775 --> 00:03:10.219
-The grid is unchanged. None of the discarded workbook's scores were saved.
+00:03:44.284 --> 00:03:48.547
+We'll keep the one on file instead.
 
 33
-00:03:10.219 --> 00:03:17.179
-When you start a plan, Yoma chooses which assessments it uses. Let's see how.
+00:03:48.568 --> 00:03:55.874
+Nothing is stored until you click save. Here we click Discard, so the scores stay as they were.
 
 34
-00:03:17.179 --> 00:03:24.254
-On the client page, click Start initial plan.
-
-35
-00:03:24.254 --> 00:03:32.110
-By default, a plan uses the confirmed assessments given in the six months before it started.
-
-36
-00:03:32.110 --> 00:03:38.691
-Older ones, like this Vineland-3, start unticked. Tick any you still want the plan to use.
-
-37
-00:03:38.691 --> 00:03:41.636
-Verified VB-MAPP administrations are always used.
-
-38
-00:03:41.640 --> 00:03:51.204
-That's it. You can import and check assessment scores, read the VB-MAPP grid, and see what a plan uses. Find every how-to video under Help in the menu.
+00:03:55.880 --> 00:04:06.281
+That's it. You can import and check ABLLS-R and other scores, read the grids, and bring in a VB-MAPP workbook safely. Find every how-to video under Help in the menu.

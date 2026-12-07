@@ -1,101 +1,117 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:06.138
+00:00:00.000 --> 00:00:06.029
 The audit log. See who did what, to which record, and when, including every AI draft.
 
 2
-00:00:08.543 --> 00:00:12.760
+00:00:08.366 --> 00:00:12.709
 The audit log is a permanent record of who did what in Yoma, and when.
 
 3
-00:00:12.760 --> 00:00:17.939
-Only BCBAs can open it. It covers everyone in your practice.
+00:00:12.711 --> 00:00:19.350
+BCBAs and admins can open it. It covers everyone in your practice.
 
 4
-00:00:17.939 --> 00:00:23.836
+00:00:19.352 --> 00:00:25.567
 Each row is one action: when it happened, who did it, and what they did.
 
 5
-00:00:23.836 --> 00:00:30.156
-Record shows which item was touched, by a short ID, never by the client's name.
+00:00:25.569 --> 00:00:32.733
+Actions you take are named in plain words. Your own sign-in from a moment ago is here.
 
 6
-00:00:30.156 --> 00:00:33.218
-Your own sign-in from a moment ago is already here.
+00:00:32.735 --> 00:00:40.382
+When an admin uses View as to see what a team member sees, that's logged under the admin's name.
 
 7
-00:00:33.218 --> 00:00:39.439
-Let's do some work, then come back and find it in the log.
+00:00:40.384 --> 00:00:47.617
+Record shows what kind of item was touched, and a short ID. Never the client's name.
 
 8
-00:00:39.439 --> 00:00:43.564
-Open Bravo's reauthorization plan.
+00:00:47.619 --> 00:00:52.405
+Details holds the technical record, mostly IDs. You'll rarely need it.
 
 9
-00:00:43.564 --> 00:00:47.704
-Click Draft with AI. The AI writes a first draft of this one section.
+00:00:52.407 --> 00:00:58.612
+Let's do some work, then come back and find it in the log.
 
 10
-00:00:47.704 --> 00:00:52.925
-Every number in the draft comes from your data. The AI is never allowed to make one up.
+00:00:58.614 --> 00:01:02.644
+Open Bravo's reauthorization plan.
 
 11
-00:00:52.925 --> 00:01:01.395
-Read it, mark each required item, then approve the section yourself.
+00:01:02.646 --> 00:01:07.493
+Click Draft with AI. The AI writes a first draft of this one section.
 
 12
-00:01:01.395 --> 00:01:06.624
-The section is approved. Now open the Audit log again.
+00:01:07.495 --> 00:01:15.898
+Read the draft, mark each required item, then approve the section yourself.
 
 13
-00:01:06.624 --> 00:01:13.242
-Newest actions come first. Your approval is at the top, with your name and the time.
+00:01:15.900 --> 00:01:21.144
+The section is approved. Now open the Audit log again.
 
 14
-00:01:13.242 --> 00:01:18.383
-Every AI request is logged too: who asked, for which section, and when.
+00:01:21.146 --> 00:01:28.060
+Newest actions come first. Your approval is at the top, with your name and the time.
 
 15
-00:01:18.383 --> 00:01:22.530
-On the right, the details name the AI model and the section it wrote.
+00:01:28.062 --> 00:01:33.304
+Every AI request is logged too: who asked, for which part of the plan, and when.
 
 16
-00:01:22.530 --> 00:01:28.957
-The client shows only as an ID, never by name. No other client details are kept.
+00:01:33.307 --> 00:01:37.609
+Click a row's details to open everything that was recorded about it.
 
 17
-00:01:28.957 --> 00:01:33.822
-By default the log hides the routine reads and saves Yoma does in the background.
+00:01:37.611 --> 00:01:46.825
+The model line names the AI that wrote the draft. This practice build uses a test AI, so it reads mock.
 
 18
-00:01:33.822 --> 00:01:39.792
-Click Show record reads and writes to see every single one.
+00:01:46.827 --> 00:01:52.658
+The section line shows which part of the plan was drafted.
 
 19
-00:01:39.792 --> 00:01:46.530
-Now even each time a record was opened or saved is listed. This view is much longer.
+00:01:52.660 --> 00:01:58.040
+The prompt hash is a fingerprint of the request. The request itself is not stored here.
 
 20
-00:01:46.530 --> 00:01:50.757
-Click Hide record reads and writes to go back to the shorter list.
+00:01:58.043 --> 00:02:07.587
+The client shows only as an ID. No names or other client details are kept here.
 
 21
-00:01:50.757 --> 00:01:53.263
-Back to the short list.
+00:02:07.591 --> 00:02:12.821
+By default the log hides the routine reads and saves Yoma does in the background.
 
 22
-00:01:53.263 --> 00:01:58.425
-No one can edit or delete an entry, not even a BCBA. That's what makes it trustworthy.
+00:02:12.823 --> 00:02:18.043
+Click Show record reads and writes to see every single one.
 
 23
-00:01:58.425 --> 00:02:04.011
-HIPAA asks you to track who looked at or changed health information. This log is that record.
+00:02:18.045 --> 00:02:23.857
+Now each time a record was opened or saved is listed too. This view is much longer.
 
 24
-00:02:04.011 --> 00:02:08.755
-If a payor or an auditor asks who approved a plan and when, the answer is here.
+00:02:23.859 --> 00:02:30.319
+These automatic rows add a technical name in brackets. You can ignore it.
 
 25
-00:02:08.760 --> 00:02:18.021
-That's it. You can read the audit log, find AI requests and approvals, and show every record read. Find every how-to video under Help in the menu.
+00:02:30.320 --> 00:02:37.193
+Click Hide record reads and writes to go back to the shorter list.
+
+26
+00:02:37.195 --> 00:02:43.258
+No one can edit or delete an entry, not even a BCBA. That's what makes it trustworthy.
+
+27
+00:02:43.260 --> 00:02:48.895
+HIPAA asks you to track who looked at or changed health information. This log is that record.
+
+28
+00:02:48.896 --> 00:02:53.795
+If a payor or an auditor asks who approved a plan and when, the answer is here.
+
+29
+00:02:53.800 --> 00:03:03.125
+That's it. You can read the audit log, open an entry's details, and find AI requests and approvals. Find every how-to video under Help in the menu.

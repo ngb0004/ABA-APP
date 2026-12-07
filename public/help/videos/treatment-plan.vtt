@@ -1,145 +1,137 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:08.708
+00:00:00.000 --> 00:00:08.576
 Building the treatment plan. Start a plan, let the AI draft each section, then review, edit and approve every section yourself.
 
 2
-00:00:09.413 --> 00:00:14.193
-A plan belongs to one client. Open the client.
+00:00:09.285 --> 00:00:14.812
+A plan belongs to one client, so start on the client's page. Click their name.
 
 3
-00:00:14.193 --> 00:00:20.078
-Plans have their own tab at the top of the client's page. Alpha is new to services, so this is a first plan.
+00:00:14.814 --> 00:00:20.140
+Then open the Treatment plan tab.
 
 4
-00:00:20.078 --> 00:00:24.639
-Click Start initial plan. For a returning client you'd choose Start reauthorization plan.
+00:00:20.142 --> 00:00:28.841
+Alpha is new to services, so click Start initial plan. For a returning child, you'd start a reauthorization plan.
 
 5
-00:00:24.639 --> 00:00:30.776
-The plan is split into sections. This bar counts how many you have approved.
+00:00:28.847 --> 00:00:36.947
+The plan is split into sections. The list on the right shows where each one stands, and what's still open.
 
 6
-00:00:30.776 --> 00:00:36.441
-Each number jumps to a section. They turn green as you approve them.
+00:00:36.949 --> 00:00:42.959
+This green link always takes you to the next section that still needs you.
 
 7
-00:00:36.441 --> 00:00:41.486
-The AI writes a first draft of each section. You read it, change it, and approve it.
+00:00:42.961 --> 00:00:48.515
+Assessments used in this plan shows which results the plan reports. Open it to change them.
 
 8
-00:00:41.486 --> 00:00:44.666
-Let's do one section. Click its number to jump to it.
+00:00:48.518 --> 00:00:54.700
+Let's work through one section, the goal summary. Click its name in the list.
 
 9
-00:00:44.666 --> 00:00:50.869
-Click Draft with AI. It only sees what it needs: no names, birth dates or ID numbers.
+00:00:54.702 --> 00:01:00.968
+Not sure what a section should say? Click the small i beside its title.
 
 10
-00:00:50.869 --> 00:00:56.050
-The draft appears here, marked with a gold line on the left.
+00:01:00.970 --> 00:01:07.765
+The panel says what the section is for, and what information the payor expects to find.
 
 11
-00:00:56.050 --> 00:01:02.414
-The AI never writes a number itself. It leaves a placeholder, and Yoma fills in the figure from your data.
+00:01:07.768 --> 00:01:15.848
+It also gives a short outline you can follow. Click Close when you're done.
 
 12
-00:01:02.414 --> 00:01:09.928
-So every number is underlined and linked to where it came from. Tap one to check its source.
+00:01:15.850 --> 00:01:23.061
+Now click Draft with AI. The AI never sees the child's name, birth date, or ID numbers.
 
 13
-00:01:09.928 --> 00:01:15.634
-Not sure what belongs here? Click the i beside the title to see what this section should cover.
+00:01:23.063 --> 00:01:30.100
+Here's the draft. Yoma put in the child's name and each number from your data. The AI can't write them itself.
 
 14
-00:01:15.634 --> 00:01:19.359
+00:01:30.102 --> 00:01:35.039
 To change the wording, click Edit.
 
 15
-00:01:19.359 --> 00:01:25.012
-In the editor, numbers show as placeholders in double curly brackets. Leave those as they are.
+00:01:35.041 --> 00:01:41.993
+In the editor, the name and numbers show as placeholders in curly brackets. Leave those, and type your own words.
 
 16
-00:01:25.012 --> 00:01:28.360
-Type your own words anywhere.
+00:01:41.995 --> 00:01:47.446
+Then click Save edits.
 
 17
-00:01:28.360 --> 00:01:33.583
-A number you type in yourself is flagged in the audit, so let Yoma fill in the figures.
+00:01:47.448 --> 00:01:54.945
+The label now says edited. Every section moves from draft, to edited, to approved.
 
 18
-00:01:33.583 --> 00:01:37.720
-Click Save edits.
+00:01:54.949 --> 00:02:03.313
+Below is what the payor expects in this section. Mark each item Addressed, or None if it doesn't apply.
 
 19
-00:01:37.720 --> 00:01:45.132
-The section now says edited. Each section goes from draft, to edited, to approved.
+00:02:03.315 --> 00:02:11.139
+Now click Approve this section. You approve every section yourself. The AI only drafts.
 
 20
-00:01:45.132 --> 00:01:49.455
-Below the text is a checklist of what the payor expects in this section.
+00:02:11.143 --> 00:02:16.985
+It's approved. Yoma also keeps the exact numbers you approved with it.
 
 21
-00:01:49.455 --> 00:01:54.136
-Mark each item Addressed once the text covers it, or None if it doesn't apply.
+00:02:16.987 --> 00:02:23.355
+Say a new session is recorded later. Click a number to open its source, the goal's data.
 
 22
-00:01:54.136 --> 00:02:00.744
-Now click Approve this section. You approve every section yourself, one at a time.
+00:02:23.362 --> 00:02:28.474
+This is the goal's page, with its graph. Open Data to see every data point.
 
 23
-00:02:00.744 --> 00:02:06.244
-Approved. Yoma also saves the exact numbers you approved with it.
+00:02:28.476 --> 00:02:34.134
+Add today's result: type the date and the percent correct, then click Add data point.
 
 24
-00:02:06.244 --> 00:02:16.589
-Say a new session is recorded later. Click the number to open its source, the goal's data.
+00:02:34.136 --> 00:02:39.001
+It's saved. Now go back to the plan.
 
 25
-00:02:16.589 --> 00:02:22.738
-Add today's result for this goal.
+00:02:39.004 --> 00:02:47.311
+The approved text keeps the number you approved. Yoma flags the change, and shows the old and new values.
 
 26
-00:02:22.738 --> 00:02:27.691
-Now back to the plan. Click Alpha Testchild at the top to return to the client.
-
-27
-00:02:27.691 --> 00:02:32.336
-Then open the plan from the Treatment plans list.
-
-28
-00:02:32.336 --> 00:02:39.448
-The approved text keeps the number you approved. Yoma flags that the live value has changed.
-
-29
-00:02:39.448 --> 00:02:42.570
-It shows the old value and the new one side by side.
-
-30
-00:02:42.570 --> 00:02:50.179
+00:02:47.314 --> 00:02:57.043
 The plan can't be exported until you look again. When you agree, click Re-approve with new values.
 
+27
+00:02:57.045 --> 00:03:04.906
+A few sections are yours to write, like this one. The AI never drafts them. Click the i.
+
+28
+00:03:04.909 --> 00:03:11.330
+To save typing, click Start from template.
+
+29
+00:03:11.340 --> 00:03:19.121
+Replace each prompt in square brackets with your own words. A prompt left in brackets blocks export.
+
+30
+00:03:19.122 --> 00:03:25.331
+We'll finish this one later. Click Close editor.
+
 31
-00:02:50.179 --> 00:02:56.843
-The section is approved again, now with the new number.
+00:03:25.332 --> 00:03:31.683
+At the bottom, the pre-submission audit checks the whole plan against the payor's rules.
 
 32
-00:02:56.843 --> 00:03:03.557
-At the bottom is the pre-submission audit. It checks the whole plan against the payor's rules.
+00:03:31.702 --> 00:03:38.059
+Red lines block export, like sections or goals that aren't approved yet.
 
 33
-00:03:03.557 --> 00:03:10.422
-Blocking problems, like goals or sections not yet approved, must be fixed before you can export.
+00:03:38.065 --> 00:03:43.350
+Yellow warnings are things to check by hand. They don't stop export, but read each one.
 
 34
-00:03:10.422 --> 00:03:18.537
-Each line says what's wrong. Goal lines clear once you approve those goals on the client's Goals page.
-
-35
-00:03:18.537 --> 00:03:24.192
-Further down are warnings, things to check by hand. They don't stop export, but read each one.
-
-36
-00:03:24.200 --> 00:03:34.905
-That's it. You can start a plan, draft and edit sections, approve each one, re-approve changed numbers, and use the audit. Find every how-to video under Help in the menu.
+00:03:43.360 --> 00:03:54.422
+That's it. You can start a plan, use the i button and templates, draft and approve each section, and re-approve changed numbers. Find every how-to video under Help in the menu.

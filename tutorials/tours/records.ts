@@ -1,8 +1,9 @@
 /**
- * Session records and right-of-access export. Signed in as the synthetic BCBA (only BCBAs can
- * produce a record export). On camera: Bravo's Records page, browsing sessions one month at a time,
- * adding a session, where goal data lives, then the client record export (ZIP) for a fictional
- * parent's request and the Record requests log with its due date, marked delivered.
+ * Session records, session import and right-of-access export. Signed in as the synthetic BCBA (only
+ * BCBAs can produce a record export). On camera: Bravo's Records page, sessions one month at a time,
+ * adding a session (the form clears and says Saved), importing the fictional CentralReach-style
+ * sample (columns, clients and staff, row check, import, see the sessions, undo), then the client
+ * record export (ZIP) for a fictional parent's request and the Record requests log, marked delivered.
  */
 import type { Locator } from "playwright";
 import { USERS } from "../auth";
@@ -45,201 +46,240 @@ export default defineTour({
   start: "/clients",
   async run(t) {
     const page = t.page;
+    // "Undo this import?" is a browser confirm box; it is not drawn in the recording, so accept it.
+    page.on("dialog", (d) => void d.accept());
     await t.begin();
 
-    await t.caption("Open the client whose records you want to see.", { wait: false });
-    await t.pause(2500);
+    await t.caption("Open the client, here Bravo Testchild, then click Records.", { wait: false });
+    await t.pause(1500);
     await t.click(page.getByRole("link", { name: "Bravo Testchild" }));
     await page.getByRole("heading", { level: 1 }).waitFor();
-    await t.caption("Then click Records.", { wait: false });
-    await t.pause(1500);
     await t.click(page.getByTestId("records-link"));
     await page.getByRole("heading", { name: "Records", level: 1 }).waitFor();
-
     await t.caption(
       "Records holds the facts behind every plan: insurance, diagnoses, authorizations and sessions.",
     );
-    const auths = page.getByTestId("records-authorizations");
-    await center(auths);
-    await pointBeside(t, auths.locator(".list-row").first());
-    await t.caption("Each authorization lists the units the payor approved for each service code.");
 
     // Sessions by month
     const sessions = page.getByTestId("records-sessions");
     await center(sessions.getByRole("heading", { name: "Sessions" }));
     await page.evaluate(() => window.scrollBy({ top: 150, behavior: "smooth" }));
     await t.pause(700);
-    await t.point(sessions.getByRole("heading", { name: "Sessions" }));
-    await t.caption("Sessions are shown one month at a time, starting with the newest month.");
     await pointBeside(t, page.getByTestId("session-month-summary"));
-    await t.caption("This line adds up the month: how many sessions, and the units for each service code.");
-    await t.caption("A unit is 15 minutes. These totals feed the utilization on the client page.");
-    await t.caption("To look at an earlier month, click the back arrow.", { wait: false });
-    await t.pause(2000);
-    await t.click(sessions.getByRole("button", { name: "Previous month with sessions" }));
-    await t.pause(800);
-    const month = sessions.getByLabel("Month", { exact: true });
-    await t.point(month);
+    await t.caption("Sessions show one month at a time. This line adds up the month's sessions and units.");
+    await t.caption("A unit is 15 minutes. These totals feed the utilization on the client's page.");
+    await t.point(sessions.getByLabel("Month", { exact: true }));
+    await t.caption("To see an earlier month, use the back arrow, or pick a month from this list.");
+
+    // Add a session
+    await t.caption("To record a session by hand, click Add a session.", { wait: false });
+    await t.pause(1500);
+    await t.click(page.getByTestId("add-session"));
+    const form = page.getByTestId("session-form");
+    await center(form);
+    await t.caption("Choose the service code, the date, the start time and the units.", { wait: false });
+    await form.getByLabel("CPT code").selectOption("97153");
+    const today = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+    await t.point(form.getByLabel("Date"), { holdMs: 300 });
+    await form.getByLabel("Date").fill(today);
+    await t.typeSlow(form.getByLabel("Units (15 min)"), "8", { delayMs: 200 });
+    await t.caption("Staff go in as a short code, never a name. Then click Add session.", {
+      wait: false,
+    });
+    await t.typeSlow(form.getByLabel("Staff code"), "RBT-A", { delayMs: 140 });
+    await t.pause(1000);
+    await t.click(form.getByTestId("session-form-submit"));
+    const saved = form.getByTestId("session-form-saved");
+    await saved.waitFor();
+    await t.caption("It says Saved, and the form clears, keeping the date, ready for the next session.", {
+      wait: false,
+    });
+    await pointBeside(t, saved);
+    await t.pause(1500);
+    await t.point(form.getByLabel("Units (15 min)"), { holdMs: 300 });
+    // The form closes and the pointer moves on while the narrator finishes this line (no dead air).
+    await t.caption("Because the form clears, a second click can't record the same session twice.", {
+      wait: false,
+    });
+    await t.pause(1000);
+
+    // Import sessions
+    await t.click(page.getByTestId("add-session"));
+    await form.waitFor({ state: "detached" });
+    const importLink = page.getByTestId("import-sessions");
+    await center(importLink);
+    await t.point(importLink);
     await t.caption(
-      "The list and totals change to that month. You can also pick any month from this list. Each month shows how many sessions it has.",
+      "Does your team log sessions in another system, such as CentralReach? Then click Import sessions from a file.",
+      { wait: false },
+    );
+    await t.pause(4500);
+    await t.click(importLink);
+    await page.getByRole("heading", { name: "Import sessions", level: 1 }).waitFor();
+    await t.point(page.locator(".steps"));
+    await t.caption("Importing takes a few short steps. Nothing is saved until you've checked each one.");
+    await t.point(page.getByTestId("import-file"), { holdMs: 300 });
+    await t.caption(
+      "Choose the export file from the other system. Here we use a fictional sample shaped like a CentralReach export.",
+      { wait: false },
+    );
+    await t.pause(3500);
+    await t.click(page.getByTestId("import-sample-centralreach_sessions.csv"));
+    const mapping = page.getByTestId("import-mapping");
+    await mapping.waitFor();
+    await t.point(mapping.locator(".alert.warn").first());
+    await t.caption("Yoma guesses which system the file came from, and which column is which.");
+    await center(page.getByTestId("mapping-date"));
+    await t.point(page.getByTestId("mapping-date"));
+    await t.caption("Every practice sets up its own report columns, so check each guess before going on.");
+    const ignored = page.getByTestId("ignored-columns");
+    await center(ignored);
+    await pointBeside(t, ignored);
+    await t.caption("Session notes are never imported. Then click Confirm columns.", { wait: false });
+    await t.pause(2500);
+    await t.click(page.getByTestId("confirm-mapping"));
+
+    await page.getByTestId("import-matching").waitFor();
+    await t.point(page.getByTestId("client-match-0"));
+    await t.caption("Confirm which name in the file is this client. Rows for other clients are skipped.");
+    await center(page.getByTestId("staff-role-0"));
+    await t.point(page.getByTestId("staff-role-0"), { holdMs: 300 });
+    await t.caption(
+      "Then the staff. Give each person the code you already use, so supervision is counted right.",
       {
         wait: false,
       },
     );
-    const options = await month
-      .locator("option")
-      .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
-    await t.pause(2200);
-    if (options.length > 2) {
-      await month.selectOption(options[2]!);
-      await t.pause(1500);
+    await t.typeSlow(page.getByTestId("staff-code-0"), "RBT-A", { delayMs: 100 });
+    await t.typeSlow(page.getByTestId("staff-code-1"), "RBT-M", { delayMs: 100 });
+    await t.typeSlow(page.getByTestId("staff-code-2"), "BCBA-1", { delayMs: 100 });
+    await t.caption("Click Confirm and check rows.", { wait: false });
+    await t.pause(1000);
+    await t.click(page.getByTestId("check-rows"));
+
+    const counts = page.getByTestId("import-counts");
+    await counts.waitFor();
+    await pointBeside(t, counts);
+    await t.caption("Now every row in the file is listed, with what will happen to it.", { wait: false });
+    await t.pause(2000);
+    await center(page.getByTestId("import-row-5"));
+    await pointBeside(t, page.getByTestId("import-row-5").locator("td").nth(1));
+    await t.caption("A cancelled appointment isn't a session, so it's left out. So are other clients' rows.");
+    const commit = page.getByTestId("commit-import");
+    await center(commit);
+    await t.point(commit);
+    await t.caption("Only rows marked Ready are imported. When the list looks right, click Import.", {
+      wait: false,
+    });
+    await t.pause(3500);
+    await t.click(commit);
+    const result = page.getByTestId("import-result");
+    await result.waitFor();
+    await t.point(result.locator(".alert").first());
+    await t.caption("The sessions are saved. Click See the sessions to check them in the month view.", {
+      wait: false,
+    });
+    await t.pause(3500);
+    await t.click(page.getByTestId("open-month"));
+    await page.waitForURL(/#sessions$/);
+    const importedMonth = new URL(page.url()).searchParams.get("month");
+    const imported = page.getByTestId("session-source").filter({ hasText: "Imported" }).first();
+    await center(imported);
+    await pointBeside(t, imported);
+    await t.caption("Each imported session names its row in the file, so you can always trace it back.");
+
+    await t.caption("Imported the wrong file? Go back to Import sessions.", { wait: false });
+    await t.pause(1200);
+    await t.click(page.getByTestId("import-sessions"));
+    const history = page.getByTestId("import-history");
+    await history.waitFor();
+    await center(history);
+    await pointBeside(t, history.locator("tbody tr").first());
+    await t.caption("Every import is listed here. Undo removes all of its sessions at once.", {
+      wait: false,
+    });
+    await t.pause(3500);
+    await t.click(history.getByRole("button", { name: "Undo" }));
+    await history.getByText("Undone").first().waitFor();
+    await pointBeside(t, history.getByText("Undone").first());
+    await t.caption("The import is marked Undone, and all of its sessions are removed.", { wait: false });
+    await t.pause(1500);
+
+    // Show the month again: the imported rows are gone.
+    // The caption goes up as soon as Records opens, so the voice covers picking the month.
+    await t.click(page.getByRole("link", { name: /Bravo Testchild: Records/ }));
+    await page.getByRole("heading", { name: "Records", level: 1 }).waitFor();
+    const monthSelect = page.getByTestId("records-sessions").getByLabel("Month", { exact: true });
+    await center(monthSelect);
+    await t.caption("Back on Records, that month no longer has any imported sessions.", { wait: false });
+    await t.point(monthSelect, { holdMs: 300 });
+    if (importedMonth && (await monthSelect.inputValue()) !== importedMonth) {
+      await monthSelect.selectOption(importedMonth);
+      await page.waitForURL(new RegExp(`month=${importedMonth}`));
+      await t.pause(600);
     }
-    await t.point(sessions.locator("tbody tr").first());
-    await t.caption(
-      "Each row is one session: the date, service code, start time, units, staff code and where.",
-    );
-
-    // Add a session
-    await t.caption("To record a session, click Add a session.", { wait: false });
-    await t.pause(1800);
-    await t.click(page.getByTestId("add-session"));
-    const form = page.getByTestId("session-form");
-    await center(form);
-    await t.caption("Choose the authorization and service code, then the date, start time and units.", {
-      wait: false,
-    });
-    await form.getByLabel("CPT code").selectOption("97153");
-    await t.point(form.getByLabel("Date"));
-    await form.getByLabel("Date").fill(await page.evaluate(() => new Date().toISOString().slice(0, 10)));
-    await t.pause(1200);
-    await t.typeSlow(form.getByLabel("Units (15 min)"), "8", { delayMs: 200 });
-    await t.caption("Staff go in as a short code, never a name.", { wait: false });
-    await t.typeSlow(form.getByLabel("Staff code"), "RBT-A", { delayMs: 140 });
-    await t.pause(1200);
-    await t.caption("Click Add session to save it.", { wait: false });
+    const summary = page.getByTestId("session-month-summary");
+    await pointBeside(t, summary);
     await t.pause(1500);
-    const today = await page.evaluate(() => new Date().toISOString().slice(0, 10));
-    await t.click(form.getByTestId("session-form-submit"));
-    await page.waitForURL(/month=/);
-    await page.waitForLoadState("networkidle").catch(() => {});
-    const newRow = sessions
-      .locator("tbody tr")
-      .filter({ hasText: today })
-      .filter({ hasText: "RBT-A" })
-      .first();
-    await newRow.waitFor();
-    await t.pause(800);
-    await t.caption("Click Close to put the form away.", { wait: false });
-    await t.pause(1500);
-    await t.click(page.getByTestId("add-session"));
-    await form.waitFor({ state: "detached" });
-    await center(sessions.getByRole("heading", { name: "Sessions" }));
-    await page.evaluate(() => window.scrollBy({ top: 150, behavior: "smooth" }));
-    await t.pause(700);
-    await pointBeside(t, newRow);
-    await t.caption("The session is saved, and the list opens the month it belongs to.", { wait: false });
-    await t.pause(2200);
-    await pointBeside(t, page.getByTestId("session-month-summary"));
-    await t.pause(1500);
-    await pointBeside(t, newRow);
-    await t.pause(600);
-
-    // Goal data
-    await t.caption("Goal data, the scores from each session, lives on the Goals page.", { wait: false });
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
-    await t.pause(800);
-    await t.click(page.getByRole("link", { name: /Bravo Testchild/ }).first());
-    await page.getByRole("heading", { level: 1 }).waitFor();
-    const goalsLink = page.getByRole("link", { name: "Goals", exact: true }).first();
-    await t.pause(800);
-    await t.click(goalsLink);
-    const data = page.getByTestId("goal-data-1");
-    await data.waitFor();
-    const graph = data.locator("xpath=preceding-sibling::*[1]");
-    await center(graph);
-    await t.point(graph);
-    await t.caption("Each goal shows a graph of its data. Open Data to add a point or see the latest ones.", {
-      wait: false,
-    });
-    await t.pause(2500);
-    await t.click(data.locator("summary"));
-    await center(data.locator("table").last());
-    await t.point(data.locator("table").last().locator("tr").first());
-    await t.caption("Sessions and goal data both go into the client's record, and into its export.");
 
     // Record export
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
-    await t.click(page.getByRole("link", { name: /Bravo Testchild/ }).first());
-    await page.getByRole("heading", { level: 1 }).waitFor();
-    await t.caption("Families have a right to a copy of their child's record. Yoma makes the copy for you.");
-    await t.caption("Open the client's menu, the three dots next to the name.", { wait: false });
-    await t.pause(2000);
-    await t.click(page.getByRole("button", { name: "Actions for client" }));
+    await t.click(page.getByTestId("overview-link"));
+    const actions = page.getByRole("button", { name: "Actions for client" });
+    await actions.waitFor();
+    await t.caption(
+      "Families have a right to a copy of their child's record. Yoma puts it together for you.",
+    );
+    await t.caption("Open the menu next to the client's name, and choose Client record export.", {
+      wait: false,
+    });
+    await t.pause(1500);
+    await t.click(actions);
     await t.click(page.getByRole("menuitem", { name: "Client record export…" }));
     const dialog = page.getByRole("dialog", { name: "Client record export" });
     await dialog.waitFor();
     await t.point(dialog.locator("p.muted").first());
     await t.caption(
-      "Only BCBAs can do this. The copy includes everything on record, even private intake history.",
+      "Only BCBAs can do this, because the copy includes everything, even private intake history.",
     );
-    await t.caption("First, record who asked, how they are related to the child, and the date they asked.", {
+    await t.caption("Write down who asked, how they're related to the child, and when they asked.", {
       wait: false,
     });
     await t.typeSlow(dialog.getByLabel("Who asked"), "Jordan Testparent");
-    await t.point(dialog.getByLabel("Relationship to the client"));
+    await t.point(dialog.getByLabel("Relationship to the client"), { holdMs: 300 });
     await dialog.getByLabel("Relationship to the client").selectOption("parent");
     await t.point(dialog.getByLabel("Requested on"));
-    await t.caption("The copy is due within 30 days of the request, so Yoma tracks the due date for you.");
-    await t.caption("Click Produce export. Yoma gathers the record into one ZIP file.", { wait: false });
-    await t.pause(2200);
+    await t.caption("The copy is due within 30 days, so Yoma tracks the due date. Click Produce export.", {
+      wait: false,
+    });
+    await t.pause(4000);
     await t.click(dialog.getByRole("button", { name: "Produce export" }));
     const done = dialog.getByTestId("record-export-done");
     await done.waitFor({ timeout: 120_000 });
     await t.point(done.locator("p").first());
     await t.caption(
-      "It holds the record as a PDF, spreadsheets of sessions, goal data and scores, and past packets.",
+      "You get one zip file: the record as a PDF, plus spreadsheets of sessions, goal data and scores.",
     );
-    await t.caption("Click Download to save it. Every download is logged as a disclosure.", { wait: false });
-    await t.pause(2200);
+    await t.caption("Click Download to save it. Every download is logged, so you can show who got a copy.", {
+      wait: false,
+    });
+    await t.pause(1500);
     const download = page.waitForEvent("download", { timeout: 60_000 });
     await t.click(done.getByTestId("record-export-download"));
     await download;
-    await t.pause(800);
     await t.click(done.getByRole("button", { name: "Close" }));
 
     // Record requests log
     const panel = page.getByTestId("record-requests");
     await center(panel);
-    await t.point(panel.getByRole("heading", { name: "Record requests" }));
-    await t.caption("The request now appears under Record requests on the client page.");
     await pointBeside(t, panel.getByTestId("record-request-due"));
-    await t.caption("It shows when the copy is due, and counts down until you mark it delivered.");
-    await t.caption("Once the family has the copy, open the row's menu and choose Mark delivered.", {
-      wait: false,
-    });
-    await t.pause(2200);
-    await t.click(panel.getByRole("button", { name: "Actions for record request" }));
-    await t.click(page.getByRole("menuitem", { name: "Mark delivered…" }));
-    const delivered = page.getByRole("dialog", { name: "Mark the record request delivered" });
-    await delivered.waitFor();
-    await t.caption("Enter the day it was delivered and how it was sent.", { wait: false });
-    await t.point(delivered.getByLabel("How"));
-    await delivered.getByLabel("How").selectOption("portal");
-    await t.pause(2000);
-    await t.click(delivered.getByRole("button", { name: "Mark delivered" }));
-    await panel.getByText("delivered").first().waitFor();
-    await t.point(panel.locator("tbody tr").first());
-    await t.caption("The request is closed as delivered.");
-    await t.caption("To find a past copy, click Exports produced.", { wait: false });
-    await t.pause(1800);
-    await t.click(panel.locator("summary").filter({ hasText: "Exports produced" }));
-    const past = panel.locator("details li").first();
-    await past.waitFor();
-    await pointBeside(t, past.locator("a"));
-    await t.caption("Each copy is listed by when it was made. Click the date to download that copy again.");
+    await t.caption("The request is listed under Record requests, with a countdown to its due date.");
+    await t.point(panel.getByRole("button", { name: "Actions for record request" }));
+    await t.caption(
+      "When the family has the copy, choose Mark delivered from this menu to close the request.",
+    );
 
     await t.finish(
-      "You can browse sessions by month, record a session, and give a family a copy of the record on time.",
+      "You can browse sessions by month, add or import sessions, and give a family a copy of the record on time.",
     );
   },
 });

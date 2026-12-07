@@ -86,6 +86,9 @@ export default defineTour({
 
     await t.point(page.locator(".topbar .who"));
     await t.caption("Your name and role show here. What you can see and change depends on your role.");
+    await t.caption(
+      "Click your name to open your own preferences, such as whether Yoma celebrates an approval.",
+    );
     await t.point(page.locator(".topbar .demo-pill"));
     await t.caption("This version holds fictional clients only. Never type in real client information.");
     await t.point(page.getByRole("button", { name: "Sign out" }));

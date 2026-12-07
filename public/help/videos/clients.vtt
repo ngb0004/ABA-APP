@@ -1,145 +1,157 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:08.405
+00:00:00.000 --> 00:00:07.823
 Adding and managing clients. Add a client, find them in your list, and use the client page as the home for their records.
 
 2
-00:00:10.728 --> 00:00:17.403
+00:00:10.119 --> 00:00:16.965
 Clients lists every child your practice serves. The Active tab shows who you see now.
 
 3
-00:00:17.403 --> 00:00:22.508
-For each client you see the insurance, the current authorization and the day it ends.
+00:00:16.967 --> 00:00:23.779
+Each row shows the insurance, the current authorization, and the day it ends. So you can see what is coming up.
 
 4
-00:00:22.508 --> 00:00:26.478
-To add a client, click New client.
+00:00:23.782 --> 00:00:27.498
+To add a child, click New client.
 
 5
-00:00:26.478 --> 00:00:32.602
-For now Yoma holds fictional clients only. Use made-up names, dates and addresses, never a real child.
+00:00:27.500 --> 00:00:33.030
+For now, Yoma holds made-up clients only. Never type in a real child's details.
 
 6
-00:00:32.602 --> 00:00:37.108
-Type the child's name, as it should appear on plans and letters.
+00:00:33.033 --> 00:00:37.308
+Type the child's name the way it should appear on plans and letters.
 
 7
-00:00:37.108 --> 00:00:40.829
+00:00:37.318 --> 00:00:41.120
 Add the date of birth. Yoma works out the child's age from it.
 
 8
-00:00:40.829 --> 00:00:48.834
-Then the address where sessions happen. Payor rules can depend on the state.
+00:00:41.122 --> 00:00:50.082
+Then the address where sessions happen. Some payor rules depend on the state.
 
 9
-00:00:48.834 --> 00:00:55.554
-Preferred name, Sex, Has an IEP or IFSP and the payor events are optional. Fill or tick them only if they apply.
+00:00:50.086 --> 00:00:57.384
+Tick a payor event only if it has happened. Next to each one, Yoma shows the form that payor asks for.
 
 10
-00:00:55.554 --> 00:01:02.520
-Add each parent or guardian. Click Add guardian.
+00:00:57.388 --> 00:01:04.423
+Now add each parent or guardian. Click Add guardian.
 
 11
-00:01:02.520 --> 00:01:09.054
-Tick Legal custody and May sign when they apply. The custody answer in intake also counts.
+00:01:04.425 --> 00:01:10.601
+Tick Legal custody if it applies, and May sign if this parent signs the plan.
 
 12
-00:01:09.054 --> 00:01:14.386
-Confirm the client is fictional. Yoma won't save the client without this tick.
+00:01:10.603 --> 00:01:15.389
+Confirm the client is made up. Yoma won't save without this tick.
 
 13
-00:01:14.386 --> 00:01:17.332
+00:01:15.391 --> 00:01:18.342
 Then click Create client.
 
 14
-00:01:17.332 --> 00:01:23.170
-This is the new client's page. Everything about this child starts here.
+00:01:18.344 --> 00:01:24.024
+This is the child's page. Everything about this client starts here.
 
 15
-00:01:23.170 --> 00:01:29.772
-These tabs open each part of the record: intake, assessments, goals, treatment plan and records.
+00:01:24.026 --> 00:01:33.037
+The tabs along the top open each part of the record: intake, assessments, goals, the treatment plan, and records.
 
 16
-00:01:29.772 --> 00:01:36.751
-Here are the child's details. Insurance and diagnoses are added next, on the Records page.
+00:01:33.042 --> 00:01:41.018
+Here are the details you just typed. You add insurance and diagnoses on the Records tab.
 
 17
-00:01:36.751 --> 00:01:43.523
-Once the parent intake is filled in, safety notes like allergies or running away show here for staff.
+00:01:41.020 --> 00:01:49.014
+Dana is marked May sign. Yoma lists her as a signer once the parent intake records who has custody.
 
 18
-00:01:43.523 --> 00:01:48.503
-Less common actions sit in the ⋯ menu next to the name. Only a BCBA sees this menu.
+00:01:49.016 --> 00:01:57.193
+After the intake, safety notes such as allergies show here, so every staff member sees them.
 
 19
-00:01:48.503 --> 00:01:54.945
-Client record export makes a copy of the whole record when a family asks for one.
+00:01:57.195 --> 00:02:05.919
+Care team is who works with this child. BCaBAs and RBTs who aren't admins only see the clients they're assigned to.
 
 20
-00:01:54.945 --> 00:02:00.645
-Mark inactive is for a client who stops services, for example after moving to another provider.
+00:02:05.921 --> 00:02:10.000
+Choose a person in Assign staff to add them.
 
 21
-00:02:00.645 --> 00:02:08.340
-Alerts and due dates stop for an inactive client. Nothing is deleted, and every record stays readable.
+00:02:10.002 --> 00:02:12.504
+Riley can now open this client.
 
 22
-00:02:08.340 --> 00:02:12.063
-The date starts as today. Change it if services ended earlier.
+00:02:12.507 --> 00:02:21.693
+On an Organization plan, admins see Needs a care team on the caseload for a client with nobody assigned.
 
 23
-00:02:12.063 --> 00:02:16.323
-Choose the reason.
+00:02:21.695 --> 00:02:28.222
+Treatment plan shows the plan in progress. When you're ready, you start the first plan from here.
 
 24
-00:02:16.323 --> 00:02:20.526
-You can add a short note. Leave out names, birth dates and member IDs.
+00:02:28.224 --> 00:02:34.569
+Less common actions are in the ⋯ menu next to the name. Only a BCBA sees it.
 
 25
-00:02:20.526 --> 00:02:23.290
-Click Mark inactive to save.
+00:02:34.571 --> 00:02:41.317
+Client record export makes a copy of the whole record, for when a family asks for one.
 
 26
-00:02:23.290 --> 00:02:27.370
-A banner now shows the date and reason on every page of this client.
+00:02:41.325 --> 00:02:46.744
+Mark inactive is for a child who stops services, for example after a move.
 
 27
-00:02:27.370 --> 00:02:33.915
-Corrections, like insurance or intake, still save. New plans, sessions and goal data wait until reactivation.
+00:02:46.747 --> 00:02:53.560
+Alerts and due dates stop for an inactive client. Nothing is deleted, and every record stays readable.
 
 28
-00:02:33.915 --> 00:02:38.597
-Inactive clients leave your caseload and the Active list. Let's find this one.
+00:02:53.564 --> 00:02:58.147
+Check the date, then choose the reason.
 
 29
-00:02:38.597 --> 00:02:42.969
-Open the Inactive tab.
+00:02:58.156 --> 00:03:00.917
+Click Mark inactive to save.
 
 30
-00:02:42.969 --> 00:02:46.571
-Here it is, with the date it became inactive and the reason.
+00:03:00.922 --> 00:03:05.484
+A banner now shows the date and reason on every page for this client.
 
 31
-00:02:46.571 --> 00:02:49.306
-If the family comes back, open the client.
+00:03:05.486 --> 00:03:12.823
+You can still fix things like insurance. New plans, sessions and goal data wait until the client is active again.
 
 32
-00:02:49.306 --> 00:02:55.195
-Open the ⋯ menu and choose Reactivate.
+00:03:12.827 --> 00:03:17.735
+Inactive clients leave the Active list. To find one, go back to Clients.
 
 33
-00:02:55.195 --> 00:02:59.457
-The client goes back on your caseload, and alerts and due dates return.
+00:03:17.742 --> 00:03:22.190
+Then open the Inactive tab.
 
 34
-00:02:59.457 --> 00:03:03.336
-The audit log keeps the full history. Click Reactivate client.
+00:03:22.193 --> 00:03:24.775
+Here she is, with the date and the reason.
 
 35
-00:03:03.336 --> 00:03:08.196
-The banner is gone. The client is active again, with every record still in place.
+00:03:24.779 --> 00:03:27.596
+If the family comes back, open the client.
 
 36
-00:03:08.200 --> 00:03:18.061
-That's it. You can add a client, find your way around the client page, and mark a client inactive or active. Find every how-to video under Help in the menu.
+00:03:27.601 --> 00:03:33.795
+Open the ⋯ menu and choose Reactivate.
+
+37
+00:03:33.797 --> 00:03:37.484
+Alerts and due dates come back. Click Reactivate client.
+
+38
+00:03:37.492 --> 00:03:42.834
+The client is active again, with every record in place. The audit log keeps the history.
+
+39
+00:03:42.840 --> 00:03:53.966
+That's it. You can add a client, find your way around the client page, build the care team, and mark a client inactive or active. Find every how-to video under Help in the menu.

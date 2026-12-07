@@ -98,7 +98,7 @@ describe("narration timing", () => {
     expect(lines[lines.length - 1]).toBe(
       endSpeech("You can sign in, read your caseload, and find every part of the app."),
     );
-    expect(lines.length).toBe(26);
+    expect(lines.length).toBe(27);
   });
 });
 
@@ -129,24 +129,10 @@ describe("narration mixing", () => {
 });
 
 describe("shipped how-to videos", () => {
-  // Re-recorded with the narrator so far. When a section is re-recorded, remove it from this list.
-  const NOT_YET_NARRATED = new Set([
-    "clients",
-    "intake",
-    "assessments",
-    "goals",
-    "treatment-plan",
-    "reauth-packet",
-    "records",
-    "payors",
-    "team",
-    "audit",
-  ]);
   const videos = join(__dirname, "../../public/help/videos");
   const files = readdirSync(videos).filter((f) => f.endsWith(".mp4"));
 
   it.each(files)("%s has the narrator's voice (mono AAC) and H.264 video", (f) => {
-    const key = f.replace(/\.mp4$/, "");
     const out = execFileSync("ffprobe", [
       "-v",
       "error",
@@ -157,10 +143,6 @@ describe("shipped how-to videos", () => {
       join(videos, f),
     ]).toString();
     expect(out).toContain("codec_name=h264|codec_type=video");
-    if (NOT_YET_NARRATED.has(key)) {
-      expect(out, `${key} now has audio: remove it from NOT_YET_NARRATED`).not.toContain("codec_type=audio");
-      return;
-    }
     expect(out).toContain("codec_name=aac|codec_type=audio|channels=1");
   });
 });

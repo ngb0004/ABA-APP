@@ -1,113 +1,141 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:07.252
+00:00:00.000 --> 00:00:06.814
 Parent intake. Record what the family tells you at intake, and see which answers never go to the AI.
 
 2
-00:00:07.955 --> 00:00:12.638
+00:00:07.524 --> 00:00:12.205
 Parent intake is where you record what the family told you at the first visit.
 
 3
-00:00:12.638 --> 00:00:16.778
-Open the client. Here, a new client whose intake hasn't been started.
+00:00:12.208 --> 00:00:18.089
+Its answers feed the staff safety summary, who may sign, and the background of the treatment plan.
 
 4
-00:00:16.778 --> 00:00:21.442
-Click Intake.
+00:00:18.092 --> 00:00:23.336
+Open the client. Here, a new client whose intake hasn't been started.
 
 5
-00:00:21.442 --> 00:00:25.283
-You type in the answers from the family's completed intake form.
+00:00:23.339 --> 00:00:29.014
+Sam is marked May sign, but Yoma waits for the custody answer from the intake.
 
 6
-00:00:25.283 --> 00:00:31.152
-Every question needs an answer, or a tick in None / not applicable, before you submit.
+00:00:29.017 --> 00:00:33.396
+Click the Intake tab.
 
 7
-00:00:31.152 --> 00:00:36.516
-Write the main concerns the way the family put them.
+00:00:33.398 --> 00:00:37.209
+Type in the answers from the family's completed intake form.
 
 8
-00:00:36.516 --> 00:00:39.957
-Some questions are a list to choose from.
+00:00:37.211 --> 00:00:43.089
+Before you submit, every question needs an answer, or a tick in None / not applicable.
 
 9
-00:00:39.957 --> 00:00:45.853
-If a question doesn't apply, tick None / not applicable so it counts as answered.
+00:00:43.091 --> 00:00:46.588
+Write the main concerns the way the family put them.
 
 10
-00:00:45.853 --> 00:00:53.305
-Questions marked safety matter for every visit. A Yes shows on the client page for staff.
+00:00:46.591 --> 00:00:53.268
+You don't need to save. About a second after you stop typing, Yoma saves, and shows All changes saved.
 
 11
-00:00:53.305 --> 00:00:57.115
-Add a comment to say more.
+00:00:53.269 --> 00:00:57.137
+So if you're called away, nothing you typed is lost.
 
 12
-00:00:57.115 --> 00:01:02.452
-This page doesn't save by itself. Click Save draft often, and before you leave.
+00:00:57.139 --> 00:01:01.415
+Some questions are a list to choose from.
 
 13
-00:01:02.452 --> 00:01:06.593
-Draft saved. You can come back later and carry on where you left off.
+00:01:01.417 --> 00:01:07.360
+If a question doesn't apply, tick None / not applicable. That counts as an answer.
 
 14
-00:01:06.593 --> 00:01:12.112
-Now look at the Family section, higher up the page. These questions are handled differently.
+00:01:07.362 --> 00:01:15.245
+Questions marked safety matter for every visit. A Yes shows on the client page for staff.
 
 15
-00:01:12.112 --> 00:01:17.454
-Abuse, suicidal statements, family psychiatric history and custody are marked restricted.
+00:01:15.253 --> 00:01:19.068
+Add a comment to say more.
 
 16
-00:01:17.454 --> 00:01:22.194
-Only a BCBA sees or answers them. Other team members never see these questions.
+00:01:19.071 --> 00:01:22.431
+Now say you click Yes on the wrong question.
 
 17
-00:01:22.194 --> 00:01:25.555
-Yoma never sends these answers to the AI writing helper.
+00:01:22.433 --> 00:01:29.107
+To clear it, tick None / not applicable, then untick it. The question is empty again.
 
 18
-00:01:25.555 --> 00:01:29.635
-If a plan needs to mention them, you write those sentences yourself.
+00:01:29.110 --> 00:01:36.321
+A cleared answer is removed when Yoma saves. So a mistaken Yes never shows as a safety warning.
 
 19
-00:01:29.635 --> 00:01:35.097
-The AI also never gets the child's name, birth date or member ID. It sees [Client] instead.
+00:01:36.323 --> 00:01:40.822
+A list question works the same way. Say you pick an answer here by mistake.
 
 20
-00:01:35.097 --> 00:01:39.895
-Answer them like any other question. Custody also decides who may sign the plan.
+00:01:40.824 --> 00:01:44.921
+To clear it, choose the blank Choose… option at the top of the list.
 
 21
-00:01:39.895 --> 00:01:45.496
-When every question is answered, click Submit intake.
+00:01:44.922 --> 00:01:50.081
+Now look at the Family section, further down. These questions are handled differently.
 
 22
-00:01:45.496 --> 00:01:50.595
-Some questions are still empty, so nothing is submitted. Yoma lists each one for you.
+00:01:50.083 --> 00:01:56.267
+Abuse, suicidal statements, family psychiatric history and custody are marked restricted.
 
 23
-00:01:50.595 --> 00:01:56.623
-A failed submit doesn't save either. Click Save draft to keep what you just typed.
+00:01:56.269 --> 00:02:02.007
+Only a BCBA sees or answers them. Other team members never see these questions.
 
 24
-00:01:56.623 --> 00:02:00.105
-Then answer the rest, or mark them none, and submit again.
+00:02:02.010 --> 00:02:06.025
+Yoma never sends these answers to the AI writing helper.
 
 25
-00:02:00.105 --> 00:02:04.113
-To go back, click the client's name at the top of the page.
+00:02:06.026 --> 00:02:10.156
+If a plan needs to mention them, you write those sentences yourself.
 
 26
-00:02:04.113 --> 00:02:10.212
-Back on the client page, the allergy now shows in the staff safety summary.
+00:02:10.158 --> 00:02:17.164
+The AI also never gets the child's name, birth date or member ID. It sees [Client] instead.
 
 27
-00:02:10.212 --> 00:02:14.235
-And with custody answered, Yoma can now show who may sign the plan.
+00:02:17.166 --> 00:02:22.613
+Answer them like any other question. Custody also decides who may sign the plan.
 
 28
-00:02:14.240 --> 00:02:23.500
-That's it. You can record a parent intake, save it as you go, and know which answers stay private. Find every how-to video under Help in the menu.
+00:02:22.615 --> 00:02:27.361
+Save draft is still here if you'd like to save right away, before you step out.
+
+29
+00:02:27.362 --> 00:02:32.964
+When every question is answered, click Submit intake.
+
+30
+00:02:32.965 --> 00:02:38.744
+Some questions are still empty, so the intake isn't submitted yet. Yoma lists each one.
+
+31
+00:02:38.750 --> 00:02:44.779
+Your answers are kept as a draft. Fill in the rest, or mark them none, and submit again.
+
+32
+00:02:44.801 --> 00:02:47.723
+Now go back to the client's Overview tab.
+
+33
+00:02:47.729 --> 00:02:53.882
+The allergy now shows in the staff safety summary.
+
+34
+00:02:53.884 --> 00:02:58.592
+And with custody answered, Sam is now listed as someone who may sign the plan.
+
+35
+00:02:58.600 --> 00:03:09.122
+That's it. You can record a parent intake, let it save as you go, clear an answer, and know which answers stay private. Find every how-to video under Help in the menu.
