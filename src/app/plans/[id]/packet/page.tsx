@@ -144,6 +144,27 @@ export default async function PacketPage({ params }: { params: Promise<{ id: str
                       </div>
                     ))}
                     {i.action && <div className="muted">Suggested action: {i.action}</div>}
+                    {(i.goTo || i.payorDocument) && (
+                      <div className="checklist-links">
+                        {i.goTo && (
+                          <Link href={i.goTo.href} data-testid={`checklist-go-${i.kind}`}>
+                            {i.goTo.label} <span aria-hidden="true">→</span>
+                          </Link>
+                        )}
+                        {i.payorDocument && (
+                          <a
+                            href={i.payorDocument.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-testid="checklist-payor-document"
+                          >
+                            {i.payorDocument.label}
+                            <span className="visually-hidden"> (opens in a new tab)</span>{" "}
+                            <span aria-hidden="true">↗</span>
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td className="muted" data-label="Source">
                     {i.source.replace("_", " ")}

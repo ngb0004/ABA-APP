@@ -57,21 +57,28 @@ const norm = (s: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+const KIND_FOR: [RegExp, string][] = [
+  [
+    /\bdiagnostic (?:re)?evaluation\b|\b(?:asd|autism)\b.*\bdiagnosis\b|\bdiagnosis\b.*\b(?:clinician|provider)\b/,
+    "diagnostic_evaluation",
+  ],
+  [/\biep\b/, "iep"],
+  [/\bifsp\b/, "ifsp"],
+];
+
+/** The attachment kind a document name means, when it names one (first match). */
+export function documentKind(doc: string): string | undefined {
+  const n = norm(doc);
+  return KIND_FOR.find(([re]) => re.test(n))?.[1];
+}
+
 /** Generic document matching (not payor-specific): attachment kinds and titles, plus plan-generated documents. */
 export function documentPresent(
   doc: string,
   ctx: EvalContext,
 ): { present: boolean; how: string; documentDate?: Day | null } {
   const n = norm(doc);
-  const kindFor: [RegExp, string][] = [
-    [
-      /\bdiagnostic (?:re)?evaluation\b|\b(?:asd|autism)\b.*\bdiagnosis\b|\bdiagnosis\b.*\b(?:clinician|provider)\b/,
-      "diagnostic_evaluation",
-    ],
-    [/\biep\b/, "iep"],
-    [/\bifsp\b/, "ifsp"],
-  ];
-  for (const [re, kind] of kindFor) {
+  for (const [re, kind] of KIND_FOR) {
     if (re.test(n)) {
       const hit = ctx.attachments.find((a) => a.kind === kind);
       if (hit) return { present: true, how: `attachment "${hit.title}"`, documentDate: hit.documentDate };

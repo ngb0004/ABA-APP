@@ -31,9 +31,20 @@ import { parseFrozen, renderApprovedText, type SectionDrift } from "../plan/froz
 import { loadPlanBundle } from "../plan/context";
 import { assertPlanClientActive } from "./client-status";
 import { historicalAsOf, historicalRuleResults } from "../inactive-view";
+import {
+  CHECKLIST_RULE_TYPES,
+  checklistLink,
+  documentTarget,
+  payorDocumentLink,
+  type ChecklistKind,
+  type ChecklistLink,
+  type ChecklistTarget,
+} from "./checklist-links";
+import type { Role } from "@prisma/client";
 
 export type ChecklistItem = {
   key: string;
+  kind: ChecklistKind;
   label: string;
   status: "ok" | "missing" | "warn" | "todo";
   source: "auto" | "payor_rule" | "letter";
@@ -41,7 +52,31 @@ export type ChecklistItem = {
   done?: boolean;
   /** Lines shown under the item (outcome measures: last given and due dates). */
   notes?: string[];
+  /** Where the work is done in the app, for an item that is not ok (src/lib/services/checklist-links.ts). */
+  target?: ChecklistTarget;
+  /** The payor's own document behind a rule, when it has a web address. */
+  payorSource?: { name: string | null; url: string | null };
 };
+
+/** A checklist row with its links resolved for the viewer's role. */
+export type ChecklistRow = ChecklistItem & { goTo?: ChecklistLink; payorDocument?: ChecklistLink };
+
+/**
+ * Links for the rows that still need work (ok and ticked-done rows get none). No role (an inactive
+ * client's read-only packet) means no links.
+ */
+export function linkChecklist(
+  items: ChecklistItem[],
+  ids: { planId: string; clientId: string },
+  role: Role | null,
+): ChecklistRow[] {
+  return items.map((i) => {
+    if (i.status === "ok" || i.done || !role) return i;
+    const goTo = i.target && checklistLink(i.target, ids, role);
+    const payorDocument = i.payorSource && payorDocumentLink(i.payorSource);
+    return { ...i, ...(goTo ? { goTo } : {}), ...(payorDocument ? { payorDocument } : {}) };
+  });
+}
 
 export function buildChecklist(
   b: PlanBundle,
@@ -51,75 +86,90 @@ export function buildChecklist(
   drift: Map<string, SectionDrift> = new Map(),
 ): ChecklistItem[] {
   const items: ChecklistItem[] = [];
-  const approved = b.plan.sections.every((s) => sectionDone(s.state));
+  const sectionTarget = (s: (typeof b.plan.sections)[number], why: "approve" | "reapprove") =>
+    ({ to: "section", sectionKey: s.key, ordinal: s.ordinal, title: s.title, why }) as const;
+  const firstOpen = b.plan.sections.find((s) => !sectionDone(s.state));
   items.push({
     key: "auto:plan",
+    kind: "plan_sections",
     label: "Treatment plan (all sections approved)",
-    status: approved ? "ok" : "missing",
+    status: firstOpen ? "missing" : "ok",
     source: "auto",
-    action: approved ? undefined : "Approve every section",
+    action: firstOpen ? "Approve every section" : undefined,
+    ...(firstOpen ? { target: sectionTarget(firstOpen, "approve") } : {}),
   });
-  const changed = [...drift.values()].filter((d) => d.status !== "unchanged").length;
+  const changedKeys = new Set([...drift].filter(([, d]) => d.status !== "unchanged").map(([k]) => k));
+  const changed = changedKeys.size;
+  const firstChanged = b.plan.sections.find((s) => changedKeys.has(s.key));
   if (changed)
     items.push({
       key: "auto:values",
+      kind: "plan_values",
       label: `Values changed since approval in ${changed} ${changed === 1 ? "section" : "sections"}`,
       status: "missing",
       source: "auto",
       action: "Re-approve each changed section on the plan",
+      ...(firstChanged ? { target: sectionTarget(firstChanged, "reapprove") } : {}),
     });
+  const noData = b.goals.find((g) => !g.dataPoints.length);
   items.push({
     key: "auto:graphs",
+    kind: "goal_graphs",
     label: `Progress graphs for ${b.goals.length} goal(s)`,
-    status: b.goals.every((g) => g.dataPoints.length) ? "ok" : "missing",
+    status: noData ? "missing" : "ok",
     source: "auto",
+    ...(noData ? { target: { to: "goal", goalId: noData.id } } : {}),
   });
   items.push({
     key: "auto:vbmapp",
+    kind: "vbmapp_grid",
     label: "VB-MAPP Milestones grid",
     status: b.administrations.length ? "ok" : "missing",
     source: "auto",
     action: b.administrations.length ? undefined : "Import and verify a VB-MAPP",
+    ...(b.administrations.length ? {} : { target: { to: "assessments" } }),
   });
   for (const a of b.client.attachments)
-    items.push({ key: `auto:att:${a.id}`, label: `Attachment: ${a.title}`, status: "ok", source: "auto" });
+    items.push({
+      key: `auto:att:${a.id}`,
+      kind: "attachment",
+      label: `Attachment: ${a.title}`,
+      status: "ok",
+      source: "auto",
+    });
   for (const r of results) {
-    if (
-      ![
-        "required_document",
-        "outcome_measure_schedule",
-        "signature_type",
-        "event_trigger",
-        "submission_channel",
-      ].includes(r.rule.type) ||
-      r.status === "n/a"
-    )
-      continue;
+    const type = CHECKLIST_RULE_TYPES.find((t) => t === r.rule.type);
+    if (!type || r.status === "n/a") continue;
     const missing = r.rawStatus === "fail";
     const key = `rule:${r.rule.id}`;
+    const status = missing ? (r.rule.verified ? "missing" : "warn") : r.rawStatus === "warn" ? "todo" : "ok";
     items.push({
       key,
+      kind: `rule:${type}`,
       label: r.message,
-      status: missing ? (r.rule.verified ? "missing" : "warn") : r.rawStatus === "warn" ? "todo" : "ok",
+      status,
       source: "payor_rule",
       action: missing
         ? r.rule.source.url
-          ? `Obtain from ${r.rule.source.name}: ${r.rule.source.url}`
+          ? `Obtain from ${r.rule.source.name ?? "the payor"}`
           : "Obtain and attach"
         : r.rawStatus === "warn"
           ? "Manual check"
           : undefined,
       done: done[key],
       ...(r.schedule ? { notes: r.schedule } : {}),
+      ...(status === "ok" ? {} : ruleTargets(type, r)),
     });
   }
   for (const f of scope)
     items.push({
       key: f.id,
+      kind: "payor_scope",
       label: f.message,
       status: "warn",
       source: "payor_rule",
       action: "Check the client's insurance on Records",
+      target: { to: "insurance" },
     });
   const letter = b.letters.find((l) => l.status === "confirmed");
   if (letter) {
@@ -131,6 +181,7 @@ export function buildChecklist(
       const key = `letter:${letter.id}:${i}`;
       items.push({
         key,
+        kind: "letter_requirement",
         label: `Letter requirement: ${req}`,
         status: done[key] ? "ok" : "todo",
         source: "letter",
@@ -140,12 +191,36 @@ export function buildChecklist(
     for (const f of (ex.fields ?? []).filter((x) => x.field === "deadline" && x.verified))
       items.push({
         key: `letter:${letter.id}:deadline`,
+        kind: "letter_deadline",
         label: `Letter deadline: ${String(f.value)}`,
         status: "todo",
         source: "letter",
       });
   }
   return items;
+}
+
+/** Where a payor-rule row's work is done, from the rule's own parameters (never its message). */
+function ruleTargets(
+  type: (typeof CHECKLIST_RULE_TYPES)[number],
+  r: RuleResult,
+): Pick<ChecklistItem, "target" | "payorSource"> {
+  const { params, source } = r.rule;
+  const param = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : undefined);
+  const requires = param("requires");
+  const target: ChecklistTarget | undefined =
+    type === "required_document"
+      ? documentTarget(param("doc") ?? "document")
+      : type === "outcome_measure_schedule"
+        ? { to: "assessments" }
+        : // Only an event that occurred and needs a missing document; whether an event applies is a manual check.
+          type === "event_trigger" && requires && r.rawStatus === "fail"
+          ? documentTarget(requires)
+          : undefined;
+  return {
+    ...(target ? { target } : {}),
+    ...(source.url ? { payorSource: { name: source.name, url: source.url } } : {}),
+  };
 }
 
 export async function packetView(ctx: OrgCtx, planId: string, asOf: Day) {
@@ -176,7 +251,12 @@ export async function packetView(ctx: OrgCtx, planId: string, asOf: Day) {
       // The restricted-history statement stays BCBA only here too (src/lib/sensitivity.ts).
       bundle: redactBundle(ctx.role, b),
       inactive,
-      checklist: buildChecklist(b, results, done, evaluated.scope, inactive ? new Map() : drift),
+      checklist: linkChecklist(
+        buildChecklist(b, results, done, evaluated.scope, inactive ? new Map() : drift),
+        { planId, clientId: b.client.id },
+        // An inactive client's packet is read-only: nothing to go and do.
+        inactive ? null : ctx.role,
+      ),
       drift: Object.fromEntries(drift),
       packet: b.plan.packet,
       /** Every exported PDF, newest first (each kept under its own hash). */

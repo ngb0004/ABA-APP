@@ -369,8 +369,10 @@ export function FormToggle(props: {
   children: React.ReactNode;
   testId?: string;
   secondary?: boolean;
+  /** Start open (a link that comes to record something). */
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!props.defaultOpen);
   return (
     <div>
       <button

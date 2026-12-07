@@ -11,6 +11,7 @@ import { goalNamesView, goalsView } from "@/lib/services/goals";
 import { canSeeGroup } from "@/lib/sensitivity";
 import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { InactiveBanner } from "@/components/inactive-banner";
+import { HashFocus } from "@/components/hash-focus";
 import { clientStatusSummary } from "@/lib/services/client-status";
 
 export const metadata: Metadata = { title: "Goals" };
@@ -364,6 +365,7 @@ export default async function GoalsPage({ params }: { params: Promise<{ id: stri
           </details>
         </div>
       )}
+      <HashFocus />
     </>
   );
 }

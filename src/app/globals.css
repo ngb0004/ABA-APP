@@ -1142,3 +1142,31 @@ details.collapsible[open] > summary {
   padding: 8px 12px;
   margin: 0 0 12px;
 }
+
+/* ---------------------------------------------------------------- checklist links */
+.checklist-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 4px;
+}
+.checklist-links a {
+  font-weight: 500;
+  text-decoration: underline;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* The place a link lands on (a plan section, a goal, the attachments panel). */
+.panel:target {
+  box-shadow: 0 0 0 3px rgba(0, 155, 58, 0.35);
+  scroll-margin-top: 16px;
+}

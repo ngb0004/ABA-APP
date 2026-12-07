@@ -9,6 +9,7 @@ import { can } from "@/lib/permissions";
 import { planView } from "@/lib/services/plans";
 import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { InactiveBanner } from "@/components/inactive-banner";
+import { HashFocus } from "@/components/hash-focus";
 
 export const metadata: Metadata = { title: "Treatment plan" };
 
@@ -144,6 +145,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         )}
       </div>
       <AuditPanel checks={v.checks} />
+      <HashFocus />
     </>
   );
 }

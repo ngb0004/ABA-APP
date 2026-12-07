@@ -29,6 +29,7 @@ import {
 } from "@/lib/services/records";
 import { asOfToday, orNotFound, requirePageCtx, uuidParam } from "@/lib/server/page-session";
 import { InactiveBanner } from "@/components/inactive-banner";
+import { HashFocus } from "@/components/hash-focus";
 import { clientStatusSummary } from "@/lib/services/client-status";
 
 export const metadata: Metadata = { title: "Records" };
@@ -40,10 +41,12 @@ export default async function RecordsPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ month?: string; attach?: string }>;
 }) {
   const id = await uuidParam(params);
-  const { month: requestedMonth } = await searchParams;
+  const { month: requestedMonth, attach } = await searchParams;
+  // A packet checklist link names the kind of document to record: open the form with it chosen.
+  const attachKind = ATTACHMENT_KINDS.find((k) => k === attach);
   const ctx = await requirePageCtx();
   const [{ client: c, sessions, months, month, payors, see, age }, status] = await orNotFound(() =>
     Promise.all([clientRecords(ctx, id, { month: requestedMonth }), clientStatusSummary(ctx, id)]),
@@ -229,7 +232,7 @@ export default async function RecordsPage({
 
       {/* Insurance, member IDs and benefits checks: the payor group (not RBTs). */}
       {see.payor && (
-        <div className="panel" data-testid="records-insurance">
+        <div className="panel" data-testid="records-insurance" id="insurance">
           <h2 style={{ marginTop: 0 }}>Insurance</h2>
           {c.payors.length > 0 && (
             <p className="muted">
@@ -439,7 +442,7 @@ export default async function RecordsPage({
         )}
       </div>
 
-      <div className="panel" data-testid="records-attachments">
+      <div className="panel" data-testid="records-attachments" id="attachments">
         <h2 style={{ marginTop: 0 }}>Attachments</h2>
         <table>
           <tbody>
@@ -483,10 +486,11 @@ export default async function RecordsPage({
         </table>
         {!c.attachments.length && <p className="muted">No attachments recorded.</p>}
         {canDocs && (
-          <FormToggle label="Record an attachment" testId="add-attachment">
+          <FormToggle label="Record an attachment" testId="add-attachment" defaultOpen={!!attachKind}>
             <RecordForm
               url={`${base}/attachments`}
               fields={attFields}
+              initial={attachKind ? { kind: attachKind } : undefined}
               submitLabel="Record attachment"
               testId="attachment-form"
             />
@@ -581,6 +585,7 @@ export default async function RecordsPage({
           </div>
         )}
       </div>
+      <HashFocus />
     </>
   );
 }
