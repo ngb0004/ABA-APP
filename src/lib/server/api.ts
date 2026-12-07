@@ -28,7 +28,7 @@ export function api<P = Record<string, string>>(fn: Handler<P>) {
       const out = await fn(req, ctx, params);
       return out instanceof Response ? out : NextResponse.json(out ?? { ok: true });
     } catch (e) {
-      const res = errorResponse(e);
+      const res = errorResponse(e, req);
       // A refused client (src/lib/access/clients.ts) wrote its own access:denied row already.
       const audited = !!(e as { audited?: unknown } | null)?.audited;
       if (DENIED_STATUSES.has(res.status) && !audited)
@@ -50,7 +50,42 @@ export function assertSameOrigin(req: Request) {
   if (new URL(origin).host !== host) throw new HttpError(403, "Cross-origin request rejected");
 }
 
-export function errorResponse(e: unknown) {
+/**
+ * What an unhandled error was, for the server log: its kind, the route pattern (ids replaced),
+ * a database error's code and the table/column it names, an upstream API's status, and the
+ * first stack frame. Structure only: never the message, which can quote query data.
+ */
+export function errorShape(e: unknown, req?: Request): Record<string, unknown> {
+  const out: Record<string, unknown> = { name: e instanceof Error ? e.name : typeof e };
+  if (req)
+    out.route = `${req.method} ${new URL(req.url).pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ":id")}`;
+  const x = (e ?? {}) as {
+    code?: unknown;
+    status?: unknown;
+    meta?: Record<string, unknown>;
+    stack?: unknown;
+  };
+  if (typeof x.code === "string" && /^[A-Z0-9_]{2,12}$/.test(x.code)) out.code = x.code;
+  if (typeof x.status === "number") out.upstreamStatus = x.status;
+  if (x.meta && typeof x.meta === "object")
+    for (const k of ["modelName", "table", "column", "field_name", "target", "constraint"]) {
+      const v = x.meta[k];
+      if (typeof v === "string" && /^[\w."-]{1,80}$/.test(v)) out[k] = v;
+      else if (Array.isArray(v) && v.every((s) => typeof s === "string" && /^[\w."-]{1,80}$/.test(s)))
+        out[k] = v;
+    }
+  if (typeof x.stack === "string") {
+    const frame = x.stack.split("\n").find((l) => /^\s+at /.test(l));
+    if (frame)
+      out.at = frame
+        .trim()
+        .replace(/\(.*[\\/](src|node_modules)[\\/]/, "($1/")
+        .slice(0, 160);
+  }
+  return out;
+}
+
+export function errorResponse(e: unknown, req?: Request) {
   if (e instanceof HttpError)
     return NextResponse.json(
       { ...e.data, error: e.message, ...(e.issues?.length ? { issues: e.issues } : {}) },
@@ -74,7 +109,7 @@ export function errorResponse(e: unknown) {
   if (e instanceof Error && /Record to update not found|No .* found/.test(e.message))
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   // Never echo internal errors: they can contain query data.
-  log.error("Unhandled API error", { name: e instanceof Error ? e.name : typeof e });
+  log.error("Unhandled API error", errorShape(e, req));
   return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
 }
 
