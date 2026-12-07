@@ -55,6 +55,37 @@ describe("section templates", () => {
     }
   });
 
+  it("every prompt fits the placeholder check's length, so each one blocks approval until filled", () => {
+    for (const s of ALL)
+      for (const o of SECTION_TEMPLATES[s.key].outline)
+        expect(o.prompt.length, `${s.key}: ${o.prompt}`).toBeLessThanOrEqual(120);
+  });
+
+  it("prompts never ask the BCBA to type figures the record already holds", () => {
+    // Typed figures are unsourced: they are flagged in the audit and can drift from the record.
+    const asksForFigure = [
+      /\bdates?\b(?![^;]*\brecord\b)/i,
+      /how many/i,
+      /hours and units for/i,
+      /main scores/i,
+      /time block/i,
+      /\bcodes?\b(?![^;]*\b(record|authorization)\b)/i,
+    ];
+    for (const s of ALL)
+      for (const o of SECTION_TEMPLATES[s.key].outline) {
+        if (/date the signature when you sign/i.test(o.prompt)) continue;
+        if (/each recommended code and its purpose/i.test(o.prompt)) continue;
+        for (const re of asksForFigure) expect(o.prompt, `${s.key}: ${o.heading}`).not.toMatch(re);
+      }
+  });
+
+  it("the sensitive-history prompt says what to do when there is no statement", () => {
+    for (const key of ["biopsychosocial", "background"] as const) {
+      const o = SECTION_TEMPLATES[key].outline.find((x) => x.heading === "Additional history")!;
+      expect(o.prompt).toMatch(/delete this heading if there is none/);
+    }
+  });
+
   it("templates never use the auto-filled client or caregiver placeholders, or value tokens", () => {
     for (const s of ALL) {
       const text = templateText(s.key)!;
@@ -114,11 +145,46 @@ describe("section info panel", () => {
         template: SECTION_TEMPLATES.signatures_attestation,
         items,
         bcbaOnly: true,
-        onStart: () => {},
+        onStart: () => true,
         onClose: () => {},
       }),
     );
     expect(html).toContain("Start from template");
-    expect(html).toContain("You write this section.");
+    // Said once, in bold, not repeated by the purpose sentence.
+    expect(decode(html).match(/You write this section/g)).toHaveLength(1);
+    expect(SECTION_TEMPLATES.telehealth_readiness.purpose).not.toMatch(/You write this section/);
+    // Editors get the bracket note; it shows the brackets it talks about.
+    expect(decode(html)).toContain("replace each [bracketed] prompt");
+  });
+
+  it("read-only viewers do not get the note about replacing prompts", () => {
+    const html = renderToStaticMarkup(
+      createElement(SectionInfo, {
+        id: "info",
+        sectionKey: "coordination_of_care",
+        template: SECTION_TEMPLATES.coordination_of_care,
+        items: [],
+        bcbaOnly: false,
+        onClose: () => {},
+      }),
+    );
+    expect(html).not.toContain("bracketed");
+    expect(html).not.toContain("info-note-");
+  });
+
+  it("each panel is named after its own section", () => {
+    const html = renderToStaticMarkup(
+      createElement(SectionInfo, {
+        id: "info",
+        titleId: "title-x",
+        sectionKey: "coordination_of_care",
+        template: SECTION_TEMPLATES.coordination_of_care,
+        items: [],
+        bcbaOnly: false,
+        onClose: () => {},
+      }),
+    );
+    expect(html).toContain('aria-labelledby="info-label title-x"');
+    expect(html).not.toContain('aria-label="What goes in this section"');
   });
 });

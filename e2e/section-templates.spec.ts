@@ -84,3 +84,49 @@ test("BCBA-only sections carry the template, and a viewer without edit rights ca
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("the info panel keeps keyboard focus in place and keeps the heading's name to the title", async ({
+  page,
+}) => {
+  await login(page, "bcba@sample-practice.test");
+  const clientId = await openClient(page, "Bravo Testchild");
+  const { planId } = await api(page, "POST", `/api/clients/${clientId}/plans`, { type: "reauth" });
+  await page.goto(`/plans/${planId}`);
+
+  const key = "generalization_maintenance";
+  const section = page.getByTestId(`section-${key}`);
+  // The info button is beside the heading, not inside it.
+  const heading = section.getByRole("heading", { level: 2 });
+  await expect(heading).not.toContainText("What goes in this section");
+  expect(await heading.locator("button").count()).toBe(0);
+
+  const info = section.getByTestId(`info-${key}`);
+  await expect(info).toHaveAttribute("title", "What goes in this section");
+  const panel = section.getByTestId(`info-panel-${key}`);
+  // The region is named after its section.
+  await info.click();
+  await expect(page.getByRole("region", { name: /Generalization/ })).toBeVisible();
+
+  // Close returns focus to the info button.
+  await panel.getByRole("button", { name: "Close" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(panel).toHaveCount(0);
+  await expect(info).toBeFocused();
+
+  // Start from template moves focus into the editor it opens.
+  await page.keyboard.press("Enter");
+  await panel.getByTestId(`info-template-${key}`).focus();
+  await page.keyboard.press("Enter");
+  const editor = section.getByTestId(`editor-${key}`);
+  await expect(editor).toHaveValue(/^Generalization\n\[/);
+  await expect(editor).toBeFocused();
+  await expect(panel).toHaveCount(0);
+
+  // With text in the editor, cancelling the replace prompt leaves the text and the panel as they were.
+  await editor.fill("My own words.");
+  await info.click();
+  page.once("dialog", (d) => void d.dismiss());
+  await panel.getByTestId(`info-template-${key}`).click();
+  await expect(editor).toHaveValue("My own words.");
+  await expect(panel).toBeVisible();
+});

@@ -629,6 +629,16 @@ svg {
   height: auto;
 }
 /* The "What goes in this section" info button beside a section title, and its panel. */
+.section-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.section-head h2 {
+  margin: 0;
+}
 button.info-btn {
   display: inline-flex;
   align-items: center;

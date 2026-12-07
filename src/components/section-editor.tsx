@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { SECTION_TEMPLATES, templateText, type SectionTemplate } from "@/lib/plan/templates";
 import { Html, send } from "./actions";
 import { requestDraft } from "./draft-request";
@@ -68,13 +68,28 @@ export function SectionCard(props: {
   const skeleton = templateText(s.key);
   const [infoOpen, setInfoOpen] = useState(false);
   const infoId = useId();
+  const titleId = useId();
+  const infoButton = useRef<HTMLButtonElement>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  // Set when the editor should take focus once it renders (after Start from template).
+  const [focusEditor, setFocusEditor] = useState(false);
+  useEffect(() => {
+    if (focusEditor && editing && editor.current) {
+      editor.current.focus();
+      setFocusEditor(false);
+    }
+  }, [focusEditor, editing]);
 
-  /** Open the editor with the template; existing text is replaced only after a confirm. */
-  function startFromTemplate(current: string) {
-    if (!skeleton) return;
-    if (current.trim() && !window.confirm("Replace the text in the editor with the template?")) return;
+  /**
+   * Open the editor with the template; existing text is replaced only after a confirm.
+   * Returns whether the template was applied.
+   */
+  function startFromTemplate(current: string): boolean {
+    if (!skeleton) return false;
+    if (current.trim() && !window.confirm("Replace the text in the editor with the template?")) return false;
     setText(skeleton);
     setEditing(true);
+    return true;
   }
 
   async function call(label: string, url: string, method: string, body?: unknown) {
@@ -115,13 +130,21 @@ export function SectionCard(props: {
 
   return (
     <div className="panel" id={`section-${s.key}`} data-testid={`section-${s.key}`}>
-      <h2 style={{ marginTop: 0 }}>
-        {s.ordinal}. {s.title}{" "}
+      {/* The info button sits beside the heading, not in it, so the heading's name stays the title. */}
+      <div className="section-head">
+        <h2 id={titleId}>
+          {s.ordinal}. {s.title}{" "}
+          <span className={`badge ${na ? "na" : shown.state}`} data-testid={`state-${s.key}`}>
+            {na ? "not applicable" : shown.state}
+          </span>
+        </h2>
         {template && !na && (
           <button
+            ref={infoButton}
             type="button"
             className="info-btn"
             aria-label={`What goes in this section: ${s.title}`}
+            title="What goes in this section"
             aria-expanded={infoOpen}
             aria-controls={infoId}
             data-testid={`info-${s.key}`}
@@ -129,24 +152,30 @@ export function SectionCard(props: {
           >
             i
           </button>
-        )}{" "}
-        <span className={`badge ${na ? "na" : shown.state}`} data-testid={`state-${s.key}`}>
-          {na ? "not applicable" : shown.state}
-        </span>
-      </h2>
+        )}
+      </div>
       {template && !na && infoOpen && (
         <SectionInfo
           id={infoId}
+          titleId={titleId}
           sectionKey={s.key}
           template={template}
           items={items}
           bcbaOnly={s.bcbaOnly}
           onStart={
             props.canEdit && !approved && skeleton
-              ? () => startFromTemplate(editing ? text : shown.content)
+              ? () => {
+                  if (!startFromTemplate(editing ? text : shown.content)) return false;
+                  setInfoOpen(false);
+                  setFocusEditor(true);
+                  return true;
+                }
               : undefined
           }
-          onClose={() => setInfoOpen(false)}
+          onClose={() => {
+            setInfoOpen(false);
+            infoButton.current?.focus();
+          }}
         />
       )}
       {shown.state === "approved" && s.drift && s.drift.status !== "unchanged" && (
@@ -219,6 +248,7 @@ export function SectionCard(props: {
       {editing && !approved && (
         <div style={{ marginTop: 8 }}>
           <textarea
+            ref={editor}
             data-testid={`editor-${s.key}`}
             aria-label={`${s.title} text`}
             value={text}
@@ -349,11 +379,14 @@ export function SectionCard(props: {
  */
 export function SectionInfo(props: {
   id: string;
+  /** The id of the section's heading, so each panel is named after its section. */
+  titleId?: string;
   sectionKey: string;
   template: SectionTemplate;
   items: Item[];
   bcbaOnly: boolean;
-  onStart?: () => void;
+  /** Applies the template; returns false when nothing changed (the BCBA cancelled the replace). */
+  onStart?: () => boolean;
   onClose: () => void;
 }) {
   const { template: t } = props;
@@ -362,9 +395,13 @@ export function SectionInfo(props: {
       className="section-info"
       id={props.id}
       role="region"
-      aria-label="What goes in this section"
+      aria-label={props.titleId ? undefined : "What goes in this section"}
+      aria-labelledby={props.titleId ? `${props.id}-label ${props.titleId}` : undefined}
       data-testid={`info-panel-${props.sectionKey}`}
     >
+      <span id={`${props.id}-label`} hidden>
+        What goes in this section:
+      </span>
       <p>{t.purpose}</p>
       {props.bcbaOnly && (
         <p className="muted">
@@ -386,18 +423,21 @@ export function SectionInfo(props: {
           </div>
         ))}
       </dl>
-      <p className="muted">
-        Bracketed prompts must be replaced with your own text before the section can be approved.
-      </p>
+      {props.onStart && (
+        <p className="muted" data-testid={`info-note-${props.sectionKey}`}>
+          After you start from the template, replace each [bracketed] prompt with your own text before
+          approving. Scores, hours, units, counts, and dates come from the record
+          {props.bcbaOnly ? "" : ", and Draft with AI fills them in for you"}; numbers you type yourself are
+          listed in the pre-submission audit.
+        </p>
+      )}
       <div className="row">
         {props.onStart && (
           <button
             type="button"
             data-testid={`info-template-${props.sectionKey}`}
-            onClick={() => {
-              props.onStart?.();
-              props.onClose();
-            }}
+            // The parent closes the panel and moves focus to the editor when the template is applied.
+            onClick={() => props.onStart?.()}
           >
             Start from template
           </button>

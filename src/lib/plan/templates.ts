@@ -29,7 +29,7 @@ const t = (purpose: string, ...outline: [string, string][]): SectionTemplate => 
 
 const RESTRICTED_NOTE: [string, string] = [
   "Additional history",
-  "If you wrote a BCBA-only statement for sensitive history, write: Additional history is documented by the BCBA",
+  "Write: Additional history is documented separately by the BCBA, or delete this heading if there is none",
 ];
 
 export const SECTION_TEMPLATES: Record<SectionKey | LegacySectionKey, SectionTemplate> = {
@@ -41,15 +41,18 @@ export const SECTION_TEMPLATES: Record<SectionKey | LegacySectionKey, SectionTem
       "State whether this is an initial assessment, initial treatment, or continued treatment request",
     ],
     ["Services requested", "Summarize the services requested in one sentence"],
-    ["Key dates", "Give the initial assessment date and the current reassessment date"],
+    [
+      "Assessments",
+      "Name the initial assessment and the current reassessment; their dates come from the record",
+    ],
     ["Guardian", "Confirm the parent, guardian, or legal representative and their contact on file"],
   ),
   diagnosis_and_referral: t(
     "Documents the qualifying diagnosis and how the client came to services: who diagnosed the client and when, the tools used, any other diagnoses, and who referred.",
-    ["Diagnosis", "State the autism diagnosis code and level of support"],
-    ["Diagnostician", "Name the diagnosing provider, their credentials, and the date of diagnosis"],
-    ["Diagnostic tools", "List the diagnostic tools used and when each was given"],
-    ["Other diagnoses", "List co-occurring diagnoses with codes, or write none"],
+    ["Diagnosis", "State the autism diagnosis and level of support; the code comes from the record"],
+    ["Diagnostician", "Name the diagnosing provider and their credentials"],
+    ["Diagnostic tools", "List the diagnostic tools used"],
+    ["Other diagnoses", "List co-occurring diagnoses, or write none"],
     ["Referral", "Name the referral source and the ordering provider"],
   ),
   biopsychosocial: t(
@@ -66,7 +69,7 @@ export const SECTION_TEMPLATES: Record<SectionKey | LegacySectionKey, SectionTem
   ),
   direct_observation: t(
     "Describes how the client presents in person: what you observed in each setting where services happen, and the client's strengths and challenges across the core areas. Detailed scores belong in the assessment section.",
-    ["Observations", "For each setting where services occur, give the observation date and what you saw"],
+    ["Observations", "For each setting where services occur, describe what you observed"],
     ["Communication", "Describe strengths and challenges in communication"],
     ["Social and play", "Describe strengths and challenges in social interaction and play"],
     ["Adaptive skills", "Describe strengths and challenges in daily living skills"],
@@ -78,11 +81,11 @@ export const SECTION_TEMPLATES: Record<SectionKey | LegacySectionKey, SectionTem
   ),
   assessment_results: t(
     "Reports the standardized assessments used for this plan and what they show, and explains how the results led to the goals chosen. This is the one section that reports assessment scores in detail.",
+    ["Assessments given", "For each tool, name the form used and who responded or administered it"],
     [
-      "Assessments given",
-      "For each tool, give the date, the form used, and who responded or administered it",
+      "Results",
+      "Describe the strongest and weakest areas for each tool; Draft with AI adds the scores from the record",
     ],
-    ["Results", "Summarize the main scores and the strongest and weakest areas for each tool"],
     ["Change over time", "For a reauthorization, compare the current results with the previous assessment"],
     ["Target selection", "Explain how the results shaped which goals were prioritized"],
     ["Outcome measures", "Include any outcome measures the payor requires, or write none"],
@@ -90,7 +93,10 @@ export const SECTION_TEMPLATES: Record<SectionKey | LegacySectionKey, SectionTem
   ),
   goal_summary: t(
     "Gives a short overview of all goals for the period by status and how the client has responded to treatment overall. Goal-by-goal detail belongs in the goal sections.",
-    ["Goals by status", "Summarize how many goals are mastered, in progress, on hold, discontinued, or new"],
+    [
+      "Goals by status",
+      "Describe the goals by status (mastered, in progress, on hold, new); Draft with AI adds the counts",
+    ],
     [
       "Response to treatment",
       "Describe the overall response, or state that this is the first treatment period",
@@ -106,7 +112,7 @@ export const SECTION_TEMPLATES: Record<SectionKey | LegacySectionKey, SectionTem
   ),
   behavior_intervention_plan: t(
     "Describes the behaviors targeted for reduction, why they likely happen, and the plan to address them: the replacement behavior taught for each, and the prevention, response, and de-escalation strategies.",
-    ["Behavior assessment", "Give the method, date, and setting of the behavior assessment, or write none"],
+    ["Behavior assessment", "Give the method and setting of the behavior assessment, or write none"],
     ["Target behaviors", "Define each target behavior in observable terms"],
     ["Function", "State the likely function of each target behavior"],
     ["Replacement behaviors", "Name the replacement behavior paired with each target behavior"],
@@ -181,31 +187,37 @@ export const SECTION_TEMPLATES: Record<SectionKey | LegacySectionKey, SectionTem
     ["Core deficits", "Tie the request to the client's core deficits and current functioning"],
     ["Hours and goals", "Link each requested block of hours to the goals and data that support it"],
     ["Why not fewer hours", "Explain why a lower intensity would not meet the client's needs"],
-    ["Changes", "Explain any change in codes or hours from the last request, or write none"],
+    ["Changes", "Explain why the services or hours changed from the last request, or write none"],
   ),
   service_recommendations: t(
     "States the services you recommend by code, how supervision will work, and how much of the current authorization has been used.",
-    ["Services by code", "List the recommended hours and units for each code"],
+    [
+      "Services by code",
+      "Name each recommended code and its purpose; Draft with AI adds hours and units from the authorization",
+    ],
     ["Supervision", "Describe the supervision plan and the supervisor's credentials"],
     ["Utilization", "For a reauthorization, summarize use of the current authorization"],
     ["Family availability", "Confirm the hours fit the family's availability, or explain the difference"],
   ),
   anticipated_schedule: t(
     "Shows a typical week of services by day, service, and location, matching the requested hours and the family's availability.",
-    ["Weekly schedule", "List each day with the service, location, and time block"],
+    ["Weekly schedule", "List each day with the service, location, and part of the day (morning, afternoon)"],
     ["Fit", "Confirm the schedule matches the requested hours and when the family is available"],
   ),
   telehealth_readiness: t(
-    "Used only when services are delivered by telehealth. You write this section: confirm the client and family are ready for telehealth and that consent is on file.",
+    "Used only when services are delivered by telehealth. Confirms the client and family are ready for telehealth and that consent is on file.",
     ["Readiness", "Answer the telehealth readiness checklist for the client and family"],
     ["Services by telehealth", "Name which services will be delivered by telehealth"],
     ["Consent", "Confirm signed telehealth consent is on file"],
   ),
   signatures_attestation: t(
-    "You write this section: the provider details, your attestation, and the signatures. Provider name, credentials, and address come from your organization settings.",
+    "Gives the provider details, your attestation, and the signatures. Provider name, credentials, and address come from your organization settings.",
     ["Provider", "Confirm the provider name, credentials, and address"],
     ["Attestation", "Write your attestation that the plan reflects your clinical judgment"],
-    ["Supervising BCBA", "Sign with your name, credentials, and date"],
+    [
+      "Supervising BCBA",
+      "Type your name and credentials; date the signature when you sign the exported plan",
+    ],
     ["Guardian signatures", "Name each guardian who may sign, based on the custody answers"],
     ["Consent", "Confirm signed consent for treatment is on file"],
   ),
@@ -229,7 +241,7 @@ export const SECTION_TEMPLATES: Record<SectionKey | LegacySectionKey, SectionTem
   ),
   assessment: t(
     "Reports the assessments used, what they show, and how the results led to the goals chosen.",
-    ["Assessments given", "List each tool with its date"],
+    ["Assessments given", "List each tool given"],
     ["Results", "Summarize strengths and the lowest areas"],
     ["Target selection", "Explain how the results shaped which goals were prioritized"],
     ["Score checks", "Note any flagged scores you verified against the protocol, or write none"],
@@ -258,7 +270,10 @@ export const SECTION_TEMPLATES: Record<SectionKey | LegacySectionKey, SectionTem
   ),
   services: t(
     "States the services you recommend by code and explains why each requested block of hours is needed.",
-    ["Services by code", "List the recommended hours and units for each code"],
+    [
+      "Services by code",
+      "Name each recommended code and its purpose; Draft with AI adds hours and units from the authorization",
+    ],
     ["Medical necessity", "Link each requested block of hours to the goals and data that support it"],
     ["Family availability", "Confirm the hours fit the family's availability, or explain the difference"],
   ),
