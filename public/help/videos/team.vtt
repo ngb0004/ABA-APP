@@ -1,0 +1,157 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.031
+Team, roles and care teams (Settings). Invite your team, give each person the right role, and choose which clients each person sees.
+
+2
+00:00:09.750 --> 00:00:16.015
+Settings is where a BCBA sets up the practice and the team. Only BCBAs can open it.
+
+3
+00:00:16.015 --> 00:00:22.613
+The top box holds your practice's details, like its name and the numbers that go on forms.
+
+4
+00:00:22.613 --> 00:00:28.246
+Choose your time zone, so every date and time in Yoma matches your clock.
+
+5
+00:00:28.246 --> 00:00:34.778
+This sets how many days before an authorization ends Yoma reminds you to send the reauth.
+
+6
+00:00:34.778 --> 00:00:39.520
+This sets how early reassessments and outcome measures come due before it ends.
+
+7
+00:00:42.007 --> 00:00:44.592
+After any change here, click Save settings.
+
+8
+00:00:46.710 --> 00:00:52.204
+Below is your team. Each person's role decides what they can see and do.
+
+9
+00:00:52.204 --> 00:00:58.136
+A BCBA sees every client, approves and signs plans, and manages these settings.
+
+10
+00:00:58.136 --> 00:01:04.054
+A BCaBA reads plans and enters data, only for the clients they are assigned to.
+
+11
+00:01:04.054 --> 00:01:09.735
+An RBT enters session data, also only for the clients they are assigned to.
+
+12
+00:01:09.735 --> 00:01:16.148
+An Authorization coordinator handles insurance, documents and packets for every client.
+
+13
+00:01:16.148 --> 00:01:22.018
+A Parent account can only sign the documents your practice gives them to sign.
+
+14
+00:01:22.018 --> 00:01:27.480
+Sign-in shows whether each person has finished setting up their password and authenticator.
+
+15
+00:01:27.480 --> 00:01:30.658
+To add someone, click Add a team member.
+
+16
+00:01:30.658 --> 00:01:39.417
+Type their name and work email, then pick their role.
+
+17
+00:01:39.417 --> 00:01:45.325
+You never choose a password for anyone. They get a link and set up their own.
+
+18
+00:01:45.325 --> 00:01:50.187
+In this demo no email goes out, so Yoma shows the invite link for you to pass on.
+
+19
+00:01:50.187 --> 00:01:58.304
+Click Copy invite link and send it to them. It works once and then expires.
+
+20
+00:01:58.304 --> 00:02:01.315
+They show as invited until they finish signing up.
+
+21
+00:02:01.315 --> 00:02:09.282
+Invited the wrong person? Open the invite's ⋯ menu and choose Revoke invite.
+
+22
+00:02:09.282 --> 00:02:15.932
+Yoma asks you to confirm, then removes the invite. Its link no longer works.
+
+23
+00:02:15.932 --> 00:02:26.471
+When someone's job changes, like an RBT who becomes a BCaBA, change their role here.
+
+24
+00:02:26.471 --> 00:02:30.381
+They are signed out, and sign back in with the new role's access.
+
+25
+00:02:30.381 --> 00:02:36.304
+Lost phone or forgotten password? Open the person's ⋯ menu and choose Reset sign-in.
+
+26
+00:02:36.304 --> 00:02:41.528
+First check it's really them asking. Their old password and authenticator stop working.
+
+27
+00:02:41.528 --> 00:02:47.346
+To confirm it's you, type the code from your own authenticator app.
+
+28
+00:02:47.346 --> 00:02:55.970
+They get a one-time link to choose a new password and set up their authenticator again.
+
+29
+00:02:55.970 --> 00:03:00.203
+Their sign-in now shows that a reset link was sent.
+
+30
+00:03:00.203 --> 00:03:05.365
+After several wrong tries, Yoma locks a sign-in for a while, to stop someone guessing.
+
+31
+00:03:05.365 --> 00:03:14.482
+If you know it was really them, choose Unlock sign-in from their ⋯ menu.
+
+32
+00:03:14.482 --> 00:03:18.865
+They can sign in again, still with their password and authenticator code.
+
+33
+00:03:18.865 --> 00:03:26.862
+Next, choose who works with each client. Open Clients, then a client.
+
+34
+00:03:26.862 --> 00:03:29.985
+Care team lists the staff who work with this client.
+
+35
+00:03:29.985 --> 00:03:36.572
+BCaBAs and RBTs see only the clients they are on, so each person sees only what they need.
+
+36
+00:03:36.572 --> 00:03:40.248
+To add someone, pick their name from Assign staff.
+
+37
+00:03:40.248 --> 00:03:46.273
+Jordan can now see this client. To take someone off, use the ⋯ menu on their row.
+
+38
+00:03:46.273 --> 00:03:50.956
+BCBAs and authorization coordinators see every client, whatever the care team.
+
+39
+00:03:50.960 --> 00:04:00.582
+That's it. You can invite your team, set each role, help with sign-ins, and choose who sees each client. Find every how-to video under Help in the menu.

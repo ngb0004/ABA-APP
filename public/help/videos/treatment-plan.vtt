@@ -1,0 +1,145 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.708
+Building the treatment plan. Start a plan, let the AI draft each section, then review, edit and approve every section yourself.
+
+2
+00:00:09.413 --> 00:00:14.193
+A plan belongs to one client. Open the client.
+
+3
+00:00:14.193 --> 00:00:20.078
+Plans are near the bottom of the client's page. Alpha is new to services, so this is a first plan.
+
+4
+00:00:20.078 --> 00:00:24.639
+Click New initial plan. For a returning client you'd choose New reauth plan.
+
+5
+00:00:24.639 --> 00:00:30.776
+The plan is split into sections. This bar counts how many you have approved.
+
+6
+00:00:30.776 --> 00:00:36.441
+Each number jumps to a section. They turn green as you approve them.
+
+7
+00:00:36.441 --> 00:00:41.486
+The AI writes a first draft of each section. You read it, change it, and approve it.
+
+8
+00:00:41.486 --> 00:00:44.666
+Let's do one section. Click its number to jump to it.
+
+9
+00:00:44.666 --> 00:00:50.869
+Click Draft with AI. It only sees what it needs: no names, birth dates or ID numbers.
+
+10
+00:00:50.869 --> 00:00:56.050
+The draft appears here, marked with a gold line on the left.
+
+11
+00:00:56.050 --> 00:01:02.414
+The AI never writes a number itself. It leaves a placeholder, and Yoma fills in the figure from your data.
+
+12
+00:01:02.414 --> 00:01:09.928
+So every number is underlined and linked to where it came from. Tap one to check its source.
+
+13
+00:01:09.928 --> 00:01:15.634
+Not sure what belongs here? Click the i beside the title to see what this section should cover.
+
+14
+00:01:15.634 --> 00:01:19.359
+To change the wording, click Edit.
+
+15
+00:01:19.359 --> 00:01:25.012
+In the editor, numbers show as placeholders in double curly brackets. Leave those as they are.
+
+16
+00:01:25.012 --> 00:01:28.360
+Type your own words anywhere.
+
+17
+00:01:28.360 --> 00:01:33.583
+A number you type in yourself is flagged in the audit, so let Yoma fill in the figures.
+
+18
+00:01:33.583 --> 00:01:37.720
+Click Save edits.
+
+19
+00:01:37.720 --> 00:01:45.132
+The section now says edited. Each section goes from draft, to edited, to approved.
+
+20
+00:01:45.132 --> 00:01:49.455
+Below the text is a checklist of what the payor expects in this section.
+
+21
+00:01:49.455 --> 00:01:54.136
+Mark each item Addressed once the text covers it, or None if it doesn't apply.
+
+22
+00:01:54.136 --> 00:02:00.744
+Now click Approve this section. You approve every section yourself, one at a time.
+
+23
+00:02:00.744 --> 00:02:06.244
+Approved. Yoma also saves the exact numbers you approved with it.
+
+24
+00:02:06.244 --> 00:02:16.589
+Say a new session is recorded later. Click the number to open its source, the goal's data.
+
+25
+00:02:16.589 --> 00:02:22.738
+Add today's result for this goal.
+
+26
+00:02:22.738 --> 00:02:27.691
+Now back to the plan. Click Alpha Testchild at the top to return to the client.
+
+27
+00:02:27.691 --> 00:02:32.336
+Then open the plan from the Treatment plans list.
+
+28
+00:02:32.336 --> 00:02:39.448
+The approved text keeps the number you approved. Yoma flags that the live value has changed.
+
+29
+00:02:39.448 --> 00:02:42.570
+It shows the old value and the new one side by side.
+
+30
+00:02:42.570 --> 00:02:50.179
+The plan can't be exported until you look again. When you agree, click Re-approve with new values.
+
+31
+00:02:50.179 --> 00:02:56.843
+The section is approved again, now with the new number.
+
+32
+00:02:56.843 --> 00:03:03.557
+At the bottom is the pre-submission audit. It checks the whole plan against the payor's rules.
+
+33
+00:03:03.557 --> 00:03:10.422
+Blocking problems, like goals or sections not yet approved, must be fixed before you can export.
+
+34
+00:03:10.422 --> 00:03:18.537
+Each line says what's wrong. Goal lines clear once you approve those goals on the client's Goals page.
+
+35
+00:03:18.537 --> 00:03:24.192
+Further down are warnings, things to check by hand. They don't stop export, but read each one.
+
+36
+00:03:24.200 --> 00:03:34.905
+That's it. You can start a plan, draft and edit sections, approve each one, re-approve changed numbers, and use the audit. Find every how-to video under Help in the menu.

@@ -1,0 +1,101 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.138
+The audit log. See who did what, to which record, and when, including every AI draft.
+
+2
+00:00:08.543 --> 00:00:12.760
+The audit log is a permanent record of who did what in Yoma, and when.
+
+3
+00:00:12.760 --> 00:00:17.939
+Only BCBAs can open it. It covers everyone in your practice.
+
+4
+00:00:17.939 --> 00:00:23.836
+Each row is one action: when it happened, who did it, and what they did.
+
+5
+00:00:23.836 --> 00:00:30.156
+Record shows which item was touched, by a short ID, never by the client's name.
+
+6
+00:00:30.156 --> 00:00:33.218
+Your own sign-in from a moment ago is already here.
+
+7
+00:00:33.218 --> 00:00:39.439
+Let's do some work, then come back and find it in the log.
+
+8
+00:00:39.439 --> 00:00:43.564
+Open Bravo's reauthorization plan.
+
+9
+00:00:43.564 --> 00:00:47.704
+Click Draft with AI. The AI writes a first draft of this one section.
+
+10
+00:00:47.704 --> 00:00:52.925
+Every number in the draft comes from your data. The AI is never allowed to make one up.
+
+11
+00:00:52.925 --> 00:01:01.395
+Read it, mark each required item, then approve the section yourself.
+
+12
+00:01:01.395 --> 00:01:06.624
+The section is approved. Now open the Audit log again.
+
+13
+00:01:06.624 --> 00:01:13.242
+Newest actions come first. Your approval is at the top, with your name and the time.
+
+14
+00:01:13.242 --> 00:01:18.383
+Every AI request is logged too: who asked, for which section, and when.
+
+15
+00:01:18.383 --> 00:01:22.530
+On the right, the details name the AI model and the section it wrote.
+
+16
+00:01:22.530 --> 00:01:28.957
+The client shows only as an ID, never by name. No other client details are kept.
+
+17
+00:01:28.957 --> 00:01:33.822
+By default the log hides the routine reads and saves Yoma does in the background.
+
+18
+00:01:33.822 --> 00:01:39.792
+Click Show record reads and writes to see every single one.
+
+19
+00:01:39.792 --> 00:01:46.530
+Now even each time a record was opened or saved is listed. This view is much longer.
+
+20
+00:01:46.530 --> 00:01:50.757
+Click Hide record reads and writes to go back to the shorter list.
+
+21
+00:01:50.757 --> 00:01:53.263
+Back to the short list.
+
+22
+00:01:53.263 --> 00:01:58.425
+No one can edit or delete an entry, not even a BCBA. That's what makes it trustworthy.
+
+23
+00:01:58.425 --> 00:02:04.011
+HIPAA asks you to track who looked at or changed health information. This log is that record.
+
+24
+00:02:04.011 --> 00:02:08.755
+If a payor or an auditor asks who approved a plan and when, the answer is here.
+
+25
+00:02:08.760 --> 00:02:18.021
+That's it. You can read the audit log, find AI requests and approvals, and show every record read. Find every how-to video under Help in the menu.

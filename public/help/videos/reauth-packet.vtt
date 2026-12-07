@@ -1,0 +1,153 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.262
+Reauthorization packet and export. Run the pre-submission check, fix what it finds, and export the packet for the payor.
+
+2
+00:00:08.966 --> 00:00:14.251
+The packet is what you send the payor. Start from the client: click their name.
+
+3
+00:00:14.251 --> 00:00:20.325
+Treatment plans are listed near the bottom of the client page. Open the plan.
+
+4
+00:00:20.325 --> 00:00:24.185
+This plan is almost done: one section still needs your approval.
+
+5
+00:00:24.185 --> 00:00:30.629
+Click Reauthorization packet and export to see what the payor will get.
+
+6
+00:00:30.629 --> 00:00:37.662
+The hand-off status starts as draft. It changes to ready when you export, then submitted.
+
+7
+00:00:37.662 --> 00:00:42.592
+First, add the payor's last letter. It often lists what this request must include.
+
+8
+00:00:42.592 --> 00:00:50.245
+Upload the letter, or here, load a fictional sample letter from Cigna.
+
+9
+00:00:50.245 --> 00:00:58.072
+Yoma reads the letter. Each value is kept only if its exact quote is found in the letter.
+
+10
+00:00:58.072 --> 00:01:02.336
+Check the values and the requirements, and edit anything that is wrong.
+
+11
+00:01:02.336 --> 00:01:08.999
+When it reads right, click Confirm letter details. Nothing from a letter counts until you do.
+
+12
+00:01:08.999 --> 00:01:17.120
+The checklist lists everything the packet needs: plan, graphs, attachments and payor rules.
+
+13
+00:01:17.120 --> 00:01:23.625
+The letter's requirements now appear here too, so nothing it asked for is missed.
+
+14
+00:01:23.625 --> 00:01:31.121
+Items marked manual check are for you to confirm yourself. Tick Done once you have.
+
+15
+00:01:31.121 --> 00:01:37.888
+Export is blocked for now: one section isn't approved, and one audit check is failing.
+
+16
+00:01:37.888 --> 00:01:45.441
+The Export button can't be clicked until every section is approved and nothing blocks.
+
+17
+00:01:45.441 --> 00:01:51.162
+The pre-submission audit checks the whole packet before it goes out.
+
+18
+00:01:51.162 --> 00:01:57.326
+A red fail blocks export. Here, it is the section that still needs approval.
+
+19
+00:01:57.326 --> 00:02:02.130
+Yellow warnings never block. Read each one, and fix or explain it if it matters.
+
+20
+00:02:02.130 --> 00:02:11.024
+Many warnings come from payor rules no one has verified yet, so Yoma warns instead of blocking.
+
+21
+00:02:11.024 --> 00:02:15.429
+To approve the last section, go back to the plan: click Plan at the top.
+
+22
+00:02:15.429 --> 00:02:21.027
+Scroll down to the section that is still a draft.
+
+23
+00:02:21.027 --> 00:02:26.629
+Every number links to where it came from in your data. The AI never makes up a figure.
+
+24
+00:02:26.629 --> 00:02:31.404
+Click a number to see its source.
+
+25
+00:02:31.404 --> 00:02:37.028
+It opens the record it came from, here the client's current authorization.
+
+26
+00:02:37.028 --> 00:02:41.891
+The weekly hours come from the units approved per week. Four units make one hour.
+
+27
+00:02:41.891 --> 00:02:46.631
+Then go back to the plan. It is listed near the bottom of the client page.
+
+28
+00:02:46.631 --> 00:02:56.498
+Read it, mark each required item, then approve it. You approve each section yourself.
+
+29
+00:02:56.498 --> 00:03:02.694
+The section is approved.
+
+30
+00:03:02.694 --> 00:03:07.088
+Now go back to the packet: click Reauthorization packet and export.
+
+31
+00:03:07.088 --> 00:03:11.056
+All sections are approved and nothing blocks, so export is open.
+
+32
+00:03:11.056 --> 00:03:19.502
+Click Export packet PDF. Yoma builds the packet and downloads it to your computer.
+
+33
+00:03:19.502 --> 00:03:27.652
+The status is now ready. The PDF holds the plan, goal graphs, attachments and a list of sources.
+
+34
+00:03:27.652 --> 00:03:33.811
+Each export is kept here with a fingerprint, so you can prove what was sent.
+
+35
+00:03:33.811 --> 00:03:40.668
+Send the PDF to the payor the way their rules say. Then click Mark submitted.
+
+36
+00:03:40.668 --> 00:03:44.697
+The packet is marked submitted, and the export you sent is labeled.
+
+37
+00:03:44.697 --> 00:03:50.042
+Need it again later? Click Download next to any past export.
+
+38
+00:03:50.080 --> 00:03:59.771
+That's it. You can check a packet, clear what blocks it, export the PDF and record that it was submitted. Find every how-to video under Help in the menu.

@@ -14,3 +14,4 @@ next-env.d.ts
 .claude/worktrees/
 .next-tour/
 tutorials/.run/
+.next-dbg/

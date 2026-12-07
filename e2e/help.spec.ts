@@ -14,28 +14,30 @@ test("Help lists every how-to video and needs sign-in", async ({ page }) => {
   for (const t of TUTORIALS) {
     const card = page.locator(`article#${t.key}`);
     await expect(card.getByRole("heading", { name: t.title })).toBeVisible();
+    // Every section has a recorded video.
     const video = card.locator("video");
-    if (await video.count()) {
-      // A recorded video: same-origin MP4, poster and a default captions track that all load.
-      await expect(video).toHaveAttribute("preload", "none");
-      await expect(video.locator("track[kind=captions]")).toHaveAttribute("default", "");
-      for (const [sel, attr, type] of [
-        ["source", "src", "video/mp4"],
-        ["track", "src", "text/vtt"],
-      ] as const) {
-        const src = await video.locator(sel).getAttribute(attr);
-        const res = await page.request.get(src!, { headers: { range: "bytes=0-99" } });
-        expect(res.status(), src!).toBeLessThan(300);
-        expect(res.headers()["content-type"], src!).toContain(type);
+    await expect(video, t.key).toHaveCount(1);
+    // A recorded video: same-origin MP4, poster and a default captions track that all load.
+    await expect(video).toHaveAttribute("preload", "none");
+    await expect(video.locator("track[kind=captions]")).toHaveAttribute("default", "");
+    for (const [sel, attr, type] of [
+      ["source", "src", "video/mp4"],
+      ["track", "src", "text/vtt"],
+    ] as const) {
+      const src = await video.locator(sel).getAttribute(attr);
+      const res = await page.request.get(src!, { headers: { range: "bytes=0-99" } });
+      expect(res.status(), src!).toBeLessThan(300);
+      expect(res.headers()["content-type"], src!).toContain(type);
+      // The video must support seeking: the server answers range requests with partial content.
+      if (sel === "source") {
+        expect(res.status(), src!).toBe(206);
+        expect(res.headers()["accept-ranges"], src!).toBe("bytes");
       }
-      const poster = await page.request.get((await video.getAttribute("poster"))!);
-      expect(poster.ok()).toBe(true);
-    } else {
-      await expect(card.getByText("Video coming soon")).toBeVisible();
     }
+    const poster = await page.request.get((await video.getAttribute("poster"))!);
+    expect(poster.ok()).toBe(true);
   }
-  // The reference video ships with the app.
-  await expect(page.locator("article#getting-started video")).toHaveCount(1);
+  await expect(page.getByText("Video coming soon")).toHaveCount(0);
 });
 
 test("section pages link to their how-to video", async ({ page }) => {

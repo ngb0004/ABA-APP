@@ -1,0 +1,153 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.333
+Assessments (VB-MAPP and others). Import or enter assessment scores, check them, and confirm them so plans can use them.
+
+2
+00:00:09.037 --> 00:00:13.537
+Assessment scores feed your plans and reports. Start by opening the client.
+
+3
+00:00:13.537 --> 00:00:19.110
+Click Assessments to see every assessment on record for this child.
+
+4
+00:00:19.110 --> 00:00:26.809
+Each assessment shows its date, who gave it and its main scores. Repeats are grouped to show progress.
+
+5
+00:00:26.809 --> 00:00:32.332
+This green confirmed badge means the scores are locked. Only confirmed scores go into plans.
+
+6
+00:00:32.332 --> 00:00:36.835
+An entry still being checked shows draft instead, and can still be changed.
+
+7
+00:00:36.835 --> 00:00:45.858
+To add one, click Add assessment. You can type the scores in, or import a file.
+
+8
+00:00:45.858 --> 00:00:52.135
+First pick the assessment from this list. It has VB-MAPP, ABLLS-R, AFLS, Vineland and more.
+
+9
+00:00:52.135 --> 00:00:57.685
+Then upload the score report: a PDF, a photo, Excel, Word or a text file.
+
+10
+00:00:57.685 --> 00:01:02.503
+Here we load a fictional sample report instead of a real file.
+
+11
+00:01:02.503 --> 00:01:10.303
+Yoma reads the numbers without AI and lists them here. Nothing is saved until you confirm.
+
+12
+00:01:10.303 --> 00:01:15.526
+Under each score, Yoma shows where in the file it found the number, so you can compare.
+
+13
+00:01:15.526 --> 00:01:20.928
+Compare each number with the report, then tick Checked. There is no check-all, on purpose.
+
+14
+00:01:20.928 --> 00:01:27.226
+Work down the list one score at a time until every number is checked.
+
+15
+00:01:27.226 --> 00:01:31.362
+Scores Yoma could not find are listed here. Click to open the list.
+
+16
+00:01:31.362 --> 00:01:38.298
+Their boxes are blank. If the report does have one of these scores, type it in and tick Checked.
+
+17
+00:01:38.298 --> 00:01:43.218
+Check the date, and add your initials. Use initials or a staff code, never a name.
+
+18
+00:01:43.218 --> 00:01:50.289
+When every number is checked, confirm. The scores are saved, locked and signed by you.
+
+19
+00:01:50.289 --> 00:01:54.373
+The Vineland-3 is now confirmed, and marked as imported from a file.
+
+20
+00:01:54.373 --> 00:01:59.626
+Plans use only scores you confirmed. The AI never makes up a number.
+
+21
+00:01:59.626 --> 00:02:05.048
+VB-MAPP works a little differently. Click its date to open the milestone grid.
+
+22
+00:02:05.048 --> 00:02:12.365
+Yoma draws this grid from the stored scores. Each administration gets its own color, shown in the key.
+
+23
+00:02:12.365 --> 00:02:19.064
+To add or update administrations, upload your VB-MAPP Excel workbook. Macros are never run.
+
+24
+00:02:19.064 --> 00:02:24.042
+Here we load a fictional sample workbook.
+
+25
+00:02:24.042 --> 00:02:30.528
+Yoma adds up the totals itself from the grid. The workbook's own total is only compared.
+
+26
+00:02:30.528 --> 00:02:36.434
+Flags point out cells worth a second look, such as a score with gaps around it.
+
+27
+00:02:36.434 --> 00:02:43.784
+Saving replaces any administration here with the same number, even a newer one. Yoma does not warn you.
+
+28
+00:02:43.784 --> 00:02:47.086
+So check the administration number and test date first.
+
+29
+00:02:47.086 --> 00:02:54.933
+This sample's Administration 1 is older than the one Alpha already has. Saving would replace it.
+
+30
+00:02:54.933 --> 00:02:59.794
+When the workbook is right, you would click save. Nothing is stored until you do.
+
+31
+00:02:59.794 --> 00:03:05.775
+Here we click Discard instead, so Alpha's newer scores stay as they are.
+
+32
+00:03:05.775 --> 00:03:10.219
+The grid is unchanged. None of the discarded workbook's scores were saved.
+
+33
+00:03:10.219 --> 00:03:17.179
+When you start a plan, Yoma chooses which assessments it uses. Let's see how.
+
+34
+00:03:17.179 --> 00:03:24.254
+On the client page, click New initial plan.
+
+35
+00:03:24.254 --> 00:03:32.110
+By default, a plan uses the confirmed assessments given in the six months before it started.
+
+36
+00:03:32.110 --> 00:03:38.691
+Older ones, like this Vineland-3, start unticked. Tick any you still want the plan to use.
+
+37
+00:03:38.691 --> 00:03:41.636
+Verified VB-MAPP administrations are always used.
+
+38
+00:03:41.640 --> 00:03:51.204
+That's it. You can import and check assessment scores, read the VB-MAPP grid, and see what a plan uses. Find every how-to video under Help in the menu.

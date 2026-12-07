@@ -168,8 +168,10 @@ export class Tour {
     await this.render();
     this.titleShownMs ??= this.now();
     this.leadMs = Math.max(0, this.titleShownMs - 100);
-    this.open = { startMs: this.titleShownMs, minEndMs: 0, text: `${this.def.title}. ${this.def.summary}` };
-    await this.pause(CARD_MS);
+    const titleText = `${this.def.title}. ${this.def.summary}`;
+    this.open = { startMs: this.titleShownMs, minEndMs: 0, text: titleText };
+    // Long enough to read the whole card, never under CARD_MS.
+    await this.pause(Math.max(CARD_MS, readingMs(titleText) + 500));
     this.closeCue();
     this.state.card = null;
     await this.render();
@@ -188,12 +190,10 @@ export class Tour {
     this.state.cursor = null;
     await this.render();
     this.endShownMs = this.now();
-    this.open = {
-      startMs: this.endShownMs,
-      minEndMs: 0,
-      text: `That's it. ${recap} Find every how-to video under Help in the menu.`,
-    };
-    await this.pause(CARD_MS);
+    const endText = `That's it. ${recap} Find every how-to video under Help in the menu.`;
+    this.open = { startMs: this.endShownMs, minEndMs: 0, text: endText };
+    // Long enough to read the whole card, never under CARD_MS.
+    await this.pause(Math.max(CARD_MS, readingMs(endText) + 500));
     this.closeCue();
   }
 

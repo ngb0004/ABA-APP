@@ -111,7 +111,7 @@ export default defineTour({
   start: "/clients", // first page, shown under the title card
   async run(t) {
     const page = t.page;
-    await t.begin(); // title card (5 s), then the start page
+    await t.begin(); // title card (at least 5 s, longer for a long summary), then the start page
     await t.caption("Open the client whose intake you want to record.", { wait: false });
     await t.click(page.getByRole("link", { name: "Alpha Testchild" }));
     await t.click(page.getByRole("link", { name: "Intake" }));
@@ -124,7 +124,8 @@ export default defineTour({
 
 API (`t` is a `Tour`):
 
-- `t.begin()` / `t.finish(recap)`: title card and end card. Always call both.
+- `t.begin()` / `t.finish(recap)`: title card and end card, each held for its reading time (at
+  least 5 s). Always call both.
 - `t.caption(text, { wait?, extraMs? })`: shows a caption and waits its reading time
   (60 ms per character, minimum 2.5 s). It stays up until the next caption. With
   `{ wait: false }` the tour moves on at once, but the caption still stays up for its full reading
