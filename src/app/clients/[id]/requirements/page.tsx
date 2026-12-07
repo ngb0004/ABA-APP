@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClientTabs } from "@/components/client-tabs";
 import { label } from "@/components/labels";
 import {
   paramEntries,
@@ -46,6 +47,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
           ← {d.client.firstName} {d.client.lastName}
         </Link>
       </p>
+      <ClientTabs role={ctx.role} clientId={id} />
       <h1>Payor requirements</h1>
       <ClientInactiveBanner ctx={ctx} clientId={id} />
       <p className="muted">

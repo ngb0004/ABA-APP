@@ -214,7 +214,7 @@ export default defineTour({
     await t.click(page.getByRole("link", { name: /← Alpha Testchild/ }));
     await page.getByTestId("new-initial-plan").waitFor();
     await t.point(page.getByTestId("new-initial-plan"), { holdMs: 300 });
-    await t.caption("On the client page, click New initial plan.", { wait: false });
+    await t.caption("On the client page, click Start initial plan.", { wait: false });
     await t.pause(1500);
     await t.click(page.getByTestId("new-initial-plan"));
     await page.waitForURL(/\/plans\//);

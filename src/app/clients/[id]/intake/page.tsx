@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClientTabs } from "@/components/client-tabs";
 import { IntakeForm } from "@/components/intake-form";
 import { applicableFields } from "@/lib/intake/schema";
 import { can } from "@/lib/permissions";
@@ -31,6 +32,7 @@ export default async function IntakePage({ params }: { params: Promise<{ id: str
           ← {d.client.firstName} {d.client.lastName}
         </Link>
       </p>
+      <ClientTabs role={ctx.role} clientId={id} />
       <h1>Parent intake</h1>
       <ClientInactiveBanner ctx={ctx} clientId={id} />
       <p className="muted">

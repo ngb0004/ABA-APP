@@ -1,6 +1,7 @@
 import { SamplePicker } from "@/components/row-menu";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClientTabs } from "@/components/client-tabs";
 import { Html, UploadForm } from "@/components/actions";
 import { DEMO_SAMPLES, isDemo } from "@/lib/demo";
 import { sampleFilesAllowed } from "@/lib/env";
@@ -54,6 +55,7 @@ export default async function VbmappPage({ params }: { params: Promise<{ id: str
           ← Assessments ({client.firstName} {client.lastName})
         </Link>
       </p>
+      <ClientTabs role={ctx.role} clientId={id} />
       <h1>VB-MAPP Milestones</h1>
       <InactiveBanner client={status} />
       {/* A pending import can still be discarded while the client is inactive. */}

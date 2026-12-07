@@ -1,6 +1,7 @@
 import { SamplePicker } from "@/components/row-menu";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClientTabs } from "@/components/client-tabs";
 import { sectionDone } from "@/lib/plan/sections";
 import { ActionButton, UploadForm } from "@/components/actions";
 import { DEMO_SAMPLES, isDemo } from "@/lib/demo";
@@ -61,6 +62,7 @@ export default async function PacketPage({ params }: { params: Promise<{ id: str
       <p>
         <Link href={`/plans/${id}`}>← Plan</Link>
       </p>
+      <ClientTabs role={ctx.role} clientId={b.client.id} />
       <h1>
         {initial ? "Initial request packet" : "Reauthorization packet"}: {b.client.firstName}{" "}
         {b.client.lastName}

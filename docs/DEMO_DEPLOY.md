@@ -47,7 +47,7 @@ Cost: Railway's Hobby plan is $5/month including some usage; with the database a
 
 - **Caseload:** what's due in the next 60 days, and alerts.
 - **Clients → Charlie:** caregiver-training shortfall, supervision alert, and a bolting safety flag.
-- **Clients → Bravo → New reauth plan:** "Draft with AI" on a section. Tap a highlighted number to see where it came from. Mark the required items, then approve the section.
+- **Clients → Bravo → Treatment plan → Start reauthorization plan:** "Draft with AI" on a section. Tap a highlighted number to see where it came from. Mark the required items, then approve the section.
 - **VB-MAPP page:** load a sample workbook to see the import review and its flags.
 - **Packet page:** load a sample payor letter, confirm it, and see export stay blocked until everything is approved.
 - **Payor rules:** which payor documents changed or broke, the rules that need re-checking and why, and verifying a rule by pasting the sentence from the official document. The demo checks payor websites 30 seconds after start and then daily; "Check sources now" runs it on demand.
