@@ -50,7 +50,8 @@ test("wide screens: the section column stays in view, lists full titles, jumps, 
 
   // A skip link lets keyboard users past the column's links to the plan itself.
   const skip = nav.getByTestId("plan-nav-skip");
-  await page.locator("main").getByRole("link").first().focus();
+  // The last link before the column: the client tabs come first on the page.
+  await page.getByTestId("client-tabs").getByRole("link").last().focus();
   await page.keyboard.press("Tab");
   await expect(skip).toBeFocused();
   await expect(skip).toBeVisible();

@@ -272,7 +272,10 @@ test("goal data entry by an RBT, and practice settings and team by a BCBA", asyn
   await expect(s.locator('input[type="checkbox"]')).toHaveCount(0);
   await s.getByLabel(/^Add to: States we serve/).selectOption("SC");
   await expect(picked).toContainText("South Carolina (SC)");
-  await s.getByTestId("settings-form-submit").click();
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/settings") && r.request().method() === "PUT"),
+    s.getByTestId("settings-form-submit").click(),
+  ]);
   await page.reload();
   await expect(page.getByTestId("settings-form").getByLabel(/Submit reauths/)).toHaveValue("28");
   await expect(
