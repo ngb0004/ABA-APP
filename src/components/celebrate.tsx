@@ -70,6 +70,26 @@ export function CelebrationProvider(props: { enabled: boolean; children: ReactNo
   const previous = useRef<string | null>(null);
   const counter = useRef(0);
   const [paused, setPaused] = useState(false);
+  /** The toast now says celebrations were turned off, with an Undo. */
+  const [turnedOff, setTurnedOff] = useState(false);
+  /**
+   * What the always-present live region says. Screen readers announce a change to a region already
+   * in the page (not a region inserted with its words), so only this text changes.
+   */
+  const [announcement, setAnnouncement] = useState("");
+  const announceTimer = useRef<number | undefined>(undefined);
+  const announce = useCallback((text: string) => {
+    // Cleared first, so the same words said twice in a row are still a change.
+    setAnnouncement("");
+    window.clearTimeout(announceTimer.current);
+    announceTimer.current = window.setTimeout(() => setAnnouncement(text), 60);
+  }, []);
+  const hide = useCallback(() => {
+    window.clearTimeout(announceTimer.current);
+    setToast(null);
+    setTurnedOff(false);
+    setAnnouncement("");
+  }, []);
 
   const celebrate = useCallback(
     (e: CelebrationEvent) => {
@@ -78,42 +98,67 @@ export function CelebrationProvider(props: { enabled: boolean; children: ReactNo
       previous.current = c.message;
       const id = ++counter.current;
       setToast({ ...c, id });
+      setTurnedOff(false);
       setPaused(false);
       setBurst(prefersReducedMotion() ? null : { id, big: c.big });
+      announce(c.progress ? `${c.message} ${c.progress}.` : c.message);
     },
-    [enabled],
+    [enabled, announce],
   );
 
   // Hide the toast after a few seconds, unless the person is hovering over or focused in it.
   useEffect(() => {
     if (!toast || paused) return;
-    const t = window.setTimeout(() => setToast(null), toast.link ? HIDE_WITH_LINK_MS : HIDE_MS);
+    const t = window.setTimeout(hide, toast.link || turnedOff ? HIDE_WITH_LINK_MS : HIDE_MS);
     return () => window.clearTimeout(t);
-  }, [toast, paused]);
+  }, [toast, paused, turnedOff, hide]);
+  useEffect(() => () => window.clearTimeout(announceTimer.current), []);
   useEffect(() => {
     if (!burst) return;
     const t = window.setTimeout(() => setBurst(null), BURST_MS + 200);
     return () => window.clearTimeout(t);
   }, [burst]);
-  useEffect(() => {
-    if (!toast) return;
-    const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && setToast(null);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [toast]);
 
   const value = useMemo(() => ({ celebrate, enabled, setEnabled }), [celebrate, enabled]);
+  /** Saves the choice for this person; the toast says so and offers Undo, so a stray tap is easy to take back. */
+  const save = async (on: boolean) => {
+    setEnabled(on);
+    const r = await send("/api/me/preferences", "PUT", { showCelebrations: on });
+    if (!r.ok) setEnabled(!on);
+    return r.ok;
+  };
   const turnOff = async () => {
-    setToast(null);
-    setEnabled(false);
-    const r = await send("/api/me/preferences", "PUT", { showCelebrations: false });
-    if (!r.ok) setEnabled(true);
+    setTurnedOff(true);
+    setPaused(false);
+    if (await save(false)) announce("Celebrations turned off.");
+    else {
+      setTurnedOff(false);
+      announce("Could not turn celebrations off. Try again in Your preferences.");
+    }
+  };
+  const undo = async () => {
+    if (await save(true)) {
+      hide();
+      announce("Celebrations turned back on.");
+    }
   };
 
   return (
     <CelebrationContext.Provider value={value}>
       {props.children}
       <div className={styles.region} data-testid="celebration-region">
+        {/*
+          Always in the page; only its words change. Announced politely, never the buttons. A plain
+          polite live region (no role="status"), so it is not mistaken for a page's own status line.
+        */}
+        <div
+          aria-live="polite"
+          aria-atomic="true"
+          className={styles.srOnly}
+          data-testid="celebration-announcer"
+        >
+          {announcement}
+        </div>
         {toast && (
           <div
             key={toast.id}
@@ -124,6 +169,10 @@ export function CelebrationProvider(props: { enabled: boolean; children: ReactNo
             onMouseLeave={() => setPaused(false)}
             onFocus={() => setPaused(true)}
             onBlur={() => setPaused(false)}
+            // Escape closes the toast only while focus is in it (not a menu, prompt or dialog elsewhere).
+            onKeyDown={(ev) => {
+              if (ev.key === "Escape") hide();
+            }}
           >
             <span className={styles.icon} aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
@@ -138,38 +187,64 @@ export function CelebrationProvider(props: { enabled: boolean; children: ReactNo
               </svg>
             </span>
             <div className={styles.body}>
-              {/* Announced politely: the words only, not the buttons. */}
-              <div role="status" aria-live="polite" aria-atomic="true" className={styles.words}>
-                <strong className={styles.message} data-testid="celebration-message">
-                  {toast.message}
-                </strong>
-                {toast.progress && (
-                  <span className={styles.progress} data-testid="celebration-progress">
-                    {toast.progress}
+              {turnedOff ? (
+                <>
+                  <div className={styles.words}>
+                    <strong className={styles.message} data-testid="celebration-off-notice">
+                      Celebrations turned off.
+                    </strong>
+                    <span className={styles.progress}>You can turn them back on in Your preferences.</span>
+                  </div>
+                  <span className={styles.actions}>
+                    <button
+                      type="button"
+                      className={`secondary ${styles.cta}`}
+                      onClick={undo}
+                      data-testid="celebration-undo"
+                    >
+                      Undo
+                    </button>
                   </span>
-                )}
-              </div>
-              <span className={styles.actions}>
-                {toast.link && (
-                  <Link href={toast.link.href} className={`btn ${styles.cta}`} data-testid="celebration-link">
-                    {toast.link.label}
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  className={styles.linkish}
-                  onClick={turnOff}
-                  data-testid="celebration-off"
-                >
-                  Turn off celebrations
-                </button>
-              </span>
+                </>
+              ) : (
+                <>
+                  <div className={styles.words}>
+                    <strong className={styles.message} data-testid="celebration-message">
+                      {toast.message}
+                    </strong>
+                    {toast.progress && (
+                      <span className={styles.progress} data-testid="celebration-progress">
+                        {toast.progress}
+                      </span>
+                    )}
+                  </div>
+                  <span className={styles.actions}>
+                    {toast.link && (
+                      <Link
+                        href={toast.link.href}
+                        className={`btn ${styles.cta}`}
+                        data-testid="celebration-link"
+                      >
+                        {toast.link.label}
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      className={styles.linkish}
+                      onClick={turnOff}
+                      data-testid="celebration-off"
+                    >
+                      Turn off celebrations
+                    </button>
+                  </span>
+                </>
+              )}
             </div>
             <button
               type="button"
               className={styles.close}
               aria-label="Dismiss"
-              onClick={() => setToast(null)}
+              onClick={hide}
               data-testid="celebration-dismiss"
             >
               ×

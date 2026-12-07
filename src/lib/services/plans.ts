@@ -554,7 +554,8 @@ export async function approveSection(
     if (section.state === "approved") {
       previous = parseFrozen(section.approvedValues);
       drift = sectionValueDrift(section.content, previous, live);
-      if (drift.status === "unchanged") return section;
+      // Already approved with nothing changed: a repeat click, so nothing is written (or celebrated).
+      if (drift.status === "unchanged") return { ...section, newlyApproved: false };
       if (!opts.acceptChangedValues) throw new HttpError(409, VALUES_CHANGED_MESSAGE);
     } else assertOpen(section.state, "approving");
     const problems: string[] = [];
@@ -623,7 +624,9 @@ export async function approveSection(
           : {}),
       },
     });
-    return tx.planSection.findUniqueOrThrow({ where: { id: section.id } });
+    const row = await tx.planSection.findUniqueOrThrow({ where: { id: section.id } });
+    /** True only when this call took the section from open to approved (not a re-approval). */
+    return { ...row, newlyApproved: !reapproval };
   });
 }
 
@@ -686,7 +689,7 @@ export async function markSectionNotApplicable(ctx: OrgCtx, planId: string, key:
     await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanEditable(tx, planId);
     const section = await tx.planSection.findUniqueOrThrow({ where: { planId_key: { planId, key } } });
-    if (section.state === "not_applicable") return section;
+    if (section.state === "not_applicable") return { ...section, newlyDone: false };
     if (section.state === "approved")
       throw new HttpError(409, "Section is approved. Reopen it before marking it not applicable.");
     const updated = await tx.planSection.update({
@@ -716,7 +719,8 @@ export async function markSectionNotApplicable(ctx: OrgCtx, planId: string, key:
       entityId: section.id,
       meta: { planId, key },
     });
-    return updated;
+    /** True only when this call marked the section (a repeat request changes nothing). */
+    return { ...updated, newlyDone: true };
   });
 }
 
@@ -964,12 +968,15 @@ export async function approveGoal(ctx: OrgCtx, goalId: string, opts: { expected?
     }
     const ph = unresolvedPlaceholders(g.objective, g.rationale, g.sd, g.targetBehavior);
     if (ph.length) throw new HttpError(422, `Goal has unresolved placeholders: ${ph.join(", ")}`);
+    // Already approved (a repeat click, or a second tab): nothing to write, audit, or celebrate.
+    // Any edit to an approved goal returns it to draft, so its approval still covers what it says.
+    if (g.status === "approved") return { updatedAt: g.updatedAt.toISOString(), newlyApproved: false };
     const saved = await tx.goal.update({
       where: { id: goalId },
       data: { status: "approved", approvedById: ctx.userId, approvedAt: new Date() },
     });
     await audit(tx, { action: "goal:approve", entityType: "Goal", entityId: goalId });
-    return { updatedAt: saved.updatedAt.toISOString() };
+    return { updatedAt: saved.updatedAt.toISOString(), newlyApproved: true };
   });
 }
 

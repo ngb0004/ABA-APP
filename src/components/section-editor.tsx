@@ -108,10 +108,15 @@ export function SectionCard(props: {
       setNote(
         `Numbers typed without a source: ${(r.data.unsourcedNumbers as string[]).join(", ")}. They will be listed in the audit.`,
       );
-    // The approver's own approval (not a re-approval, save or draft) earns a celebration.
+    // The approver's own approval (not a re-approval, repeat click, save or draft) earns a
+    // celebration; the routes send progress only when this request approved the section. Marking a
+    // section not applicable celebrates only when it was the last one open (the plan is finished).
     const progress = r.data.progress as { done?: unknown; total?: unknown } | undefined;
-    if (label === "approve" && typeof progress?.done === "number" && typeof progress.total === "number")
-      celebrate({ kind: "section", done: progress.done, total: progress.total, planId });
+    if (typeof progress?.done === "number" && typeof progress.total === "number") {
+      const finished = progress.total > 0 && progress.done === progress.total;
+      if (label === "approve" || (label === "na" && finished))
+        celebrate({ kind: "section", done: progress.done, total: progress.total, planId });
+    }
     router.refresh();
     return true;
   }
