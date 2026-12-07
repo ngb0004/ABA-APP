@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorShape } from "@/lib/server/api";
+import { errorResponse, errorShape } from "@/lib/server/api";
 
 describe("errorShape", () => {
   it("keeps the structure of an unhandled error and never its message", () => {
@@ -28,5 +28,28 @@ describe("errorShape", () => {
 
   it("records an upstream API status", () => {
     expect(errorShape(Object.assign(new Error("x"), { status: 529 })).upstreamStatus).toBe(529);
+  });
+});
+
+describe("AI service errors", () => {
+  const sdkError = (status: number) =>
+    Object.assign(new Error("401 invalid x-api-key"), { status, headers: {} });
+
+  it("explains a refused key instead of 'Something went wrong'", async () => {
+    const res = errorResponse(sdkError(401));
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/refused this app's access key/);
+  });
+
+  it("asks to retry when the service is busy", async () => {
+    for (const s of [429, 529, 500]) {
+      const res = errorResponse(sdkError(s));
+      expect(res.status).toBe(503);
+      expect((await res.json()).error).toMatch(/busy/);
+    }
+  });
+
+  it("never echoes the service's own message", async () => {
+    expect(JSON.stringify(await errorResponse(sdkError(400)).json())).not.toContain("x-api-key");
   });
 });

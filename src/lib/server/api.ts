@@ -85,6 +85,13 @@ export function errorShape(e: unknown, req?: Request): Record<string, unknown> {
   return out;
 }
 
+/** The HTTP status of an error returned by the AI service's SDK (it carries status and headers), else null. */
+function aiServiceStatus(e: unknown): number | null {
+  if (!(e instanceof Error) || e instanceof HttpError) return null;
+  const x = e as { status?: unknown; headers?: unknown };
+  return typeof x.status === "number" && x.headers !== undefined ? x.status : null;
+}
+
 export function errorResponse(e: unknown, req?: Request) {
   if (e instanceof HttpError)
     return NextResponse.json(
@@ -106,6 +113,30 @@ export function errorResponse(e: unknown, req?: Request) {
     );
   if (e instanceof Error && e.name === "AiFirewallError")
     return NextResponse.json({ error: e.message }, { status: 422 });
+  const upstream = aiServiceStatus(e);
+  if (upstream !== null) {
+    log.error("AI service error", errorShape(e, req));
+    if (upstream === 401 || upstream === 403)
+      return NextResponse.json(
+        {
+          error:
+            "The AI service refused this app's access key, so nothing was drafted. An administrator needs to update the AI key.",
+        },
+        { status: 503 },
+      );
+    if (upstream === 429 || upstream >= 500)
+      return NextResponse.json(
+        { error: "The AI service is busy right now, so nothing was drafted. Try again in a minute." },
+        { status: 503 },
+      );
+    return NextResponse.json(
+      {
+        error:
+          "The AI service returned an error, so nothing was drafted. Try again; if it keeps happening, tell your administrator.",
+      },
+      { status: 502 },
+    );
+  }
   if (e instanceof Error && /Record to update not found|No .* found/.test(e.message))
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   // Never echo internal errors: they can contain query data.
