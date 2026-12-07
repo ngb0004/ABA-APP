@@ -64,7 +64,7 @@ export default async function ImportReviewPage({ params }: { params: Promise<{ i
               </li>
             ))}
           </ul>
-          {imp.status === "pending" && can(ctx.role, "vbmapp:confirm") && (
+          {imp.status === "pending" && can(ctx, "vbmapp:confirm") && (
             <ImportConfirm importId={imp.id} clientId={imp.clientId} phiDetected={imp.phiDetected} />
           )}
         </div>

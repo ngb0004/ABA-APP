@@ -14,7 +14,7 @@ import { clientId, ctxAs } from "../helpers/ctx";
 const bcba = ctxAs("BCBA");
 const rbt = ctxAs("RBT");
 const other = dataset.orgs[1]!;
-const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const };
+const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const, isAdmin: true };
 const fixture = (f: string) => readFileSync(`fixtures/assessments/${f}`);
 
 /** Imports made here are removed afterwards so the seeded assessment lists stay as seeded. */

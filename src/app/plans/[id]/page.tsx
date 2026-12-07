@@ -72,7 +72,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         canEdit={can(role, "section:edit") && b.plan.status !== "finalized"}
       />
       <div className="row" style={{ marginBottom: 12 }}>
-        {can(ctx.role, "packet:manage") && (
+        {can(ctx, "packet:manage") && (
           <Link className="btn" href={`/plans/${id}/packet`}>
             {b.plan.type === "reauth"
               ? "Reauthorization packet and export"

@@ -44,7 +44,10 @@ const ICONS = {
 export function AppShell(props: {
   children: ReactNode;
   user: { name: string; role: string };
-  bcba: boolean;
+  /** Which admin menus this person (or the member being viewed as) has. */
+  menu: { audit: boolean; settings: boolean };
+  /** The "Viewing as" banner, when an admin views the app as someone. */
+  banner?: ReactNode;
   demo: boolean;
   logout: ReactNode;
   idle: { timeoutSeconds: number; warningSeconds: number };
@@ -56,12 +59,8 @@ export function AppShell(props: {
     { href: "/", label: "Caseload", icon: ICONS.caseload },
     { href: "/clients", label: "Clients", icon: ICONS.clients },
     { href: "/payors", label: "Payor rules", icon: ICONS.payors },
-    ...(props.bcba
-      ? [
-          { href: "/audit", label: "Audit log", icon: ICONS.audit },
-          { href: "/settings", label: "Settings", icon: ICONS.settings },
-        ]
-      : []),
+    ...(props.menu.audit ? [{ href: "/audit", label: "Audit log", icon: ICONS.audit }] : []),
+    ...(props.menu.settings ? [{ href: "/settings", label: "Settings", icon: ICONS.settings }] : []),
     { href: "/help", label: "Help", icon: ICONS.help },
   ];
   // A how-to video for this page, if there is one (tutorials/manifest.ts).
@@ -134,6 +133,7 @@ export function AppShell(props: {
           </span>
           {props.logout}
         </div>
+        {props.banner}
         <IdleWatcher {...props.idle} />
         <main>{props.children}</main>
       </div>

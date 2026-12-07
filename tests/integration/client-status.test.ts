@@ -40,7 +40,7 @@ import { ctxAs, org } from "../helpers/ctx";
 
 const bcba = ctxAs("BCBA");
 const other = dataset.orgs[1]!;
-const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const };
+const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const, isAdmin: true };
 const golf = org.clients.find((c) => c.key === "client4")!;
 
 const fictional = (lastName: string) => ({

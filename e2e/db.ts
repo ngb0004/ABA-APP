@@ -25,3 +25,15 @@ export async function ageSessions(email: string, minutes: number) {
     data: { lastSeenAt: new Date(Date.now() - minutes * 60_000) },
   });
 }
+
+/** A person's membership id in a practice (set-up only: read in that practice's RLS scope). */
+export async function membershipIdOf(email: string, orgId: string): Promise<string> {
+  return e2eDb().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('app.current_org', ${orgId}, true)`;
+    const m = await tx.membership.findFirstOrThrow({
+      where: { orgId, user: { email } },
+      select: { id: true },
+    });
+    return m.id;
+  });
+}

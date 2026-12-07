@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { createHash } from "node:crypto";
-import { currentCtx, db, type Tx } from "./db";
+import { actorId, currentCtx, db, holdAudit, viewAsMeta, type Tx } from "./db";
 
 /**
  * Explicit, semantic audit events (login, approve, AI call, export...).
@@ -20,17 +20,24 @@ export async function audit(
 ) {
   const ctx = currentCtx();
   const client = tx ?? db();
+  // While an admin views as someone, the row names the admin and whose view it was.
+  const extra = ctx ? viewAsMeta(ctx) : {};
+  const meta =
+    e.meta && typeof e.meta === "object" && !Array.isArray(e.meta) && Object.keys(extra).length
+      ? { ...(e.meta as Record<string, Prisma.InputJsonValue>), ...extra }
+      : (e.meta ?? (Object.keys(extra).length ? extra : {}));
+  const row = {
+    orgId: e.orgId !== undefined ? e.orgId : (ctx?.orgId ?? null),
+    userId: e.userId !== undefined ? e.userId : actorId(ctx),
+    action: e.action,
+    entityType: e.entityType,
+    entityId: e.entityId ?? null,
+    meta,
+  };
+  // A view-as transaction is read only: its explicit rows are written with its trail afterwards.
+  if (tx && holdAudit(row)) return;
   // createMany issues no RETURNING, so org-less auth events are not blocked by the SELECT policy.
-  await client.auditEvent.createMany({
-    data: {
-      orgId: e.orgId !== undefined ? e.orgId : (ctx?.orgId ?? null),
-      userId: e.userId !== undefined ? e.userId : (ctx?.userId ?? null),
-      action: e.action,
-      entityType: e.entityType,
-      entityId: e.entityId ?? null,
-      meta: e.meta ?? {},
-    },
-  });
+  await client.auditEvent.createMany({ data: row });
 }
 
 export function sha256(s: string | Buffer): string {

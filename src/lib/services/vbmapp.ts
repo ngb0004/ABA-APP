@@ -17,7 +17,7 @@ import { parseVbmappWorkbook, type ParsedWorkbook } from "../vbmapp/parse";
 import { assertClientActive, precheckClientActive } from "./client-status";
 
 export async function uploadVbmapp(ctx: OrgCtx, clientId: string, filename: string, data: Buffer) {
-  requirePermission(ctx.role, "vbmapp:import");
+  requirePermission(ctx, "vbmapp:import");
   if (!/\.(xlsm|xlsx)$/i.test(filename)) throw new HttpError(400, "Upload a .xlsm or .xlsx VB-MAPP workbook");
   assertDemoUploadAllowed(data);
   // Refuse an inactive client before parsing the workbook, so a parse error never hides the refusal.
@@ -49,7 +49,7 @@ export async function uploadVbmapp(ctx: OrgCtx, clientId: string, filename: stri
 }
 
 export async function importReview(ctx: OrgCtx, importId: string) {
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   // Parsed scores are clinical (src/lib/sensitivity.ts).
   requireGroup(ctx.role, "clinical");
   return withOrg(ctx, async (tx) => {
@@ -109,7 +109,7 @@ async function assertAdministrationReplaceable(tx: Tx, clientId: string, adminNu
 }
 
 export async function confirmImport(ctx: OrgCtx, importId: string, opts: { stripPhi: boolean }) {
-  requirePermission(ctx.role, "vbmapp:confirm");
+  requirePermission(ctx, "vbmapp:confirm");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "VbmappImport", importId);
     const imp = await tx.vbmappImport.findUniqueOrThrow({ where: { id: importId } });
@@ -192,7 +192,7 @@ export async function confirmImport(ctx: OrgCtx, importId: string, opts: { strip
 }
 
 export async function discardImport(ctx: OrgCtx, importId: string) {
-  requirePermission(ctx.role, "vbmapp:import");
+  requirePermission(ctx, "vbmapp:import");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "VbmappImport", importId);
     // Only a pending import can be discarded: a confirmed one's administrations are in use.

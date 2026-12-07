@@ -16,7 +16,7 @@ export async function saveIntake(
   submit: boolean,
   asOf: Day,
 ) {
-  requirePermission(ctx.role, "intake:write");
+  requirePermission(ctx, "intake:write");
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     const client = await tx.client.findUniqueOrThrow({ where: { id: clientId }, include: { intakes: true } });
@@ -25,7 +25,7 @@ export async function saveIntake(
     if (!draft.ok) throw new HttpError(422, draft.issues.map((i) => `${i.fieldId}: ${i.message}`).join("; "));
     // Restricted answers can only be written by roles that may read them.
     if (
-      !can(ctx.role, "client:read_restricted") &&
+      !can(ctx, "client:read_restricted") &&
       Object.keys(draft.answers).some((k) => FIELD_BY_ID.get(k)?.sensitivity === "restricted")
     )
       throw new HttpError(403, "Restricted fields are BCBA only");
@@ -58,7 +58,7 @@ const DEFICIT_FOR: Record<string, string> = {
 };
 
 export async function addGoalFromTemplate(ctx: OrgCtx, clientId: string, templateId: string) {
-  requirePermission(ctx.role, "goal:write");
+  requirePermission(ctx, "goal:write");
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
@@ -106,6 +106,6 @@ export async function addGoalFromTemplate(ctx: OrgCtx, clientId: string, templat
 }
 
 export async function listAudit(ctx: OrgCtx, limit = 200) {
-  requirePermission(ctx.role, "audit:read");
+  requirePermission(ctx, "audit:read");
   return withOrg(ctx, (tx) => tx.auditEvent.findMany({ orderBy: { createdAt: "desc" }, take: limit }));
 }

@@ -64,6 +64,12 @@ const EnvSchema = z.object({
     .default(72),
   /** How long an account-recovery link works (single use). */
   RECOVERY_LINK_HOURS: z.coerce.number().positive().max(72).default(24),
+  /**
+   * What "Upgrade to Organization" does on a Solo practice: "self_serve" changes the plan at once
+   * (local and the demo, no payment yet), "contact" shows "contact us" (production, until billing
+   * exists). Unset: contact in production, self_serve elsewhere (src/lib/services/practice-plan.ts).
+   */
+  PLAN_UPGRADE: z.enum(["self_serve", "contact"]).optional(),
   DEMO_MODE: z.string().optional(),
   NODE_ENV: z.string().optional(),
 });

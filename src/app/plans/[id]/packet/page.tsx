@@ -226,7 +226,7 @@ export default async function PacketPage({ params }: { params: Promise<{ id: str
             </ActionButton>
           )}
         </div>
-        {pv.exports.length > 0 && can(ctx.role, "export:pdf") && (
+        {pv.exports.length > 0 && can(ctx, "export:pdf") && (
           <div className="table-wrap">
             <table className="stack" data-testid="export-versions">
               <thead>

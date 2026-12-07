@@ -2,12 +2,13 @@ import type { Role } from "@prisma/client";
 import { createHmac, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { audit } from "../audit";
-import { db, withOrg, withUser, type OrgCtx } from "../db";
+import { db, withOrg, withUser, type OrgCtx, type PracticePlan } from "../db";
 import { env } from "../env";
 import { HttpError } from "../log";
 import { acceptInvite } from "./invite-accept";
 import { authProvider, checkPassword, DUMMY_HASH, NO_PASSWORD } from "./local";
 import { identifierHash } from "./rate-limit";
+import { endViewAs, VIEW_AS_MAX_MINUTES, viewAsMember, viewAsRefusal, type ViewAsMember } from "./view-as";
 
 export const SESSION_COOKIE = "aba_session";
 
@@ -47,6 +48,12 @@ export type SessionInfo = {
   mfaVerified: boolean;
   /** Platform curator flag, read from the user row on every request (never stored on the session). */
   isPlatformCurator: boolean;
+  /** The admin add-on on the membership, read on every request. */
+  isAdmin?: boolean;
+  /** The practice's plan, read on every request. */
+  plan?: PracticePlan;
+  /** The member this admin is viewing the app as (read only), checked on every request. */
+  viewAs?: ViewAsMember & { startedAt: Date; endsAt: Date };
 };
 
 const isLocked = (u: { lockedUntil: Date | null }, now: Date) => !!u.lockedUntil && u.lockedUntil > now;
@@ -401,23 +408,30 @@ export async function resolveSession(
     // The membership is the authority, not the copy on the session: a removed or re-roled
     // person loses access (or gets the new role) on their next request.
     const m = await withUser(s.userId, (tx) =>
-      tx.membership.findFirst({ where: { userId: s.userId, orgId: s.orgId! }, select: { role: true } }),
+      tx.membership.findFirst({
+        where: { userId: s.userId, orgId: s.orgId! },
+        select: { role: true, isAdmin: true, org: { select: { plan: true } } },
+      }),
     );
     if (!m) {
       await db().authSession.deleteMany({ where: { id: s.id } });
       return { session: null, ended: "removed" };
     }
-    return {
-      session: {
-        id: s.id,
-        userId: s.userId,
-        orgId: s.orgId,
-        role: m.role,
-        mfaVerified: s.mfaVerified,
-        isPlatformCurator,
-      },
-      idleRemainingMs,
+    const session: SessionInfo = {
+      id: s.id,
+      userId: s.userId,
+      orgId: s.orgId,
+      role: m.role,
+      mfaVerified: s.mfaVerified,
+      isPlatformCurator,
+      isAdmin: m.isAdmin && m.role !== "PARENT",
+      plan: m.org.plan === "solo" ? "solo" : "organization",
     };
+    if (s.viewAsUserId && s.mfaVerified) {
+      const viewAs = await checkViewAs(session, s.viewAsUserId, s.viewAsStartedAt, now);
+      if (viewAs) session.viewAs = viewAs;
+    }
+    return { session, idleRemainingMs };
   }
   return {
     session: {
@@ -429,6 +443,69 @@ export async function resolveSession(
       isPlatformCurator,
     },
     idleRemainingMs,
+  };
+}
+
+/**
+ * The view-as on a session, if it may go on: within VIEW_AS_MAX_MINUTES, the admin still an admin,
+ * and the viewed member still in the practice with nothing the admin may not see. Otherwise it ends
+ * here (view_as:end, "expired" or "not_allowed") and the request continues as the admin.
+ */
+async function checkViewAs(
+  s: SessionInfo,
+  targetUserId: string,
+  startedAt: Date | null,
+  now: Date,
+): Promise<SessionInfo["viewAs"] | undefined> {
+  const actor = { orgId: s.orgId!, userId: s.userId, role: s.role, isAdmin: s.isAdmin };
+  const endsAt = new Date((startedAt?.getTime() ?? 0) + VIEW_AS_MAX_MINUTES * 60_000);
+  if (!startedAt || endsAt <= now) {
+    await endViewAs(s.id, actor, "expired");
+    return undefined;
+  }
+  const target = await viewAsMember(actor, targetUserId);
+  const refusal = target
+    ? viewAsRefusal(
+        { userId: s.userId, role: s.role, isAdmin: !!s.isAdmin },
+        target,
+        s.plan ?? "organization",
+      )
+    : "gone";
+  if (refusal) {
+    await endViewAs(s.id, actor, "not_allowed");
+    return undefined;
+  }
+  return { ...target!, startedAt, endsAt };
+}
+
+/**
+ * The request context for a signed-in session. While its admin views as someone, the context is the
+ * viewed member's (their userId, role, admin flag and so their scope) with `viewAs` naming the admin.
+ */
+export function ctxFromSession(s: SessionInfo & { orgId: string }): OrgCtx {
+  if (s.viewAs && s.role)
+    return {
+      orgId: s.orgId,
+      userId: s.viewAs.userId,
+      role: s.viewAs.role,
+      isAdmin: s.viewAs.isAdmin,
+      plan: s.plan,
+      isPlatformCurator: false,
+      viewAs: {
+        actorUserId: s.userId,
+        actorRole: s.role,
+        targetName: s.viewAs.name,
+        startedAt: s.viewAs.startedAt,
+        endsAt: s.viewAs.endsAt,
+      },
+    };
+  return {
+    orgId: s.orgId,
+    userId: s.userId,
+    role: s.role,
+    isAdmin: !!s.isAdmin,
+    plan: s.plan,
+    isPlatformCurator: s.isPlatformCurator,
   };
 }
 
@@ -444,6 +521,19 @@ export async function logout(token: string | undefined) {
   if (!token) return;
   const row = await db().authSession.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!row) return;
+  if (row.viewAsUserId && row.orgId && row.role) {
+    const m = await withUser(row.userId, (tx) =>
+      tx.membership.findFirst({
+        where: { userId: row.userId, orgId: row.orgId! },
+        select: { isAdmin: true },
+      }),
+    );
+    await endViewAs(
+      row.id,
+      { orgId: row.orgId, userId: row.userId, role: row.role, isAdmin: m?.isAdmin },
+      "signed_out",
+    );
+  }
   const gone = await db().authSession.deleteMany({ where: { id: row.id } });
   if (gone.count && row.mfaVerified && row.orgId && row.role)
     await withOrg({ orgId: row.orgId, userId: row.userId, role: row.role }, (tx) =>
@@ -485,5 +575,16 @@ export async function ctxFromRequest(req: Request): Promise<OrgCtx> {
   if (r.ended === "idle") throw new HttpError(401, idleMessage(), undefined, { signedOut: "idle" });
   const s = r.session;
   if (!s || !s.orgId) throw new HttpError(401, "Not authenticated");
-  return { orgId: s.orgId, userId: s.userId, role: s.role, isPlatformCurator: s.isPlatformCurator };
+  return ctxFromSession({ ...s, orgId: s.orgId });
+}
+
+/** For the view-as routes: the signed-in session itself (the admin's, even while viewing as someone). */
+export async function sessionFromRequest(req: Request): Promise<SessionInfo & { orgId: string }> {
+  const r = await resolveSession(tokenFromCookieHeader(req.headers.get("cookie")), {
+    activity: isActivityRequest(req),
+  });
+  if (r.ended === "idle") throw new HttpError(401, idleMessage(), undefined, { signedOut: "idle" });
+  const s = r.session;
+  if (!s || !s.orgId) throw new HttpError(401, "Not authenticated");
+  return { ...s, orgId: s.orgId };
 }

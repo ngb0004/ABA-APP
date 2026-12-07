@@ -156,7 +156,7 @@ export async function assertPlanEditable(tx: Tx, planId: string) {
 }
 
 export async function createPlan(ctx: OrgCtx, clientId: string, type: "initial" | "reauth") {
-  requirePermission(ctx.role, "plan:create");
+  requirePermission(ctx, "plan:create");
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
@@ -220,7 +220,7 @@ export async function createPlan(ctx: OrgCtx, clientId: string, type: "initial" 
 // ---------------------------------------------------------------- read
 
 export async function planView(ctx: OrgCtx, planId: string, asOf: Day) {
-  requirePermission(ctx.role, "plan:read");
+  requirePermission(ctx, "plan:read");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     const b = await loadPlanBundle(tx, planId);
@@ -357,7 +357,7 @@ const draftsInFlight = new Set<string>();
 export const DRAFT_IN_PROGRESS = "A draft for this section is already being written. It will appear shortly.";
 
 export async function draftSection(ctx: OrgCtx, planId: string, key: string, asOf: Day) {
-  requirePermission(ctx.role, "section:draft");
+  requirePermission(ctx, "section:draft");
   const def = SECTION_BY_KEY.get(key);
   if (!def) throw new HttpError(404, "Unknown section");
   if (def.bcbaOnly) throw new HttpError(400, "This section is written by the BCBA");
@@ -467,7 +467,7 @@ function assertOpen(state: string, doing: string) {
 }
 
 export async function editSection(ctx: OrgCtx, planId: string, key: string, content: string, asOf: Day) {
-  requirePermission(ctx.role, "section:edit");
+  requirePermission(ctx, "section:edit");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanEditable(tx, planId);
@@ -508,7 +508,7 @@ export async function setSectionItem(
   status: "answered" | "none" | null,
   note?: string,
 ) {
-  requirePermission(ctx.role, "section:edit");
+  requirePermission(ctx, "section:edit");
   // Keys starting with "_" are the app's own marks (not applicable, needs redraft): they change
   // only through their own actions, never through the checklist.
   if (itemKey.startsWith("_")) throw new HttpError(422, "That item cannot be changed here");
@@ -541,7 +541,7 @@ export async function approveSection(
   asOf: Day,
   opts: { acceptChangedValues?: boolean } = {},
 ) {
-  requirePermission(ctx.role, "section:approve");
+  requirePermission(ctx, "section:approve");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanEditable(tx, planId);
@@ -677,7 +677,7 @@ export function redactBundle(role: Role | null | undefined, b: PlanBundle): Plan
 
 /** A conditional section (group, school, telehealth) that does not apply to this request. BCBA only. */
 export async function markSectionNotApplicable(ctx: OrgCtx, planId: string, key: string, reason: string) {
-  requirePermission(ctx.role, "section:approve");
+  requirePermission(ctx, "section:approve");
   const def: SectionDef | undefined = SECTION_BY_KEY.get(key);
   if (!def?.condition) throw new HttpError(422, "Only conditional sections can be marked not applicable");
   const why = reason.trim();
@@ -721,7 +721,7 @@ export async function markSectionNotApplicable(ctx: OrgCtx, planId: string, key:
 }
 
 export async function reopenSection(ctx: OrgCtx, planId: string, key: string) {
-  requirePermission(ctx.role, "section:approve");
+  requirePermission(ctx, "section:approve");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanEditable(tx, planId);
@@ -763,7 +763,7 @@ export async function reopenSection(ctx: OrgCtx, planId: string, key: string) {
  * redraft and reopens it if it was approved. Nothing is approved automatically.
  */
 export async function setPlanAssessments(ctx: OrgCtx, planId: string, ids: string[]) {
-  requirePermission(ctx.role, "section:edit");
+  requirePermission(ctx, "section:edit");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     const plan = await editablePlanForAssessments(tx, planId);
@@ -787,7 +787,7 @@ async function editablePlanForAssessments(tx: Tx, planId: string) {
  * selection until a BCBA resets it.
  */
 export async function resetPlanAssessments(ctx: OrgCtx, planId: string) {
-  requirePermission(ctx.role, "section:edit");
+  requirePermission(ctx, "section:edit");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     const plan = await editablePlanForAssessments(tx, planId);
@@ -951,7 +951,7 @@ const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON
  * meanwhile), nothing is approved (409), so text nobody reviewed is never approved.
  */
 export async function approveGoal(ctx: OrgCtx, goalId: string, opts: { expected?: ApprovedGoalValues } = {}) {
-  requirePermission(ctx.role, "goal:approve");
+  requirePermission(ctx, "goal:approve");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
@@ -987,7 +987,7 @@ export async function updateGoal(
   data: GoalPatch,
   opts: { base?: Record<string, unknown>; baseAlt?: Record<string, unknown> } = {},
 ): Promise<GoalSaveResult> {
-  requirePermission(ctx.role, "goal:write");
+  requirePermission(ctx, "goal:write");
   if (data.progressStatus === "discontinued")
     throw new HttpError(422, "Use Discontinue in the goal's menu: it records the date and your reason.");
   return withOrg(ctx, async (tx) => {
@@ -1082,7 +1082,7 @@ export async function updateGoal(
  * database trigger refuses any change).
  */
 export async function lockGoalBaseline(ctx: OrgCtx, goalId: string) {
-  requirePermission(ctx.role, "goal:approve");
+  requirePermission(ctx, "goal:approve");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
@@ -1209,7 +1209,7 @@ export function goalRemovalBlocker(goal: RemovableGoal, rc: GoalRemovalContext):
  * revision records it). Drafted sections that covered the removed goal are marked for redraft.
  */
 export async function removeGoal(ctx: OrgCtx, goalId: string) {
-  requirePermission(ctx.role, "goal:approve");
+  requirePermission(ctx, "goal:approve");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);
@@ -1389,7 +1389,7 @@ export async function discontinueGoal(
   input: { reason: string; date: Day },
   asOf: Day,
 ) {
-  requirePermission(ctx.role, "goal:write");
+  requirePermission(ctx, "goal:write");
   const reason = input.reason.trim();
   if (!reason) throw new HttpError(422, "Say why the goal is being discontinued");
   if (reason.length > DISCONTINUE_REASON_MAX)
@@ -1426,7 +1426,7 @@ export async function discontinueGoal(
 
 /** Put a discontinued goal back in progress; the date and reason are cleared (the audit log keeps the history). */
 export async function resumeGoal(ctx: OrgCtx, goalId: string) {
-  requirePermission(ctx.role, "goal:write");
+  requirePermission(ctx, "goal:write");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Goal", goalId);
     await assertGoalClientActive(tx, goalId);

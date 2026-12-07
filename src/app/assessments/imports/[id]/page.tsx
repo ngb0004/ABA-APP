@@ -79,8 +79,8 @@ export default async function AssessmentImportPage({ params }: { params: Promise
           respondents={(type?.respondents ?? []).map((r) => ({ value: r.key, label: r.name }))}
           customScales={!!type?.customScales}
           kinds={SCALE_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))}
-          canConfirm={can(ctx.role, "assessment:confirm")}
-          canDiscard={can(ctx.role, "assessment:write")}
+          canConfirm={can(ctx, "assessment:confirm")}
+          canDiscard={can(ctx, "assessment:write")}
           today={asOfToday()}
         />
       )}

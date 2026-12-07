@@ -28,7 +28,7 @@ export default async function PayorsPage({
   searchParams: Promise<{ states?: string | string[] }>;
 }) {
   const ctx = await requirePageCtx();
-  requirePermission(ctx.role, "payor:read");
+  requirePermission(ctx, "payor:read");
   const showAll = (await searchParams).states === "all";
   const { payors, docs, statesServed, timeZone } = await withOrg(ctx, async (tx) => {
     const org = await tx.org.findUniqueOrThrow({ where: { id: ctx.orgId } });
@@ -54,7 +54,7 @@ export default async function PayorsPage({
     const settings = orgSettings(org.settings);
     return { payors, docs, statesServed: settings.statesServed, timeZone: settings.timeZone };
   });
-  const canCheck = can(ctx.role, "payor:verify");
+  const canCheck = can(ctx, "payor:verify");
   // Verifying rules is Yoma's curation job: only platform curators see those controls (the API re-checks).
   const curator = ctx.isPlatformCurator && canCheck;
   const reports = curator ? await listOpenReports(ctx) : [];

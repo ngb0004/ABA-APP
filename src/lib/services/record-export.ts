@@ -75,7 +75,7 @@ async function assertClientVisible(tx: Tx, ctx: OrgCtx, clientId: string) {
 // ---------------------------------------------------------------- requests
 
 export async function createRecordRequest(ctx: OrgCtx, clientId: string, input: unknown, asOf: Day) {
-  requirePermission(ctx.role, "record:export");
+  requirePermission(ctx, "record:export");
   const v = RecordRequestInput.parse(input);
   if (v.requestedOn > asOf)
     throw new HttpError(422, `The request date cannot be in the future (today is ${asOf})`);
@@ -112,7 +112,7 @@ export async function markRecordRequestDelivered(
   input: unknown,
   asOf: Day,
 ) {
-  requirePermission(ctx.role, "record:export");
+  requirePermission(ctx, "record:export");
   const v = RecordDeliveredInput.parse(input);
   if (v.deliveredOn > asOf)
     throw new HttpError(422, `The delivery date cannot be in the future (today is ${asOf})`);
@@ -148,7 +148,7 @@ export async function markRecordRequestDelivered(
 
 /** The client page's right-of-access panel: requests with their due dates, and the exports made. */
 export async function recordAccessView(ctx: OrgCtx, clientId: string, asOf: Day) {
-  requirePermission(ctx.role, "record:export");
+  requirePermission(ctx, "record:export");
   assertUuid(clientId);
   return withOrg(ctx, async (tx) => {
     await assertClientVisible(tx, ctx, clientId);
@@ -431,7 +431,7 @@ async function buildRecordFiles(ctx: OrgCtx, clientId: string, asOf: Day) {
 
 /** Produce the client record export (BCBA only; inactive clients included). */
 export async function produceRecordExport(ctx: OrgCtx, clientId: string, input: unknown, asOf: Day) {
-  requirePermission(ctx.role, "record:export");
+  requirePermission(ctx, "record:export");
   const v = RecordExportInput.parse(input ?? {});
   assertUuid(clientId);
   if (v.requestId) {
@@ -480,7 +480,7 @@ export async function produceRecordExport(ctx: OrgCtx, clientId: string, input: 
 
 /** A produced export, checked against its stored hash and audited as a disclosure. */
 export async function downloadRecordExport(ctx: OrgCtx, clientId: string, exportId: string): Promise<Buffer> {
-  requirePermission(ctx.role, "record:export");
+  requirePermission(ctx, "record:export");
   assertUuid(clientId);
   assertUuid(exportId);
   const row = await withOrg(ctx, async (tx) => {

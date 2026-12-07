@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { caseload, clientDetail } from "@/lib/services/clients";
+import { clientsNeedingCareTeam, NEEDS_CARE_TEAM } from "@/lib/services/assignments";
 import { asOfToday, requirePageCtx } from "@/lib/server/page-session";
 
 // The root page shares the layout's segment, so the title template does not apply: spell it out.
@@ -12,7 +13,19 @@ export default async function CaseloadPage() {
   const asOf = asOfToday();
   // Active clients only: inactive (discontinued) clients raise no alerts and have nothing due.
   const { events, clients, inactiveCount } = await caseload(ctx, asOf);
-  const details = await Promise.all(clients.map((c) => clientDetail(ctx, c.id, asOf)));
+  // Admins see "Needs a care team" on any active client nobody is assigned to (Organization plan).
+  const needsTeam = new Set(await clientsNeedingCareTeam(ctx));
+  const details = (await Promise.all(clients.map((c) => clientDetail(ctx, c.id, asOf)))).map((d) =>
+    needsTeam.has(d.client.id)
+      ? {
+          ...d,
+          alerts: [
+            { level: "warn" as const, message: NEEDS_CARE_TEAM, source: undefined, careTeam: true },
+            ...d.alerts,
+          ],
+        }
+      : d,
+  );
   const alertCount = details.reduce((n, d) => n + d.alerts.length, 0);
   const urgent = details.filter((d) => d.alerts.some((a) => a.level === "danger")).length;
   return (
@@ -98,7 +111,11 @@ export default async function CaseloadPage() {
               </strong>
               {d.alerts.length === 0 && <div className="muted">No alerts</div>}
               {d.alerts.map((a, i) => (
-                <div key={i} className={`alert ${a.level}`}>
+                <div
+                  key={i}
+                  className={`alert ${a.level}`}
+                  data-testid={"careTeam" in a && a.careTeam ? "needs-care-team" : undefined}
+                >
                   {a.message}
                   {a.source && <span className="alert-source"> · Source: {a.source}</span>}
                 </div>

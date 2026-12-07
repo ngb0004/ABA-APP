@@ -30,7 +30,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   // "Today" for the inactive date: the pinned demo date, else today in the practice's time zone.
   const today = process.env.APP_AS_OF ?? dayInZone(new Date(), timeZone);
   // Right of access (BCBA only): open requests show their due date until delivered.
-  const access = can(ctx.role, "record:export") ? await recordAccessView(ctx, id, asOfToday()) : null;
+  const access = can(ctx, "record:export") ? await recordAccessView(ctx, id, asOfToday()) : null;
   const openRequests = (access?.requests ?? [])
     .filter((r) => !r.deliveredOn)
     .map((r) => ({
@@ -44,7 +44,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           {c.firstName} {c.lastName} {c.isSynthetic && <span className="badge info">synthetic</span>}{" "}
           {d.inactive && <span className="badge na">inactive</span>}
         </h1>
-        {can(ctx.role, "client:status") && (
+        {can(ctx, "client:status") && (
           <ClientStatusMenu
             clientId={id}
             inactive={d.inactive}
@@ -55,7 +55,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       </div>
       <InactiveBanner client={c} />
       <div className="row" style={{ marginBottom: 12 }}>
-        {can(ctx.role, "intake:read") && (
+        {can(ctx, "intake:read") && (
           <Link className="btn secondary" href={`/clients/${id}/intake`}>
             Intake
           </Link>
@@ -69,7 +69,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <Link className="btn secondary" href={`/clients/${id}/records`} data-testid="records-link">
           Records
         </Link>
-        {can(ctx.role, "payor:read") && (
+        {can(ctx, "payor:read") && (
           <Link
             className="btn secondary"
             href={`/clients/${id}/requirements`}
@@ -459,7 +459,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
 
       <CareTeamPanel ctx={ctx} clientId={id} />
 
-      {can(ctx.role, "plan:read") && (
+      {can(ctx, "plan:read") && (
         <div className="panel">
           <h2 style={{ marginTop: 0 }}>Treatment plans</h2>
           {!c.plans.length && <p className="muted">No plans yet.</p>}
@@ -476,7 +476,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             ))}
           </ul>
           {d.inactive && <p className="muted">Reactivate the client to start a new plan.</p>}
-          {can(ctx.role, "plan:create") && !d.inactive && (
+          {can(ctx, "plan:create") && !d.inactive && (
             <div className="row">
               <ActionButton
                 url={`/api/clients/${id}/plans`}

@@ -147,7 +147,7 @@ export async function uploadOfficialCopy(
   documentId: string,
   input: { data: Buffer; versionLabel?: string | null; effectiveDate?: string | null },
 ) {
-  requirePermission(ctx.role, "payor:verify");
+  requirePermission(ctx, "payor:verify");
   await requireCurator(ctx);
   if (isDemo()) throw new HttpError(403, "Uploading payor documents is turned off on the demo site.");
   const doc = await withOrg(ctx, (tx) => tx.payorDocument.findUniqueOrThrow({ where: { id: documentId } }));
@@ -285,7 +285,7 @@ export async function uploadOfficialCopy(
 
 /** Check sources now (BCBA action). */
 export async function checkSourcesNow(ctx: OrgCtx, fetcher?: FetchLike) {
-  requirePermission(ctx.role, "payor:verify");
+  requirePermission(ctx, "payor:verify");
   const res = await watchOrgSources(ctx, { fetcher });
   await withOrg(ctx, (tx) =>
     audit(tx, {
@@ -322,7 +322,7 @@ export async function verifyRuleWithQuote(
   ruleId: string,
   input: { quote: string; section?: string | null; documentId?: string | null; note?: string | null },
 ) {
-  requirePermission(ctx.role, "payor:verify");
+  requirePermission(ctx, "payor:verify");
   await requireCurator(ctx);
   const checked = await withOrg(ctx, async (tx) => {
     const rule = await tx.payorRule.findUniqueOrThrow({ where: { id: ruleId } });
@@ -444,7 +444,7 @@ async function recordVerification(
 
 /** Withdraw a verification (platform curators only). */
 export async function revokeRuleVerification(ctx: OrgCtx, ruleId: string, note: string | null) {
-  requirePermission(ctx.role, "payor:verify");
+  requirePermission(ctx, "payor:verify");
   await requireCurator(ctx);
   const lineageKey = await withOrg(ctx, async (tx) => {
     const rule = await tx.payorRule.findUniqueOrThrow({ where: { id: ruleId } });

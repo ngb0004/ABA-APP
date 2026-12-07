@@ -10,6 +10,8 @@ import { RowMenu } from "./row-menu";
  */
 export async function CareTeamPanel({ ctx, clientId }: { ctx: OrgCtx; clientId: string }) {
   const t = await careTeam(ctx, clientId);
+  // Solo plan: the one BCBA is the whole care team, so there is nothing to show or change.
+  if (t.solo) return null;
   return (
     <div className="panel" data-testid="care-team">
       <h2 style={{ marginTop: 0 }}>Care team</h2>

@@ -60,7 +60,7 @@ async function earliestRecord(tx: Tx, clientId: string): Promise<Day | null> {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function setClientStatus(ctx: OrgCtx, clientId: string, input: unknown, asOf: Day) {
-  requirePermission(ctx.role, "client:status");
+  requirePermission(ctx, "client:status");
   const v = ClientStatusInput.parse(input);
   if (v.status === "inactive") {
     if (v.date > addDays(asOf, FUTURE_TOLERANCE_DAYS))
@@ -185,7 +185,7 @@ export async function assertGoalClientActive(tx: Tx, goalId: string): Promise<vo
 
 /** The status fields a page needs for the inactive banner (any role that may read the client). */
 export async function clientStatusSummary(ctx: OrgCtx, clientId: string) {
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     const c = await tx.client.findUnique({

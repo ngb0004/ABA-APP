@@ -18,7 +18,7 @@ import { dataset } from "../helpers/synthetic-eval";
 import { freshCode } from "../helpers/totp";
 
 const other = dataset.orgs[1]!;
-const otherBcba: OrgCtx = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" };
+const otherBcba: OrgCtx = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA", isAdmin: true };
 
 const rowsSince = (ctx: OrgCtx, since: Date, action: string) =>
   withOrg(ctx, (tx) =>

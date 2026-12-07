@@ -18,7 +18,7 @@ export default async function IntakePage({ params }: { params: Promise<{ id: str
   const age = d.age;
   // Restricted fields are visible to the BCBA only.
   const fields = applicableFields(age).filter(
-    (f) => f.sensitivity !== "restricted" || can(ctx.role, "client:read_restricted"),
+    (f) => f.sensitivity !== "restricted" || can(ctx, "client:read_restricted"),
   );
   // The client record already says whether there is an IEP or IFSP: start the intake answer from it.
   // Only "yes" is carried over; an unticked box may just mean nobody asked yet.
@@ -38,11 +38,11 @@ export default async function IntakePage({ params }: { params: Promise<{ id: str
         must be answered or marked none / not applicable before submission. Age-conditional fields appear at
         the applicable age (client is {age}).
       </p>
-      {!can(ctx.role, "intake:read") ? (
+      {!can(ctx, "intake:read") ? (
         <p className="alert warn" data-testid="intake-hidden">
           Intake answers are visible to the clinical team only.
         </p>
-      ) : can(ctx.role, "intake:write") ? (
+      ) : can(ctx, "intake:write") ? (
         <IntakeForm clientId={id} fields={fields} initial={initial} canSubmit />
       ) : (
         <p className="alert warn">Your role can view the client but cannot edit the intake.</p>

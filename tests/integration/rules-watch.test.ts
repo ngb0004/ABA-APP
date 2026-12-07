@@ -27,7 +27,7 @@ import { LocatorSchema } from "@/lib/payors/types";
 
 const bcba = ctxAs("BCBA");
 const other = dataset.orgs[1]!;
-const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const };
+const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const, isAdmin: true };
 // Verifying rules and uploading official copies is curation: a platform curator does it.
 const curator = curatorCtx;
 const rulesOf = (payorKey: string) =>
@@ -238,7 +238,8 @@ describe("verify with proof", () => {
     await revokeRuleVerification(curator, rule.id, "Start over");
     expect((await theirs()).trust!.status).toBe("unverified");
     const ev = await verifyRuleWithQuote(curator, rule.id, { quote: QUOTE });
-    expect(ev.practices).toEqual({ verified: 2, differentCopy: 0 });
+    // The sample, other and solo practices all hold the same copy.
+    expect(ev.practices).toEqual({ verified: 3, differentCopy: 0 });
     expect((await theirs()).trust).toMatchObject({ status: "verified", tier: "T1" });
     // Recorded in the other practice's own audit log, as the curator.
     const theirId = (await theirs()).id;

@@ -72,7 +72,7 @@ export async function uploadAssessmentImport(
   asOf: string = toDay(new Date()),
   catalog: Catalog = assessmentCatalog(),
 ) {
-  requirePermission(ctx.role, "assessment:write");
+  requirePermission(ctx, "assessment:write");
   const { type, module } = importableType(catalog, { typeKey: input.typeKey, module: input.module });
   assertDemoUploadAllowed(input.data);
   // Refuse an inactive client before the slow read, not after it.
@@ -128,7 +128,7 @@ export async function uploadAssessmentImport(
 
 /** The import and its proposal, for the review screen. */
 export async function assessmentImportReview(ctx: OrgCtx, importId: string) {
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   // Parsed scores are clinical (src/lib/sensitivity.ts).
   requireGroup(ctx.role, "clinical");
   return withOrg(ctx, async (tx) => {
@@ -191,7 +191,7 @@ export async function confirmAssessmentImport(
   asOf: string = toDay(new Date()),
   catalog: Catalog = assessmentCatalog(),
 ) {
-  requirePermission(ctx.role, "assessment:confirm");
+  requirePermission(ctx, "assessment:confirm");
   if (!ctx.userId) throw new HttpError(403, "Sign in to confirm an assessment");
   const userId = ctx.userId;
   const body = ConfirmImportSchema.parse(input);
@@ -310,7 +310,7 @@ export async function confirmAssessmentImport(
 }
 
 export async function discardAssessmentImport(ctx: OrgCtx, importId: string) {
-  requirePermission(ctx.role, "assessment:write");
+  requirePermission(ctx, "assessment:write");
   if (!ctx.userId) throw new HttpError(403, "Sign in to discard an import");
   const userId = ctx.userId;
   return withOrg(ctx, async (tx) => {

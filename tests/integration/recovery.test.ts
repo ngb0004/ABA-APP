@@ -28,7 +28,7 @@ import { dataset } from "../helpers/synthetic-eval";
 const bcba = ctxAs("BCBA");
 const bcbaUser = userOf("BCBA");
 const other = dataset.orgs[1]!;
-const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const };
+const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const, isAdmin: true };
 const NEW_PASSWORD = "a-fresh-password-456";
 
 const stepUp = () => freshCode(bcbaUser.email, bcbaUser.totpSecret);
@@ -187,7 +187,7 @@ describe("practice path: a BCBA resets another member's sign-in", () => {
     const before = await db().user.findUniqueOrThrow({ where: { id: otherBcba.userId } });
     await expect(
       resetMemberSignIn(
-        { orgId: other.id, userId: rbt.userId, role: "BCBA" },
+        { orgId: other.id, userId: rbt.userId, role: "BCBA", isAdmin: true },
         onlyBcba.id,
         { code: "123456" },
         ORIGIN,

@@ -26,7 +26,7 @@ export const ResolveInput = z.object({
 
 /** File a problem report on a rule (its lineage). The note is checked for client information first. */
 export async function reportRuleProblem(ctx: OrgCtx, ruleId: string, raw: unknown) {
-  requirePermission(ctx.role, "payor:read");
+  requirePermission(ctx, "payor:read");
   if (!ctx.userId) throw new HttpError(401, "Not authenticated");
   const input = ReportInput.parse(raw);
   const note = input.note.trim();
@@ -72,7 +72,7 @@ export async function reportRuleProblem(ctx: OrgCtx, ruleId: string, raw: unknow
  * about and the practice that filed them. Each org is read in its own RLS scope (see forEachOrg).
  */
 export async function listOpenReports(ctx: OrgCtx) {
-  requirePermission(ctx.role, "payor:verify");
+  requirePermission(ctx, "payor:verify");
   await requireCurator(ctx);
   const perOrg = await forEachOrg(ctx, async (tx, orgId) => {
     const reports = await tx.ruleReport.findMany({
@@ -112,7 +112,7 @@ export async function listOpenReports(ctx: OrgCtx) {
 
 /** A curator closes a report from any practice, saying what was done (audit-logged in that practice). */
 export async function resolveRuleReport(ctx: OrgCtx, reportId: string, raw: unknown) {
-  requirePermission(ctx.role, "payor:verify");
+  requirePermission(ctx, "payor:verify");
   await requireCurator(ctx);
   const { resolution } = ResolveInput.parse(raw);
   if (looksLikePhiInNote(resolution)) throw new HttpError(422, PHI_NOTE_MESSAGE);

@@ -21,7 +21,7 @@ import { flatProgress } from "../plan/progress";
 import { goalRemovalBlocker, loadGoalRemovalContext } from "./plans";
 
 export async function goalsView(ctx: OrgCtx, clientId: string, asOf: Day) {
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   // Goal text, data and graphs are clinical (src/lib/sensitivity.ts); others use goalNamesView.
   if (!canSeeGroup(ctx.role, "clinical")) throw new ForbiddenError("goal:read_clinical");
   return withOrg(ctx, async (tx) => {
@@ -117,7 +117,7 @@ export async function goalsView(ctx: OrgCtx, clientId: string, asOf: Day) {
  * never the objective, rationale, data or graph.
  */
 export async function goalNamesView(ctx: OrgCtx, clientId: string) {
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     const client = await tx.client.findUniqueOrThrow({

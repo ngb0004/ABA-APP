@@ -80,7 +80,7 @@ const GROUP_LABEL = (key: string) =>
 /** The data behind /clients/[id]/requirements. Same permission as viewing plans and packets. */
 export async function clientRequirements(ctx: OrgCtx, clientId: string, asOf: Day) {
   // Payor requirements, insurances and letters: the payor group (not RBTs; src/lib/sensitivity.ts).
-  requirePermission(ctx.role, "payor:read");
+  requirePermission(ctx, "payor:read");
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     const client = await tx.client.findUnique({

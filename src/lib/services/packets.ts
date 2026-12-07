@@ -150,7 +150,7 @@ export function buildChecklist(
 
 export async function packetView(ctx: OrgCtx, planId: string, asOf: Day) {
   // The packet is the payor submission: the roles that manage it (not BCaBAs or RBTs).
-  requirePermission(ctx.role, "packet:manage");
+  requirePermission(ctx, "packet:manage");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     const b = await loadPlanBundle(tx, planId);
@@ -186,7 +186,7 @@ export async function packetView(ctx: OrgCtx, planId: string, asOf: Day) {
 }
 
 export async function setChecklistDone(ctx: OrgCtx, planId: string, key: string, value: boolean) {
-  requirePermission(ctx.role, "packet:manage");
+  requirePermission(ctx, "packet:manage");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanClientActive(tx, planId);
@@ -405,7 +405,7 @@ export async function exportPacketPdf(
   planId: string,
   asOf: Day,
 ): Promise<{ pdf: Buffer; sha256: string; exportId: string }> {
-  requirePermission(ctx.role, "export:pdf");
+  requirePermission(ctx, "export:pdf");
   const out = await withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     const plan = await tx.plan.findUnique({
@@ -485,7 +485,7 @@ export async function downloadPacketPdf(
   planId: string,
   exportId?: string,
 ): Promise<Buffer | null> {
-  requirePermission(ctx.role, "export:pdf");
+  requirePermission(ctx, "export:pdf");
   const found = await withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     const packet = await tx.packet.findUnique({ where: { planId } });
@@ -546,7 +546,7 @@ export async function downloadPacketPdf(
 }
 
 export async function markSubmitted(ctx: OrgCtx, planId: string) {
-  requirePermission(ctx.role, "packet:manage");
+  requirePermission(ctx, "packet:manage");
   return withOrg(ctx, async (tx) => {
     await assertClientAccess(tx, ctx, "Plan", planId);
     await assertPlanClientActive(tx, planId);

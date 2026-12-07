@@ -16,7 +16,7 @@ const rbt = ctxAs("RBT");
 const coord = ctxAs("AUTH_COORDINATOR");
 const parent = ctxAs("PARENT");
 const other = dataset.orgs[1]!;
-const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const };
+const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const, isAdmin: true };
 
 const srs = (over: Record<string, unknown> = {}) => ({
   typeKey: "srs_2",

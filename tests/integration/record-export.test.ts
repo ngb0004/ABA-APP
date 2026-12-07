@@ -22,7 +22,7 @@ import { readZip } from "../helpers/zip";
 
 const bcba = ctxAs("BCBA");
 const other = dataset.orgs[1]!;
-const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const };
+const otherBcba = { orgId: other.id, userId: other.users[0]!.id, role: "BCBA" as const, isAdmin: true };
 const pdfText = async (pdf: Buffer) =>
   (await extractText(new Uint8Array(pdf), { mergePages: true })).text as string;
 afterEach(() => setLlmProvider(null));

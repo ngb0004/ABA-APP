@@ -67,7 +67,7 @@ export async function createAssessment(
   asOf: string = toDay(new Date()),
   catalog: Catalog = assessmentCatalog(),
 ) {
-  requirePermission(ctx.role, "assessment:write");
+  requirePermission(ctx, "assessment:write");
   const v = validateAssessment(catalog, input, asOf);
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
@@ -102,7 +102,7 @@ export async function updateAssessment(
   asOf: string = toDay(new Date()),
   catalog: Catalog = assessmentCatalog(),
 ) {
-  requirePermission(ctx.role, "assessment:write");
+  requirePermission(ctx, "assessment:write");
   const v = validateAssessment(catalog, input, asOf);
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
@@ -125,7 +125,7 @@ export async function updateAssessment(
 
 /** A BCBA confirms the scores; reviewer and time are recorded and the row is locked. */
 export async function confirmAssessment(ctx: OrgCtx, clientId: string, id: string) {
-  requirePermission(ctx.role, "assessment:confirm");
+  requirePermission(ctx, "assessment:confirm");
   if (!ctx.userId) throw new HttpError(403, "Sign in to confirm an assessment");
   const userId = ctx.userId;
   return withOrg(ctx, async (tx) => {
@@ -145,7 +145,7 @@ export async function confirmAssessment(ctx: OrgCtx, clientId: string, id: strin
 }
 
 export async function deleteAssessment(ctx: OrgCtx, clientId: string, id: string) {
-  requirePermission(ctx.role, "assessment:write");
+  requirePermission(ctx, "assessment:write");
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     await assertClientActive(tx, clientId);
@@ -164,7 +164,7 @@ export async function deleteAssessment(ctx: OrgCtx, clientId: string, id: string
 
 /** Every assessment of the client, VB-MAPP included, newest first and grouped by repeats. */
 export async function listAssessments(ctx: OrgCtx, clientId: string, catalog: Catalog = assessmentCatalog()) {
-  requirePermission(ctx.role, "client:read");
+  requirePermission(ctx, "client:read");
   return withOrg(ctx, async (tx) => {
     await assertClientIdAccess(tx, ctx, clientId);
     const client = await tx.client.findUnique({

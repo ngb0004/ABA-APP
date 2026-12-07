@@ -32,6 +32,8 @@ describe("email + password + TOTP MFA", () => {
       orgId: sampleOrg.id,
       userId: bcba.id,
       role: "BCBA",
+      isAdmin: true,
+      plan: "organization",
       isPlatformCurator: false,
     });
     // The token issued before MFA was retired when MFA passed: it is not a signed-in session.
