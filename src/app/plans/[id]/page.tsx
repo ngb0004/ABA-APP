@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Html } from "@/components/actions";
 import { AuditPanel } from "@/components/audit-panel";
-import { PlanSectionNav } from "@/components/plan-section-nav";
+import { PLAN_CONTENT_ID, PlanSectionNav } from "@/components/plan-section-nav";
 import { PlanAssessments } from "@/components/plan-assessments";
 import { SectionCard } from "@/components/section-editor";
 import { sectionDone } from "@/lib/plan/sections";
@@ -32,7 +32,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
       <InactiveBanner client={b.client} />
       <div className="plan-layout">
         <PlanSectionNav sections={v.sections} />
-        <div className="plan-main">
+        <div className="plan-main" id={PLAN_CONTENT_ID} tabIndex={-1}>
           <div className="panel plan-progress">
             <div className="row" style={{ justifyContent: "space-between" }}>
               <strong>

@@ -723,6 +723,31 @@ button.info-btn:focus-visible {
 .plan-main {
   min-width: 0;
 }
+.plan-main:focus {
+  outline: none;
+}
+/* Shown only when focused, and only beside the wide-screen column's links. */
+.plan-nav-skip {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.plan-nav-skip:focus {
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 10px 4px 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+}
 .plan-nav-summary {
   position: sticky;
   top: 0;
@@ -794,6 +819,13 @@ button.info-btn:focus-visible {
   .plan-main {
     grid-column: 1;
     grid-row: 1;
+    padding-bottom: 48px;
+  }
+  /* The column sticks inside its grid row, which ends with the plan: stretch the row
+     into the page's bottom padding so, scrolled to the end, the full-height column
+     is not pushed up. */
+  .plan-layout {
+    margin-bottom: -48px;
   }
   .plan-nav {
     grid-column: 2;
@@ -835,10 +867,18 @@ button.info-btn:focus-visible {
     padding: 10px 14px;
     font-weight: 600;
     box-shadow: var(--shadow);
+    /* Always two lines tall, whatever the title's length, so the content below
+       does not jump as the current section changes. */
+    line-height: 1.35;
+    min-height: calc(2.7em + 22px);
   }
   .plan-nav-toggle:hover {
     background: var(--panel);
     border-color: var(--green);
+  }
+  .plan-nav-skip,
+  .plan-nav-skip:focus {
+    display: none;
   }
   .plan-nav-toggle-text {
     flex: 1;

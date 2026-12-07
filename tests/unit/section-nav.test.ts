@@ -63,10 +63,22 @@ describe("plan section navigator model", () => {
     expect(markers.e).toEqual([{ cls: "draft", text: "Not started" }]);
   });
 
-  it("counts approved and not-applicable sections as done, as the progress panel does", () => {
-    expect(m.approved).toBe(2);
+  it("counts approved and not-applicable sections as done, and says which is which", () => {
+    expect(m.done).toBe(2);
+    expect(m.approved).toBe(1);
+    expect(m.notApplicable).toBe(1);
     expect(m.total).toBe(5);
-    expect(m.summary).toBe("2 of 5 approved");
+    expect(m.summary).toBe("2 of 5 done (1 approved, 1 not applicable)");
+  });
+
+  it("never calls a not-applicable section approved", () => {
+    const n = sectionNavModel([
+      sec({ key: "a", ordinal: 1, state: "not_applicable" }),
+      sec({ key: "b", ordinal: 2, state: "not_applicable" }),
+      sec({ key: "c", ordinal: 3, state: "draft" }),
+    ]);
+    expect(n.approved).toBe(0);
+    expect(n.summary).toBe("2 of 3 done (0 approved, 2 not applicable)");
   });
 
   it("the next section to review is the first not done", () => {

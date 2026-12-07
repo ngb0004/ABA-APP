@@ -34,8 +34,12 @@ export type NavItem = {
 export type NavModel = {
   items: NavItem[];
   total: number;
-  /** Approved or not applicable, as in the plan's progress panel. */
+  /** Approved or not applicable: done, as in the plan's progress panel. */
+  done: number;
+  /** Approved only. */
   approved: number;
+  notApplicable: number;
+  /** "N of M approved", or, when some are not applicable, "N of M done (A approved, B not applicable)". */
   summary: string;
   /** The first section still needing the BCBA, or null when every section is done. */
   next: NavItem | null;
@@ -79,12 +83,19 @@ export function sectionNavModel(sections: NavSectionInput[]): NavModel {
         needsReview: !done || redraft || changed,
       };
     });
-  const approved = sections.filter((s) => sectionDone(s.state)).length;
+  const done = sections.filter((s) => sectionDone(s.state)).length;
+  const approved = sections.filter((s) => s.state === "approved").length;
+  const notApplicable = sections.filter((s) => s.state === "not_applicable").length;
   return {
     items,
     total: items.length,
+    done,
     approved,
-    summary: `${approved} of ${items.length} approved`,
+    notApplicable,
+    summary:
+      notApplicable > 0
+        ? `${done} of ${items.length} done (${approved} approved, ${notApplicable} not applicable)`
+        : `${approved} of ${items.length} approved`,
     next: items.find((i) => i.needsReview) ?? null,
   };
 }

@@ -25,40 +25,47 @@ export function SectionNavController(props: {
   const barMode = () => !!toggle.current && toggle.current.offsetParent !== null;
 
   // Scroll-spy: the current section is the last whose top has passed the line just
-  // below the sticky offset (scroll-margin-top). An IntersectionObserver watching a
-  // thin band at that line says when a section crosses it.
+  // below the sticky offset (scroll-margin-top). Recomputed on every scroll (once per
+  // frame), so instant jumps (scrollbar drag, Home/End, back to top) are tracked too.
   useEffect(() => {
     const list = keys ? keys.split(" ") : [];
     const els = list.map(anchor).filter((e): e is HTMLElement => !!e);
     if (!els.length) return;
     const nav = panel.current?.closest("nav") as HTMLElement | null;
     const layout = nav?.parentElement ?? null;
-    const lineOf = () => parseFloat(getComputedStyle(els[0]!).scrollMarginTop || "0") + 8;
     const compute = () => {
-      const line = lineOf();
+      const line = parseFloat(getComputedStyle(els[0]!).scrollMarginTop || "0") + 8;
       let cur = list[0]!;
       for (const el of els) if (el.getBoundingClientRect().top <= line) cur = el.id.slice("section-".length);
       setCurrent(cur);
     };
-    let io: IntersectionObserver | null = null;
-    const observe = () => {
-      // Sections sit below the narrow-screen bar: offset them by its height.
+    let frame = 0;
+    const onScroll = () => {
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          compute();
+        });
+    };
+    // Sections sit below the narrow-screen bar: offset them by its height, kept in
+    // step with the bar whenever its size changes.
+    const measure = () => {
       if (layout && nav) {
         if (barMode()) layout.style.setProperty("--plan-nav-offset", `${Math.ceil(nav.offsetHeight) + 12}px`);
         else layout.style.removeProperty("--plan-nav-offset");
       }
-      io?.disconnect();
-      const line = Math.round(lineOf());
-      const below = Math.max(0, window.innerHeight - line - 2);
-      io = new IntersectionObserver(compute, { rootMargin: `-${line}px 0px -${below}px 0px` });
-      els.forEach((e) => io!.observe(e));
-      compute();
+      onScroll();
     };
-    observe();
-    window.addEventListener("resize", observe);
+    measure();
+    const ro = typeof ResizeObserver === "undefined" || !nav ? null : new ResizeObserver(measure);
+    if (nav) ro?.observe(nav);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", measure);
     return () => {
-      io?.disconnect();
-      window.removeEventListener("resize", observe);
+      if (frame) cancelAnimationFrame(frame);
+      ro?.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", measure);
     };
   }, [keys]);
 
@@ -92,16 +99,30 @@ export function SectionNavController(props: {
     if (refocus) toggle.current?.focus();
   }, []);
 
-  // Close the narrow-screen list on a click outside it.
+  // Close the narrow-screen list on a click or a focus move outside it, so it never
+  // covers what has focus, and on Escape wherever focus is.
   useEffect(() => {
     if (!open) return;
-    const away = (e: PointerEvent) => {
-      const nav = panel.current?.closest("nav");
-      if (nav && !nav.contains(e.target as Node)) setOpen(false);
+    const nav = panel.current?.closest("nav");
+    const outside = (t: EventTarget | null) => !!nav && !(t instanceof Node && nav.contains(t));
+    const away = (e: Event) => {
+      if (outside(e.target)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      // Back to the bar if focus was in the list; otherwise leave focus where it is.
+      close(!outside(document.activeElement));
     };
     document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [open]);
+    document.addEventListener("focusin", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("focusin", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open, close]);
 
   function jump(key: string) {
     const el = anchor(key);
@@ -133,12 +154,6 @@ export function SectionNavController(props: {
         aria-controls={panelId}
         data-testid="plan-nav-bar"
         onClick={() => setOpen(!open)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && open) {
-            e.preventDefault();
-            close(true);
-          }
-        }}
       >
         <span className="plan-nav-toggle-text">
           {shown ? (
@@ -160,12 +175,6 @@ export function SectionNavController(props: {
         id={panelId}
         ref={panel}
         className={`plan-nav-panel${open ? " open" : ""}`}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && open) {
-            e.preventDefault();
-            close(true);
-          }
-        }}
         onClick={(e) => {
           if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-nav-key]");

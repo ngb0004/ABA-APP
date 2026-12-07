@@ -16,7 +16,9 @@ test("wide screens: the section column stays in view, lists full titles, jumps, 
   await newPlan(page);
   const nav = page.getByRole("navigation", { name: "Plan sections" });
   await expect(nav).toBeVisible();
-  await expect(nav.getByTestId("plan-nav-summary")).toHaveText(/^\d+ of 23 approved$/);
+  await expect(nav.getByTestId("plan-nav-summary")).toHaveText(
+    /^(\d+ of 23 approved|\d+ of 23 done \(\d+ approved, \d+ not applicable\))$/,
+  );
   await expect(nav.getByTestId("plan-nav-bar")).toBeHidden();
   // Every section is listed by number and full title, with a text state marker.
   const links = nav.locator(".plan-nav-list a");
@@ -27,10 +29,35 @@ test("wide screens: the section column stays in view, lists full titles, jumps, 
   );
   await expect(nav.getByTestId("nav-item-coordination_of_care")).toContainText("Not started");
 
-  // Still visible after scrolling to the bottom of the plan.
+  // Still visible after scrolling to the bottom of the plan, whole: not pushed up by its container.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect(nav).toBeInViewport();
+  await expect(nav).toBeInViewport({ ratio: 1 });
   await expect(nav.getByTestId("nav-item-signatures_attestation")).toBeVisible();
+  await expect(nav.getByTestId("nav-item-signatures_attestation")).toHaveAttribute("aria-current", "true");
+  await expect(nav.getByTestId("plan-nav-summary")).toBeInViewport({ ratio: 1 });
+
+  // An instant jump back to the top (no section crosses the line on the way) is tracked too.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(nav.getByTestId("nav-item-client_information")).toHaveAttribute("aria-current", "true");
+  await page.evaluate(() =>
+    window.scrollTo(
+      0,
+      document.getElementById("section-crisis_plan")!.getBoundingClientRect().top + window.scrollY,
+    ),
+  );
+  await expect(nav.getByTestId("nav-item-crisis_plan")).toHaveAttribute("aria-current", "true");
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  // A skip link lets keyboard users past the column's links to the plan itself.
+  const skip = nav.getByTestId("plan-nav-skip");
+  await page.locator("main").getByRole("link").first().focus();
+  await page.keyboard.press("Tab");
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#plan-content")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(nav.locator(":focus")).toHaveCount(0);
 
   // Clicking a late section's title scrolls to it, focuses its heading, and marks it current.
   const target = nav.getByTestId("nav-item-service_recommendations");
@@ -84,6 +111,21 @@ test("phones: a sticky top bar names the current section and its menu jumps to a
   await expect(bar).toHaveAttribute("aria-expanded", "false");
   await expect(bar).toBeFocused();
 
+  // Moving focus out of the open list closes it, so it never covers what has focus.
+  await page.keyboard.press("Enter");
+  await expect(bar).toHaveAttribute("aria-expanded", "true");
+  await nav.getByTestId("nav-item-signatures_attestation").focus();
+  await page.keyboard.press("Tab");
+  await expect(bar).toHaveAttribute("aria-expanded", "false");
+  await expect(nav.locator(":focus")).toHaveCount(0);
+  // Escape closes it from anywhere, leaving focus where it was when that is outside the list.
+  await bar.click();
+  await expect(bar).toHaveAttribute("aria-expanded", "true");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveAttribute("aria-expanded", "false");
+  await bar.focus();
+
   // Keyboard: open it, choose a section; the list closes, the section's heading takes focus.
   await page.keyboard.press("Enter");
   await expect(bar).toHaveAttribute("aria-expanded", "true");
@@ -101,6 +143,25 @@ test("phones: a sticky top bar names the current section and its menu jumps to a
     expect(b.y).toBeGreaterThanOrEqual(0);
     expect(h.y).toBeGreaterThanOrEqual(b.y + b.height);
   }).toPass();
+
+  // The bar keeps one height whatever the title's length, so the plan below does not jump.
+  const heights = new Set<number>();
+  for (const [key, ordinal] of [
+    ["client_information", 1],
+    ["group_goals", 0],
+    ["telehealth_readiness", 0],
+    ["signatures_attestation", 23],
+  ] as const) {
+    await page.evaluate(
+      (k) => document.getElementById(`section-${k}`)!.scrollIntoView({ block: "start" }),
+      key,
+    );
+    const label = await nav.getByTestId(`nav-item-${key}`).locator(".plan-nav-title").innerText();
+    await expect(bar).toContainText(label.replace(/^\d+\.\s*/, ""));
+    if (ordinal) await expect(bar).toContainText(`Section ${ordinal} of 23`);
+    heights.add(Math.round((await nav.boundingBox())!.height));
+  }
+  expect([...heights]).toHaveLength(1);
 
   // No horizontal scroll at phone width.
   const overflow = await page.evaluate(
